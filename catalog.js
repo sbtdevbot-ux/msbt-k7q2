@@ -6,6 +6,7 @@
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
   const D = root.SBT_DATA || (typeof require !== "undefined" ? require("./data/cards_data.js") : null);
 
+  const LOL_LOADING_BASE = "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/";
   const ANILIST_URL = "https://graphql.anilist.co";
   const ANILIST_QUERY = `query ($page: Int) { Page(page: $page, perPage: 50) {
     characters(sort: FAVOURITES_DESC) { id name { full } image { large }
@@ -20,7 +21,9 @@
   function fromLol(row) {
     const [id, name, champ, region, tier, value, role, splash] = row;
     return C.makeAlly({ id, name, source: "lol", race: "lol:" + region, raceLabel: region, tier, value, role,
-      image: D.lol_splash_base + splash, credit: "Splash art © Riot Games", extra: "League of Legends · " + champ });
+      // Arte vertical de carga (308x560, personaje centrado); el splash horizontal queda para vistas anchas
+      image: LOL_LOADING_BASE + splash, splash: D.lol_splash_base + splash,
+      credit: "Arte © Riot Games", extra: "League of Legends · " + champ });
   }
 
   function fromCosmere(row) {

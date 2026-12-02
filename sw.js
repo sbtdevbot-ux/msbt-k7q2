@@ -1,11 +1,12 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v2";
+const VERSION = "mitos-sbt-v5";
 const RUNTIME = "mitos-sbt-img-v1";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "cards.js", "catalog.js", "engine.js",
-  "data/cards_data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
+  "data/cards_data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
+  "art/logo.webp", "art/sobre_normal.webp", "art/sobre_epico.webp", "art/reverso.jpg", "art/fondo.jpg",
 ];
 
 self.addEventListener("install", e => {

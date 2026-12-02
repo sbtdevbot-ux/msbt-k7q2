@@ -40,12 +40,16 @@
 
   /* ---------------------------------------------------------------- guardado */
   const DEF = () => ({ v: 1, player: "", points: 0, allies: {}, objects: {}, deck: [], floor: 1,
-    packs: { normal: 0, epico: 0 }, practice: { date: "", n: 0 }, welcomed: false, sound: true, speed: "normal", admin: false });
+    packs: { normal: 0, epico: 0 }, practice: { date: "", n: 0 }, welcomed: false, sound: true, vib: true, speed: "normal", admin: false });
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return DEF();
       const o = JSON.parse(raw), d = DEF();
+      // al cargar: las cartas de LoL y Cosmere toman imagen, splash y crédito actuales del catálogo
+      for (const a of Object.values(o.allies || {})) {
+        if (a && (a.source === "lol" || a.source === "cosmere") && K.byId[a.id]) { const c = K.byId[a.id]; a.image = c.image; a.splash = c.splash || null; a.credit = c.credit; }
+      }
       return Object.assign(d, o, { packs: Object.assign(d.packs, o.packs || {}), practice: Object.assign(d.practice, o.practice || {}),
         allies: o.allies || {}, objects: o.objects || {}, deck: Array.isArray(o.deck) ? o.deck : [] });
     } catch (e) { return DEF(); }
@@ -96,14 +100,17 @@
   /* opts: compact, big, str (fuerza a mostrar), count, extra (clases), hideCredit */
   function cardEl(card, opts = {}) {
     const isAlly = card.type === "aliado";
-    const cls = ["card", "t-" + card.tier, isAlly ? "ally" : "obj t-" + card.type, opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
+    const cls = ["card", "t-" + card.tier, isAlly ? "ally src-" + card.source : "obj t-" + card.type, opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
     const el = h("div", { class: cls.join(" ") });
     const frame = h("div", { class: "cf" });
     const art = h("div", { class: "art" });
     if (isAlly) {
       art.append(h("span", { class: "fb" }, (C.SOURCES[card.source] || {}).emoji || "🃏"));
       if (card.image) art.append(imgFor(card));
-    } else art.append(h("span", { class: "fb" }, card.emoji));
+    } else {
+      art.append(h("span", { class: "fb" }, card.emoji));
+      if (card.image) art.append(imgFor(card));
+    }
     frame.append(art, h("div", { class: "shade" }));
     if (card.type !== "oro") frame.append(h("div", { class: "cost" }, card.cost));
     const info = h("div", { class: "info" }, h("div", { class: "name" }, card.name));
@@ -116,8 +123,10 @@
     } else {
       frame.append(h("div", { class: "tlab" }, C.TYPE_LABEL[card.type]));
       info.append(h("div", { class: "race" }, C.TYPE_LABEL[card.type]), h("div", { class: "otext" }, card.text));
+      if (card.credit && !opts.hideCredit) info.append(h("div", { class: "credit" }, card.credit));
     }
     frame.append(info, h("div", { class: "sheen" }));
+    if (!opts.compact && (card.tier === "epico" || card.tier === "legendario")) frame.append(h("div", { class: "holo" }, h("i")));
     if (opts.count > 1) frame.append(h("div", { class: "cnt" }, "×" + opts.count));
     el.append(frame);
     return el;
@@ -125,6 +134,32 @@
 
   /* ---------------------------------------------------------------- modales */
   const modalRoot = () => $("#modal");
+  /* ---------------------------------------------------------------- inclinación 3D y brillo holográfico */
+  function attachTilt(el, strong) {
+    if (RM) return;
+    const max = strong ? 16 : 9;
+    let raf = 0, nx = .5, ny = .5, active = false;
+    const apply = () => {
+      raf = 0;
+      el.style.transform = active ? `perspective(650px) rotateX(${((.5 - ny) * max).toFixed(2)}deg) rotateY(${((nx - .5) * max).toFixed(2)}deg) scale(${strong ? 1.03 : 1.04})` : "";
+      el.style.setProperty("--mx", nx.toFixed(3)); el.style.setProperty("--my", ny.toFixed(3));
+    };
+    const move = e => { const r = el.getBoundingClientRect(); nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); active = true; if (!raf) raf = requestAnimationFrame(apply); };
+    const end = () => { active = false; nx = ny = .5; el.style.removeProperty("--mx"); el.style.removeProperty("--my"); if (!raf) raf = requestAnimationFrame(apply); };
+    el.addEventListener("pointerdown", move); el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("pointerleave", end);
+    el.classList.add("tilty");
+  }
+  (function gyro() {        // giroscopio solo donde no pide permiso (Android); en iOS queda el dedo
+    if (RM || !window.DeviceOrientationEvent || typeof DeviceOrientationEvent.requestPermission === "function") return;
+    let raf = 0, gx = .5, gy = .5;
+    window.addEventListener("deviceorientation", e => {
+      if (e.gamma == null) return;
+      gx = .5 + Math.max(-.5, Math.min(.5, e.gamma / 60)); gy = .5 + Math.max(-.5, Math.min(.5, (e.beta - 45) / 60));
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; const r = document.documentElement.style; r.setProperty("--gx", gx.toFixed(3)); r.setProperty("--gy", gy.toFixed(3)); });
+    }, { passive: true });
+  })();
+
   function closeModal(all) { const m = modalRoot(); if (all) m.replaceChildren(); else if (m.lastChild) m.lastChild.remove(); }
   function openOverlay(content, cls = "") {
     const ov = h("div", { class: "overlay " + cls }, content);
@@ -165,42 +200,83 @@
       if (a.disabled && a.reason) reason.textContent = a.reason;
     }
     acts.append(h("button", { class: "btn ghost", onclick: () => ov.remove() }, "Cerrar"));
-    ov = openOverlay(h("div", { class: "zoom" }, h("div", { class: "bigcard" }, cardEl(card, { big: true, str: o.str })), d, reason, acts));
+    const big = cardEl(card, { big: true, str: o.str });
+    ov = openOverlay(h("div", { class: "zoom" }, h("div", { class: "bigcard" }, big), d, reason, acts));
+    if (card.splash) {      // fondo difuminado con el splash horizontal
+      const bg = h("div", { class: "ov-bg" }); bg.style.backgroundImage = `url("${card.splash}")`;
+      ov.prepend(bg);
+    }
+    attachTilt(big, true);
     return ov;
   }
 
   /* ---------------------------------------------------------------- navegación */
   const UI = { screen: "home", f: { src: null, tier: null, type: null }, df: { src: null, tier: null, type: null }, deckTab: "deck", practiceFloor: 1, installEv: null };
   const TABS = [["home", "🏠", "Inicio"], ["tower", "🗼", "Torre"], ["packs", "🎁", "Sobres"], ["collection", "🃏", "Colección"], ["deck", "🛠️", "Mazo"]];
-  function go(screen) { UI.screen = screen; render(); $("#view").scrollTop = 0; }
+  function go(screen) {
+    const from = TABS.findIndex(t => t[0] === UI.screen), to = TABS.findIndex(t => t[0] === screen);
+    UI.dir = to >= from || to < 0 || from < 0 ? 1 : -1; UI.anim = true;
+    UI.screen = screen; render(); $("#view").scrollTop = 0;
+  }
   function renderNav() {
     const nav = $("#nav");
     const hide = UI.screen === "game" || UI.screen === "welcome";
     nav.classList.toggle("hidden", hide);
-    nav.replaceChildren(...TABS.map(([id, ic, lab]) => {
-      const b = h("button", { class: UI.screen === id ? "on" : "", onclick: () => go(id), "aria-label": lab }, h("span", { class: "ic" }, ic), lab);
-      const n = S.packs.normal + S.packs.epico;
-      if (id === "packs" && n > 0) b.append(h("span", { class: "dot" }, n));
-      return b;
-    }));
+    if (!nav.firstChild) {
+      nav.append(h("i", { class: "nav-ind" }));
+      TABS.forEach(([id, ic, lab]) => nav.append(h("button", { "data-tab": id, onclick: () => { if (UI.screen !== id) go(id); }, "aria-label": lab }, h("span", { class: "ic" }, ic), lab)));
+    }
+    const idx = TABS.findIndex(t => t[0] === UI.screen);
+    nav.querySelectorAll("button").forEach((b, i) => {
+      b.classList.toggle("on", i === idx);
+      let dot = b.querySelector(".dot"); const n = S.packs.normal + S.packs.epico;
+      if (b.dataset.tab === "packs" && n > 0) { if (!dot) { dot = h("span", { class: "dot" }); b.append(dot); } dot.textContent = n; } else if (dot) dot.remove();
+    });
+    const ind = nav.querySelector(".nav-ind");
+    ind.style.opacity = idx < 0 ? 0 : 1;
+    if (idx >= 0) ind.style.transform = `translateX(${idx * 100}%)`;
   }
   function render() {
     const view = $("#view");
     view.classList.toggle("game-view", UI.screen === "game");
     renderNav();
+    const dust = $("#dust"); if (dust) dust.style.display = UI.screen === "game" ? "none" : "";
     if (UI.screen === "game") return;      // la mesa se dibuja sola
     if (!S.welcomed) UI.screen = "welcome";
     const fn = SCREENS[UI.screen] || SCREENS.home;
-    view.replaceChildren(fn());
+    const root = fn();
+    view.replaceChildren(root);
+    if (UI.anim && !RM) {
+      root.classList.add("screen-in"); root.style.setProperty("--dir", UI.dir || 1);
+      [...root.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 9)));
+    }
+    UI.anim = false;
+    runCounters(root);
     renderNav();
+  }
+  /* contadores que suben animados cuando cambian */
+  const shown = {};
+  function runCounters(root) {
+    root.querySelectorAll("[data-count]").forEach(el => {
+      const key = el.dataset.count, to = Number(el.dataset.value), pre = el.dataset.pre || "", from = shown[key] != null ? shown[key] : 0;
+      shown[key] = to;
+      if (RM || from === to) { el.textContent = pre + fmt(to); return; }
+      const t0 = performance.now(), dur = Math.min(1100, 400 + Math.abs(to - from) * 8);
+      el.textContent = pre + fmt(from);
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = pre + fmt(Math.round(from + (to - from) * e));
+        if (k < 1 && el.isConnected) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
   }
 
   /* ---------------------------------------------------------------- Bienvenida */
   function screenWelcome() {
     const input = h("input", { type: "text", id: "player-name", maxlength: "16", placeholder: "Tu nombre de jugador", autocomplete: "off", value: S.player || "" });
     return h("div", { class: "center", style: "padding-top:7vh" },
-      h("div", { style: "font-size:64px" }, "🎴"),
-      h("h1", { class: "logo" }, "MITOS SBT"),
+      h("h1", { class: "logo img" }, h("img", { src: "art/logo.webp", alt: "Mitos SBT" })),
       h("p", { class: "sub", style: "margin:10px 4px 22px" }, "Un juego de cartas de fans, estilo Mitos y Leyendas. Arma tu mazo, sube la Torre y derrota a todos los rivales."),
       h("div", { class: "panel", style: "margin-bottom:16px" },
         h("p", { style: "margin:0 0 10px;font-weight:800" }, "¿Cómo te llamas?"), input),
@@ -235,11 +311,11 @@
     const chk = deckCheck();
     const packs = S.packs.normal + S.packs.epico;
     const v = h("div", null,
-      h("div", { class: "hero" }, h("h1", { class: "logo", id: "logo", onclick: logoTap }, "MITOS SBT"), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`)),
+      h("div", { class: "hero" }, h("h1", { class: "logo img", id: "logo", onclick: logoTap }, h("img", { src: "art/logo.webp", alt: "Mitos SBT", draggable: "false" })), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`)),
       h("div", { class: "stats" },
-        h("div", { class: "stat" }, h("b", null, "⭐ " + fmt(S.points)), h("span", null, "SBT points")),
-        h("div", { class: "stat" }, h("b", null, "🗼 " + S.floor), h("span", null, "Piso de la Torre")),
-        h("div", { class: "stat" }, h("b", null, "🎁 " + packs), h("span", null, "Sobres sin abrir"))),
+        h("div", { class: "stat" }, h("b", { "data-count": "points", "data-value": S.points, "data-pre": "⭐ " }, "⭐ " + fmt(S.points)), h("span", null, "SBT points")),
+        h("div", { class: "stat" }, h("b", { "data-count": "floor", "data-value": S.floor, "data-pre": "🗼 " }, "🗼 " + S.floor), h("span", null, "Piso de la Torre")),
+        h("div", { class: "stat" }, h("b", { "data-count": "packs", "data-value": packs, "data-pre": "🎁 " }, "🎁 " + packs), h("span", null, "Sobres sin abrir"))),
       chk.ok ? null : h("div", { class: "panel", style: "margin-bottom:12px;border-color:var(--bad)" },
         h("div", { class: "err" }, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
         h("button", { class: "btn sm gold", onclick: () => go("deck") }, "Arreglar mazo")),
@@ -251,6 +327,8 @@
       h("div", { class: "panel settings", style: "margin-top:14px" },
         h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate"),
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
+          h("button", { class: "chip" + (S.vib === false ? "" : " on"), id: "home-vib", onclick: () => { S.vib = S.vib === false; save(); render(); haptic("medium"); } }, S.vib === false ? "Sin vibración" : "📳 Vibración")),
         h("div", { class: "chips", style: "padding:8px 0 0" }, Object.keys(SPEED_NAME).map(k =>
           h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`)))),
       S.admin ? h("button", { class: "btn ghost block sm", style: "margin-top:12px", id: "btn-admin-home", onclick: () => go("admin") }, "🛠️ Modo pruebas") : null,
@@ -301,103 +379,363 @@
     } catch (e) { /* sin internet: LoL / Cosmere */ }
     return K.offlineAlly(tier, Math.random);
   }
-  const resolveAllies = tiers => Promise.all(tiers.map(resolveAlly));
+  async function resolveAllies(tiers) {      // en tandas, para no pedir decenas de veces a AniList a la vez
+    const out = new Array(tiers.length); let next = 0;
+    const worker = async () => { while (next < tiers.length) { const i = next++; out[i] = await resolveAlly(tiers[i]); } };
+    await Promise.all(Array.from({ length: Math.min(6, tiers.length) }, worker));
+    return out;
+  }
 
   function screenPacks() {
     const box = (kind, cls, icon) => {
       const P = E.PACKS[kind], n = S.packs[kind];
+      const openBtns = [1, 5, 10].filter(k => n >= k && (k === 1 || n > k - 0)).map(k => h("button", { class: "btn gold sm", id: k === 1 ? "open-" + kind : `open${k}-${kind}`, onclick: () => openPack(kind, k) }, `Abrir ${k}`));
+      if (n > 1) openBtns.push(h("button", { class: "btn gold sm", id: "openall-" + kind, onclick: () => openPack(kind, n) }, `Abrir todos (${n})`));
+      if (n < 1) openBtns.push(h("button", { class: "btn gold sm", id: "open-" + kind, disabled: true }, "Abrir 1"));
+      const buy = k => h("button", { class: "btn sm", id: k === 1 ? "buy-" + kind : `buy${k}-${kind}`, disabled: S.points < P.price * k, onclick: () => buyPack(kind, k) }, `Comprar ${k} · ⭐${fmt(P.price * k)}`);
       return h("div", { class: "panel packbox" },
-        h("div", { class: "pack " + cls }, h("span", { class: "pi" }, icon), h("b", null, "SBT")),
+        h("div", { class: "pack art " + cls, style: `background-image:url("${cls.includes("epic") ? PACK_ART.epic : PACK_ART.normal}")` }),
         h("div", { class: "grow" },
-          h("h3", null, P.name), h("p", { class: "sub", style: "margin:2px 0 8px;font-size:13px" },
-            `${P.allies} aliados + ${P.objects} objeto${P.objects > 1 ? "s" : ""}` + (P.guarantee ? ". Al menos un épico." : ".")),
-          h("div", { class: "row", style: "flex-wrap:wrap" },
-            h("button", { class: "btn gold sm", id: "open-" + kind, disabled: n < 1, onclick: () => openPack(kind) }, `Abrir (${n})`),
-            h("button", { class: "btn sm", id: "buy-" + kind, disabled: S.points < P.price, onclick: () => buyPack(kind) }, `Comprar ⭐${fmt(P.price)}`))));
+          h("h3", null, `${P.name} `, h("span", { class: "muted", style: "font-size:13px" }, `(${n} sin abrir)`)),
+          h("p", { class: "sub", style: "margin:2px 0 8px;font-size:13px" }, `${P.allies} aliados + ${P.objects} objeto${P.objects > 1 ? "s" : ""}` + (P.guarantee ? ". Al menos un épico." : ".")),
+          h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, openBtns),
+          h("div", { class: "row", style: "flex-wrap:wrap;gap:6px;margin-top:6px" }, buy(1), buy(5))));
     };
     return h("div", null, h("h1", { class: "title" }, "🎁 Sobres"),
       h("p", { class: "sub" }, `Tienes ⭐ ${fmt(S.points)} SBT points. Si te sale un aliado repetido, se convierte en puntos.`),
       box("normal", "", "🎴"), box("epico", "epic", "👑"),
       h("div", { class: "legal" }, "Repetidas: común ⭐10 · raro ⭐25 · épico ⭐60 · legendario ⭐150."));
   }
-  function buyPack(kind) {
+  function buyPack(kind, k = 1) {
     const P = E.PACKS[kind];
-    if (S.points < P.price) return toast("Te faltan puntos");
-    S.points -= P.price; S.packs[kind]++; save(); toast(`Compraste un ${P.name}`); render();
+    if (S.points < P.price * k) return toast("Te faltan puntos");
+    S.points -= P.price * k; S.packs[kind] += k; save(); toast(`Compraste ${k} ${P.name}${k > 1 ? "s" : ""}`); render();
   }
-  async function openPack(kind) {
-    if (S.packs[kind] < 1) return;
-    const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, "Abriendo sobre…")));
+  async function openPack(kind, count = 1) {
+    count = Math.min(count, S.packs[kind]);
+    if (count < 1) return;
+    const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, count > 1 ? `Abriendo ${count} sobres…` : "Abriendo sobre…")));
     ov.dataset.sticky = "1";
-    const slots = E.packSlots(kind);
+    const slots = [];
+    for (let i = 0; i < count; i++) slots.push(...E.packSlots(kind));
     const allyIdx = slots.map((s, i) => s.kind === "ally" ? i : -1).filter(i => i >= 0);
     const cards = await resolveAllies(allyIdx.map(i => slots[i].tier));
-    const items = [], seen = new Set(Object.keys(S.allies));
-    let ptsGain = 0, ci = 0;
+    let items = [], dups = [], ptsGain = 0, ci = 0;
+    const seen = new Set(Object.keys(S.allies)), objCount = {};
     for (const s of slots) {
       if (s.kind === "ally") {
         const c = cards[ci++];
-        if (seen.has(String(c.id))) { const p = DUP_POINTS[c.tier]; ptsGain += p; items.push({ card: c, dup: p }); }
+        if (seen.has(String(c.id))) { const p = DUP_POINTS[c.tier]; ptsGain += p; dups.push({ card: c, dup: p }); }
         else { seen.add(String(c.id)); S.allies[c.id] = c; items.push({ card: c, isNew: true }); }
-      } else {
-        S.objects[s.id] = (S.objects[s.id] || 0) + 1; items.push({ card: C.OBJECTS[s.id] });
-      }
+      } else { S.objects[s.id] = (S.objects[s.id] || 0) + 1; objCount[s.id] = (objCount[s.id] || 0) + 1; }
     }
-    S.packs[kind]--; S.points += ptsGain; save();
+    if (count === 1) {
+      items = []; ci = 0;     // un solo sobre: se muestran las repetidas como carta con su aviso
+      const seen2 = new Set(); const seq = [];
+      for (const s of slots) {
+        if (s.kind === "ally") { const c = cards[ci++]; const d = dups.find(x => x.card === c); seq.push(d ? { card: c, dup: d.dup } : { card: c, isNew: true }); }
+        else seq.push({ card: C.OBJECTS[s.id] });
+      }
+      items = seq;
+    } else {
+      for (const [id, n] of Object.entries(objCount)) items.push({ card: C.OBJECTS[id], count: n });
+      const ord = x => C.RARITIES[x.card.tier].order * 10 + (x.card.type === "aliado" ? 1 : 0);
+      items.sort((a, b) => ord(b) - ord(a) || a.card.name.localeCompare(b.card.name, "es"));
+    }
+    S.packs[kind] -= count; S.points += ptsGain; save();
     ov.remove();
-    await packReveal(E.PACKS[kind].name, items, kind === "epico" ? "epic" : "", ptsGain);
+    await packReveal(count > 1 ? `${count} × ${E.PACKS[kind].name}` : E.PACKS[kind].name, items, kind === "epico" ? "epic" : "", ptsGain,
+      count > 1 ? { stack: count, dupInfo: { n: dups.length, pts: ptsGain } } : {});
     render();
   }
 
-  /* Animación: se toca el sobre, se rasga y las cartas se dan vuelta una por una. */
-  function packReveal(title, items, packCls, ptsGain = 0) {
+  /* ----- sobre 2.5D en capas (SVG + CSS): borde con dientes de sello, franja superior que se rasga, laminado holográfico ----- */
+  const PK_H = 414;                       // alto interno del sobre (ancho 220), igual a la ilustración
+  const PACK_ART = { normal: "art/sobre_normal.webp", epic: "art/sobre_epico.webp", gold: "art/sobre_normal.webp" };
+  let pkUid = 0, pkD = null;
+  function pkGeom() {
+    if (pkD) return pkD;
+    const H = PK_H, X0 = 3, X1 = 217, SY = 58;
+    const zig = (yA, yB, dx) => { const pts = []; let i = 0, x = X0; for (; x < X1 - .1; x += dx, i++) pts.push([x, i % 2 ? yB : yA]); pts.push([X1, i % 2 ? yB : yA]); return pts; };
+    const P = pts => pts.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" L"), rev = a => a.slice().reverse();
+    const top = zig(5, 0, 5.5), bot = zig(H - 5, H, 5.5), jag = zig(SY + 3, SY - 3, 7);
+    return (pkD = { full: `M${P(top)} L${P(rev(bot))} Z`, strip: `M${P(top)} L${P(rev(jag))} Z`, body: `M${P(jag)} L${P(rev(bot))} Z`, jag: `M${P(jag)}` });
+  }
+  const RUNES = ["M2,0 V14 M2,3 L8,7 L2,10", "M2,0 V14 M2,0 L8,5 L2,8", "M1,0 L9,14 M9,0 L1,14", "M5,0 V14 M1,4 L5,0 L9,4", "M2,0 V14 M8,0 V14 M2,4 L8,10", "M2,14 V0 L8,5 L2,10 L8,14", "M5,0 L9,7 L5,14 L1,7 Z", "M1,14 L5,0 L9,14 M2.5,9 H7.5"];
+  function pkSvgMarkup(kind, label, id) {
+    if (PACK_ART[kind]) {
+      const gold = kind === "gold" ? `<rect width="220" height="${PK_H}" fill="#ffc642" opacity=".28" style="mix-blend-mode:color"/>` : "";
+      return `<svg width="220" height="${PK_H}" viewBox="0 0 220 ${PK_H}" xmlns="http://www.w3.org/2000/svg"><image href="${PACK_ART[kind]}" x="0" y="0" width="220" height="${PK_H}" preserveAspectRatio="xMidYMid slice"/>${gold}</svg>`;
+    }
+    const pal = kind === "epic" ? { a: "#a45bff", b: "#521fa6", c: "#1e0a4d", glow: "#e0b8ff" } : kind === "gold" ? { a: "#ffdc7a", b: "#d38a00", c: "#5e3400", glow: "#fff2b0" } : { a: "#4a82ff", b: "#1c3dab", c: "#0a1450", glow: "#a8ccff" };
+    const dk = kind === "gold" ? "#3a2000" : pal.c;
+    const g = pkGeom(), stars = [[86, 240], [103, 208], [127, 215], [141, 191], [123, 246], [99, 264], [139, 255]];
+    let ridges = ""; for (let x = 7; x < 214; x += 4.5) ridges += `<path d="M${x},10 V42" stroke="#fff" stroke-opacity=".16" stroke-width="1.4"/><path d="M${x + 2},10 V42" stroke="#000" stroke-opacity=".2" stroke-width="1.4"/>`;
+    let runes = ""; for (let i = 0; i < 8; i++) { const a = i * 45; runes += `<g transform="rotate(${a} 110 224)"><circle cx="110" cy="160" r="10.5" fill="${dk}" stroke="url(#${id}au)" stroke-width="1.2"/><path transform="translate(105 153)" d="${RUNES[i]}" fill="none" stroke="url(#${id}au)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`; }
+    const crown = kind === "epic" ? `<path transform="translate(110 94) scale(.9)" d="M-16,0 L-16,-14 L-8,-6 L0,-17 L8,-6 L16,-14 L16,0 Z" fill="url(#${id}au)" stroke="#5a3a00" stroke-width=".8"/>` : `<path transform="translate(110 90)" d="M0,-9 L5,0 L0,9 L-5,0 Z" fill="url(#${id}au)" stroke="#5a3a00" stroke-width=".8"/>`;
+    return `<svg width="220" height="340" viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="${id}bg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${pal.a}"/><stop offset=".45" stop-color="${pal.b}"/><stop offset="1" stop-color="${pal.c}"/></linearGradient>
+<linearGradient id="${id}au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+<linearGradient id="${id}sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient>
+<radialGradient id="${id}gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${pal.glow}" stop-opacity=".85"/><stop offset="1" stop-color="${pal.glow}" stop-opacity="0"/></radialGradient>
+<pattern id="${id}pt" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect width="4" height="9" fill="#fff" fill-opacity=".05"/></pattern>
+</defs>
+<rect width="220" height="340" fill="url(#${id}bg)"/><rect width="220" height="340" fill="url(#${id}pt)"/>
+${ridges}<rect x="0" y="45" width="220" height="3" fill="url(#${id}au)" opacity=".85"/>
+<path d="${g.jag}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="12" y="70" width="196" height="258" rx="13" fill="none" stroke="url(#${id}au)" stroke-width="2.2"/><rect x="17" y="75" width="186" height="248" rx="10" fill="none" stroke="url(#${id}au)" stroke-width=".7" opacity=".6"/>
+${crown}
+<text x="110" y="124" text-anchor="middle" font-family="system-ui,'Segoe UI',Roboto,Arial,sans-serif" font-weight="900" font-size="35" letter-spacing="3" fill="url(#${id}au)" stroke="#4a2c00" stroke-width="1" paint-order="stroke">MITOS</text>
+<text x="110" y="143" text-anchor="middle" font-family="system-ui,'Segoe UI',Roboto,Arial,sans-serif" font-weight="800" font-size="14" letter-spacing="13" fill="#fff" opacity=".92">SBT</text>
+<circle cx="110" cy="224" r="70" fill="url(#${id}gl)" opacity=".7"/>
+<circle cx="110" cy="224" r="64" fill="none" stroke="url(#${id}au)" stroke-width="1.8"/><circle cx="110" cy="224" r="52" fill="none" stroke="#fff" stroke-opacity=".5" stroke-dasharray="2 4"/>
+${runes}
+<polyline points="${stars.map(q => q.join(",")).join(" ")}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1"/><path d="M103,208 L141,191 M127,215 L123,246" stroke="#fff" stroke-opacity=".35"/>
+${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.6}" fill="#fff"/><circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 9 : 5.5}" fill="${pal.glow}" opacity=".3"/>`).join("")}
+<text x="110" y="313" text-anchor="middle" font-family="system-ui,Arial,sans-serif" font-weight="800" font-size="11" letter-spacing="3" fill="#fff" opacity=".9">${label.toUpperCase().replace(/[<&]/g, "")}</text>
+<path d="${g.full}" fill="none" stroke="url(#${id}sh)" stroke-width="3"/>
+</svg>`;
+  }
+  function pkInner(kind, label, id, d) {
+    const el = h("div", { class: "pk-in", style: `clip-path:path('${d}')` }); el.innerHTML = pkSvgMarkup(kind, label, "pk" + id) + '<i class="holo"></i><i class="gloss"></i>'; return el;
+  }
+  function pkSvgEl(kind, label, id) { const el = h("div", { style: "position:absolute;inset:0" }); el.innerHTML = pkSvgMarkup(kind, label, "pk" + id) + '<i class="gloss"></i>'; return el; }
+
+  /* Apertura de sobre: se rasga deslizando el dedo por la franja de arriba (o tocando varias veces),
+   * las cartas salen boca abajo en abanico y cada una se da vuelta con anticipación según su rareza. */
+  function packReveal(title, items, packCls, ptsGain = 0, opts = {}) {
     return new Promise(resolve => {
-      const root = h("div", { class: "reveal" });
+      const root = h("div", { class: "reveal rv3" });
       const ov = openOverlay(root); ov.dataset.sticky = "1"; ov.style.alignItems = "stretch"; ov.style.background = "radial-gradient(100% 60% at 50% 30%, #2a1f78, #07061a)";
-      const face = () => h("div", { class: "pack " + (packCls === "epic" ? "epic" : "") }, h("span", { class: "pi" }, packCls === "epic" ? "👑" : "🎴"), h("b", null, "SBT"));
-      const pk = h("div", { class: "pk3", id: "pack-tap", role: "button", "aria-label": "Rasgar el sobre" },
-        h("div", { class: "half bot" }, face()), h("div", { class: "half top" }, face()));
-      root.append(h("h2", null, title), h("div", { class: "stage-pack" }, h("div", null, pk, h("p", { class: "tap-hint" }, "Toca el sobre para abrirlo"))));
-      let opened = false;
-      pk.addEventListener("click", async () => {
-        if (opened) return; opened = true;
-        SFX.play("rip"); pk.classList.add("shake"); await fx(450); pk.classList.remove("shake"); pk.classList.add("ripped"); await fx(650);
-        showCards();
+      const kind = packCls === "epic" ? "epic" : packCls === "gold" ? "gold" : "normal";
+      const label = title.replace(/^\d+ × /, "");
+      const uid = ++pkUid;
+      const G_ = pkGeom();
+      const layer = (cls, d, n) => h("div", { class: "pk-ly " + cls }, pkInner(kind, label, uid + "" + n, d));
+      const hole = h("div", { class: "pk-ly hole" }, h("div", { class: "pk-in hole", style: `clip-path:path('${G_.strip}')` }));
+      const body = layer("body", G_.body, "b"), sL = layer("sL", G_.strip, "l"), sM = layer("sM", G_.strip, "m"), sR = layer("sR", G_.strip, "r");
+      const strips = h("div", { class: "pk-strips" }, sL, sR, sM);
+      const cut = h("div", { class: "cutline" }); cut.innerHTML = `<svg width="220" height="${PK_H}" viewBox="0 0 220 ${PK_H}"><path d="${G_.jag}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="bevel"/></svg>`;
+      const zone = h("div", { class: "tear-zone" });
+      const hint = h("div", { class: "tear-hint" }, h("span", null, "👆"), " Desliza por la franja de arriba");
+      const peek = h("div", { class: "pk-peek" }, h("div", { class: "pk-peekcard", style: "transform:rotate(-4deg)" }), h("div", { class: "pk-peekcard", style: "transform:rotate(3deg)" }), h("div", { class: "pk-peekcard" }));
+      const tilt = h("div", { class: "pk-tilt" }, hole, peek, body, strips, cut, zone, hint);
+      const wob = h("div", { class: "pk-wob" }, h("div", { class: "pk-shadow" }), tilt);
+      const behind = opts.stack > 1 ? [1, 2].map(n => h("div", { class: "pk-behind b" + (3 - n) }, h("div", { class: "pk-in", style: `clip-path:path('${G_.full}')` }, pkSvgEl(kind, label, uid + "z" + n)))) : [];
+      const sc = h("div", { class: "pk-scale" }, behind, wob, opts.stack > 1 ? h("div", { class: "pk-badge" }, "×" + opts.stack) : null);
+      const pk = h("div", { class: "pk3d", id: "pack-tap", role: "button", "aria-label": "Rasgar el sobre" }, sc);
+      const tip = h("p", { class: "tap-hint" }, "Rasga el sobre deslizando el dedo por arriba, o toca 3 veces");
+      root.append(h("h2", null, title), h("div", { class: "stage-pack" }, h("div", { class: "pk-col" }, pk, tip)));
+      // el sobre se escala al ancho disponible (coordenadas internas fijas 220 x PK_H)
+      const fit = () => { const s = Math.max(.7, Math.min(1.35, innerWidth * .66 / 220, (innerHeight - 330) / PK_H)); sc.style.transform = `scale(${s})`; pk.style.width = 220 * s + "px"; pk.style.height = PK_H * s + "px"; };
+      fit();
+
+      let p = 0, L = 0, R = 0, seeded = false, done = false, dragging = false, startX = 0, startY = 0, moved = 0, lastGx = 0, lastT = 0, hapAt = 0, alive = true;
+      const tg = { x: .5, y: .5, on: false, gx: null, gy: null };     // inclinación objetivo: dedo, giroscopio o balanceo suave
+      const tcur = { x: 0, y: 0 };
+      const clipRange = (el, l, r) => { el.style.clipPath = `inset(0 ${((1 - r) * 100).toFixed(2)}% 0 ${(l * 100).toFixed(2)}%)`; };
+      const showCut = () => {
+        clipRange(cut, L, R); clipRange(sM, L, R); clipRange(sL, 0, L); clipRange(sR, R, 1); clipRange(hole, L, R);
+        sM.style.setProperty("--lift", (R > L ? Math.min(1, .3 + (R - L) * .9) : 0).toFixed(3));
+      };
+      clipRange(cut, 0, 0); clipRange(sL, 0, 1); clipRange(sR, 1, 1); clipRange(sM, 0, 0); clipRange(hole, 0, 0);
+      const trem = () => { wob.classList.remove("trem"); void wob.offsetWidth; wob.classList.add("trem"); };
+      const fracX = e => { const r = pk.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+      const fracY = e => { const r = pk.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); };
+      const grow = (x) => {     // el corte crece desde sus extremos; empezar por el otro lado también vale
+        if (!seeded) { L = R = x; seeded = true; return; }
+        if (x > R && x - R < .24) R = x; else if (x < L && L - x < .24) L = x;
+      };
+      const progress = () => { p = Math.max(p, R - L); if (p > .02) hint.style.opacity = 0; };
+      const hapStep = () => { const q = Math.floor(p * 4); if (q > hapAt) { hapAt = q; haptic("soft"); } };
+
+      // inclinación 3D (el sobre sigue al dedo, hasta ~15 grados)
+      const tick = t => {
+        if (!alive || !pk.isConnected) return;
+        let ax, ay;
+        if (tg.on) { ax = tg.x; ay = tg.y; }
+        else if (tg.gx != null) { ax = .5 + tg.gx; ay = .5 + tg.gy; }
+        else { ax = .5 + Math.sin(t / 900) * .22; ay = .5 + Math.cos(t / 1300) * .16; }
+        tcur.x += (ax - tcur.x) * .16 || 0; tcur.y += (ay - tcur.y) * .16 || 0;
+        if (!tcur.init) { tcur.x = ax; tcur.y = ay; tcur.init = 1; }
+        const ry = Math.max(-15, Math.min(15, (tcur.x - .5) * 30)), rx = Math.max(-15, Math.min(15, -(tcur.y - .5) * 30));
+        tilt.style.setProperty("--rx", rx.toFixed(2) + "deg"); tilt.style.setProperty("--ry", ry.toFixed(2) + "deg");
+        tilt.style.setProperty("--hx", (tcur.x * 100).toFixed(1) + "%"); tilt.style.setProperty("--hy", (tcur.y * 100).toFixed(1) + "%");
+        tilt.style.setProperty("--hp", (100 - tcur.x * 100).toFixed(1) + "%"); tilt.style.setProperty("--hq", (100 - tcur.y * 100).toFixed(1) + "%");
+        requestAnimationFrame(tick);
+      };
+      if (!RM) requestAnimationFrame(tick);
+      const gyro = e => { if (e.gamma == null) return; tg.gx = Math.max(-.5, Math.min(.5, e.gamma / 60)); tg.gy = Math.max(-.5, Math.min(.5, (e.beta - 45) / 60)); };
+      const gyroOK = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function";
+      if (gyroOK) window.addEventListener("deviceorientation", gyro);
+      const closeUp = () => { alive = false; window.removeEventListener("deviceorientation", gyro); window.removeEventListener("resize", fit); };
+      window.addEventListener("resize", fit);
+
+      pk.addEventListener("pointerdown", e => {
+        if (done) return;
+        SFX.resume(); dragging = true; moved = 0; startX = e.clientX; startY = e.clientY;
+        pk._inZone = fracY(e) < .26;
+        tg.on = true; tg.x = fracX(e); tg.y = fracY(e);
+        lastGx = fracX(e); lastT = performance.now();
+        if (pk._inZone) grow(fracX(e));
+        try { pk.setPointerCapture(e.pointerId); } catch (err) { /* nada */ }
       });
-      async function showCards() {
-        const grid = h("div", { class: "grid" });
-        const flips = items.map(it => {
-          const card = cardEl(it.card, { big: false, count: it.count });
+      pk.addEventListener("pointermove", e => {
+        if (!dragging || done) return;
+        tg.x = fracX(e); tg.y = fracY(e);
+        moved = Math.max(moved, Math.hypot(e.clientX - startX, e.clientY - startY));
+        if (!pk._inZone) return;
+        const x = fracX(e), now = performance.now(), dx = Math.abs(x - lastGx);
+        if (dx > .02) { SFX.play("tearGrain", dx / Math.max(1, now - lastT) * 90); lastGx = x; lastT = now; }
+        grow(x); progress(); showCut(); hapStep();
+        if (p >= .85) complete();
+      });
+      const up = () => {
+        if (!dragging) return; dragging = false; tg.on = false;
+        if (!done && moved < 10) {      // toque: cada toque corta un tercio
+          if (!seeded || R - L < .001) { L = 0; R = .34; seeded = true; } else if (R < 1) R = Math.min(1, R + .34); else L = Math.max(0, L - .34);
+          progress(); showCut();
+          for (let i = 0; i < 3; i++) setTimeout(() => SFX.play("tearGrain", .8), i * 45);
+          haptic("light"); trem();
+          if (p >= .85 || R - L >= .85) complete();
+        }
+      };
+      pk.addEventListener("pointerup", up); pk.addEventListener("pointercancel", up);
+
+      async function complete() {
+        if (done) return; done = true; p = 1; L = 0; R = 1; showCut(); tg.on = false; hint.style.opacity = 0;
+        SFX.play("rip"); haptic("strong");
+        const burst = h("div", { class: "pk-burst" }); tilt.append(burst);
+        anim2(burst, [{ opacity: 0, transform: "scaleY(.2)" }, { opacity: 1, transform: "scaleY(1)", offset: .3 }, { opacity: 0, transform: "scaleY(1.8)" }], 650);
+        hole.remove(); zone.remove();
+        await flyStrips();
+        SFX.play("takeout");
+        await anim2(peek, [{ transform: "translateY(40px)" }, { transform: "translateY(-120px)" }], 520, "cubic-bezier(.2,.8,.3,1)");
+        anim2(body, [{ transform: "translateY(0) rotate(0)", opacity: 1 }, { transform: "translateY(480px) rotate(5deg)", opacity: 0 }], 520, "cubic-bezier(.5,0,.9,.4)");
+        anim2(peek, [{ opacity: 1 }, { opacity: 0 }], 420);
+        await fx(430); burst.remove(); closeUp();
+        stage2();
+      }
+      /* la franja sale volando con rotación y gravedad simulada */
+      function flyStrips() {
+        return new Promise(res => {
+          if (RM) { strips.remove(); return res(); }
+          const dir = (R + L) / 2 > .5 ? 1 : -1;
+          let x = 0, y = 0, vx = 170 * dir + (Math.random() - .5) * 90, vy = -560, rot = 0, vr = (240 + Math.random() * 180) * dir, last = performance.now(), t0 = last;
+          const step = now => {
+            const dt = Math.min(.034, (now - last) / 1000); last = now;
+            vy += 1900 * dt; x += vx * dt; y += vy * dt; rot += vr * dt;
+            const age = now - t0;
+            strips.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg)`;
+            strips.style.opacity = Math.max(0, 1 - Math.max(0, age - 380) / 360);
+            if (age > 760 || !pk.isConnected) { strips.remove(); return res(); }
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+      }
+      function anim2(el, kf, dur, easing = "ease-out") { if (RM || !el.animate) return Promise.resolve(); return el.animate(kf, { duration: dur, easing, fill: "forwards" }).finished.catch(() => { }); }
+
+      /* ---------- cartas ---------- */
+      function stage2() {
+        const fan = items.length <= 8 && !opts.stack;
+        const slots = items.map((it, i) => {
+          const card = cardEl(it.card, { count: it.count });
           const fc = h("div", { class: "flipc t-" + it.card.tier + (it.dup ? " dup" : "") },
             h("div", { class: "glowl" }),
-            h("div", { class: "in" }, h("div", { class: "face front" }, "SBT"), h("div", { class: "face back" }, card)));
+            h("div", { class: "in" }, h("div", { class: "face front" }, h("span", null, "SBT")), h("div", { class: "face back" }, card)));
           if (it.dup) fc.append(h("div", { class: "dupnote" }, `Repetida → +${it.dup} ⭐`));
-          const flip = () => { if (fc.classList.contains("on")) { openCard(it.card); return; } fc.classList.add("on"); SFX.play("reveal", it.card.tier); if (it.card.tier === "legendario") sparks(fc); };
-          fc.addEventListener("click", flip);
-          grid.append(fc);
-          return { fc, flip };
+          const slot = h("div", { class: "slot3" }, fc);
+          const rec = { it, fc, slot, on: false, busy: false, i };
+          slot.addEventListener("click", () => { if (rec.on) openCard(it.card); else reveal(rec, false); });
+          return rec;
         });
-        const stage = h("div", { class: "cards-stage" }, grid);
+        let stage;
+        if (fan) {
+          const n = slots.length, spread = Math.min(11, 66 / Math.max(1, n - 1)), mid = (n - 1) / 2;
+          stage = h("div", { class: "fan", id: "fan" });
+          slots.forEach((r, i) => { r.angle = (i - mid) * spread; r.slot.style.transform = `rotate(${r.angle}deg)`; r.slot.style.zIndex = i; stage.append(r.slot); });
+        } else {
+          const dupLine = opts.dupInfo && opts.dupInfo.n ? h("div", { class: "dup-line" }, `♻️ Repetidas (${opts.dupInfo.n}) → +${opts.dupInfo.pts} SBT points`) : null;
+          stage = h("div", { class: "cards-stage" }, dupLine, h("div", { class: "grid" }, slots.map(r => r.slot)));
+        }
         const foot = h("div", { class: "foot" });
-        const btnAll = h("button", { class: "btn gold", id: "btn-reveal-all", onclick: () => reveal() }, "Dar vuelta todas");
-        foot.append(btnAll);
-        root.replaceChildren(h("h2", null, title), stage, foot);
-        await fx(300);
-        let stopped = false;
-        async function reveal() {
-          btnAll.disabled = true;
-          for (const f of flips) { if (!f.fc.classList.contains("on")) { f.fc.scrollIntoView({ block: "nearest", behavior: RM ? "auto" : "smooth" }); f.flip(); await fx(420); } }
-          finish();
-        }
-        function finish() {
-          if (stopped) return; stopped = true;
-          const dups = items.filter(i => i.dup);
+        const btnAll = h("button", { class: "btn gold", id: "btn-reveal-all", onclick: revealAll }, "Voltear todas");
+        const btnSkip = h("button", { class: "btn ghost", id: "btn-skip-reveal", style: "display:none", onclick: () => { skipAll = true; if (spotDismiss) spotDismiss(); } }, "⏩ Saltar");
+        foot.append(btnAll, btnSkip);
+        let skipAll = false, spotDismiss = null;
+        const counter = h("div", { class: "pk-count" }, `0 / ${items.length}`);
+        root.replaceChildren(h("h2", null, title), counter, stage, h("p", { class: "tap-hint", style: "min-height:20px" }, "Toca una carta para darla vuelta"), foot);
+        // las cartas salen del sobre en abanico
+        SFX.play("fan");
+        if (!RM) slots.forEach((r, i) => { r.slot.animate([{ transform: `translateY(260px) scale(.4) rotate(0deg)`, opacity: 0 }, { transform: `rotate(${r.angle || 0}deg)`, opacity: 1 }], { duration: 650, delay: i * 90, easing: "cubic-bezier(.2,1.2,.4,1)", fill: "backwards" }); if (i < 6) setTimeout(() => SFX.play("draw"), i * 90); });
+        let finished = false;
+        const checkDone = () => {
+          const n = slots.filter(r => r.on).length; counter.textContent = `${n} / ${items.length}`;
+          if (n < items.length || finished) return; finished = true;
+          const dups = items.filter(i => i.dup), nd = opts.dupInfo ? opts.dupInfo.n : dups.length;
           foot.replaceChildren(h("div", { style: "width:100%" },
-            dups.length ? h("p", { class: "okmsg center", style: "margin:2px 0 8px" }, `${dups.length} repetida${dups.length > 1 ? "s" : ""} convertida${dups.length > 1 ? "s" : ""} en ⭐ ${ptsGain} SBT points`) : null,
+            nd ? h("p", { class: "okmsg center", style: "margin:2px 0 8px" }, opts.dupInfo ? `Repetidas → +${ptsGain} SBT points` : `${nd} repetida${nd > 1 ? "s" : ""} convertida${nd > 1 ? "s" : ""} en ⭐ ${ptsGain} SBT points`) : null,
             h("button", { class: "btn gold block", id: "btn-pack-done", onclick: () => { ov.remove(); resolve(); } }, "¡Listo!")));
+        };
+        async function reveal(r, auto) {
+          if (r.on || r.busy) return; r.busy = true;
+          const tier = r.it.card.tier;
+          r.slot.style.zIndex = 50;
+          r.fc.classList.add("ant");
+          if (skipAll) { /* sin anticipación */ }
+          else if (tier === "legendario") { await legendary(r, auto); }
+          else if (tier === "epico") {
+            SFX.play("thump"); SFX.play("rumble", .7);
+            await anim2(r.slot, [{ transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.06)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-5px) scale(1.1)` }, { transform: `rotate(${r.angle || 0}deg) translateX(5px) scale(1.12)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-3px) scale(1.14)` }, { transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.1)` }], 800);
+          } else if (tier === "raro") await fx(opts.stack ? 200 : 380);
+          else await fx(opts.stack ? 30 : 90);
+          r.fc.classList.add("on"); r.on = true; r.busy = false;
+          if (!skipAll || tier === "legendario" || tier === "epico") SFX.play("reveal", tier);
+          if (!skipAll && (tier === "epico" || tier === "legendario")) sparks(r.fc);
+          if (!skipAll && tier === "epico") haptic("medium");
+          if (!skipAll && tier === "raro") haptic("light");
+          setTimeout(() => { r.slot.style.zIndex = r.i; }, 500);
+          checkDone();
         }
-        // se da vuelta una por una automáticamente; también se puede tocar cada carta
-        (async () => { for (const f of flips) { if (stopped) return; if (!f.fc.classList.contains("on")) { f.fc.scrollIntoView({ block: "nearest", behavior: RM ? "auto" : "smooth" }); f.flip(); } await fx(650); } finish(); })();
+        async function legendary(r, auto) {
+          const card = cardEl(r.it.card, { big: true });
+          const sc = h("div", { class: "spot-card" }, h("div", { class: "in" }, h("div", { class: "face front" }, h("span", null, "SBT")), h("div", { class: "face back" }, card)));
+          const dark = h("div", { class: "spot-dark" }), rays = h("div", { class: "rays" }), flash = h("div", { class: "spot-flash" });
+          const nm = h("div", { class: "spot-name" }, h("div", { class: "sn1" }, "¡LEGENDARIA!"), h("div", { class: "sn2" }, r.it.card.name));
+          const hint2 = h("div", { class: "spot-hint" }, "Toca para continuar");
+          const sp = h("div", { class: "spot" }, dark, rays, sc, flash, nm, hint2);
+          ov.append(sp);
+          anim2(dark, [{ opacity: 0 }, { opacity: .92 }], 500); anim2(rays, [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)" }], 1400);
+          SFX.play("thump"); await fx(550); SFX.play("thump"); SFX.play("rumble", 1.3);
+          if (!RM) {
+            sc.animate([{ transform: "translate(0,0) scale(1)" }, { transform: "translate(-3px,2px) scale(1.02)" }, { transform: "translate(4px,-3px) scale(1.04)" }, { transform: "translate(-6px,4px) scale(1.06)" },
+              { transform: "translate(7px,-5px) scale(1.08)" }, { transform: "translate(-9px,6px) scale(1.1)" }, { transform: "translate(0,0) scale(1.12)" }], { duration: 1300, easing: "ease-in", fill: "forwards" });
+          }
+          haptic([40, 40, 60, 40, 90]);
+          await fx(1300);
+          SFX.play("reveal", "legendario");
+          sc.classList.add("on"); anim2(flash, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 0 }], 600);
+          anim2(nm, [{ opacity: 0, transform: "translateY(20px) scale(.8)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], 700, "cubic-bezier(.2,1.4,.4,1)");
+          haptic([120]);
+          if (!RM) {
+            const r0 = sc.getBoundingClientRect(), a0 = ov.getBoundingClientRect(), cx = r0.left - a0.left + r0.width / 2, cy = r0.top - a0.top + r0.height / 2;
+            for (let i = 0; i < 36; i++) {
+              const e = h("i", { class: "gp", style: `left:${cx}px;top:${cy}px` }); sp.append(e);
+              const ang = Math.random() * Math.PI * 2, d = 90 + Math.random() * 190;
+              e.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px,${Math.sin(ang) * d}px) scale(.2)`, opacity: 0 }], { duration: 900 + Math.random() * 700, easing: "cubic-bezier(.1,.8,.3,1)", fill: "forwards" }).finished.then(() => e.remove()).catch(() => e.remove());
+            }
+          }
+          await fx(900); hint2.style.opacity = 1;
+          await new Promise(res => { let t; const go2 = () => { clearTimeout(t); spotDismiss = null; res(); }; spotDismiss = go2; if (auto && !opts.stack) t = setTimeout(go2, 1800); sp.addEventListener("click", go2, { once: true }); });
+          await anim2(sp, [{ opacity: 1 }, { opacity: 0 }], 350); sp.remove();
+        }
+        async function revealAll() {
+          btnAll.disabled = true; btnSkip.style.display = opts.stack ? "" : "none";
+          for (const r of slots) { if (!r.on) { r.slot.scrollIntoView({ block: "nearest", behavior: "auto" }); await reveal(r, true); if (!skipAll) await fx(opts.stack && r.it.card.tier === "comun" ? 90 : 260); } }
+          btnSkip.style.display = "none";
+        }
       }
     });
   }
@@ -427,7 +765,7 @@
       body.replaceChildren(
         h("p", { class: "sub" }, `${nAll} aliados · ${nObj} objetos · mostrando ${Math.min(list.length, limit)} de ${list.length}`),
         list.length ? h("div", { class: "grid" }, list.slice(0, limit).map(x => {
-          const el = cardEl(x.card, { count: x.count }); el.addEventListener("click", () => openCard(x.card)); return el;
+          const el = cardEl(x.card, { count: x.count }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
         })) : h("div", { class: "empty" }, "No hay cartas con esos filtros."),
         list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, "Ver más") : null);
     }
@@ -509,7 +847,7 @@
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0."), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -678,6 +1016,7 @@
   }
   async function banner(text, sub) {
     if (RM || !G || G.skip) return;
+    if (/^(Tu turno|Turno del rival)$/.test(text)) SFX.play("turn");
     const a = $("#app").getBoundingClientRect();
     const e = spawn("banner", [h("div", { class: "bt" }, text), sub ? h("div", { class: "bs" }, sub) : null], a.width / 2, a.height * 0.3);
     await anim(e, [{ transform: "scale(.5)", opacity: 0 }, { transform: "scale(1.05)", opacity: 1, offset: .22 }, { transform: "scale(1)", opacity: 1, offset: .8 }, { transform: "scale(1.15)", opacity: 0 }], { duration: 1000 });
@@ -701,66 +1040,218 @@
     }
   }
 
-  /* ----- sonidos sintetizados (Web Audio, sin archivos) ----- */
+  /* ----- háptica: vibrate en Android; en iPhone (Safari 17.4+) el truco del interruptor <input switch> oculto.
+   * Solo funciona dentro de un gesto del usuario; si Apple lo bloquea no pasa nada y no se muestra error. ----- */
+  let hapLabel = null, hapLast = 0;
+  function hapPulse() {
+    try {
+      if (!hapLabel) {
+        hapLabel = document.createElement("label"); hapLabel.setAttribute("aria-hidden", "true");
+        hapLabel.style.cssText = "position:fixed;left:-120px;top:-120px;width:44px;height:44px;opacity:.01;overflow:hidden;pointer-events:none";
+        const i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1; hapLabel.append(i); document.body.append(hapLabel);
+      }
+      hapLabel.click();
+    } catch (e) { /* nada */ }
+  }
+  function haptic(kind) {
+    try {
+      if (S.vib === false || (G && G.skip)) return;
+      const named = { soft: 8, light: 14, medium: 28, strong: [45, 45, 60, 45, 90] };
+      const pat = typeof kind === "string" ? (named[kind] || 14) : kind;
+      if (!pat) return;
+      if (navigator.vibrate) { navigator.vibrate(pat); return; }
+      const now = performance.now(); if (now - hapLast < 45) return; hapLast = now;
+      const n = Array.isArray(pat) ? Math.min(3, Math.ceil(pat.length / 2)) : (pat >= 60 ? 2 : 1);
+      hapPulse();
+      for (let i = 1; i < n; i++) setTimeout(hapPulse, i * 70);
+    } catch (e) { /* nada */ }
+  }
+
+  /* ----- sonidos: síntesis "física" (ruido filtrado + envolventes + reverb) o archivos en sounds/ ----- */
+  /* sonidos reales (Kenney, CC0) en sounds/*.m4a; la síntesis queda de respaldo y para efectos mágicos */
+  const SOUND_GROUPS = {
+    pack_open: ["pack_open_1", "pack_open_2"], pack_takeout: ["pack_takeout_1", "pack_takeout_2"], card_fan: ["card_fan_1", "card_fan_2"],
+    card_place: [1, 2, 3, 4].map(i => "card_place_" + i), card_slide: [1, 2, 3, 4].map(i => "card_slide_" + i), card_shove: [1, 2, 3, 4].map(i => "card_shove_" + i),
+    chips: [1, 2, 3, 4].map(i => "chips_collide_" + i), chip_lay: [1, 2, 3].map(i => "chip_lay_" + i), shuffle: ["card_shuffle"],
+    hit: [1, 2, 3, 4].map(i => "hit_" + i), crash: [1, 2, 3, 4].map(i => "crash_" + i), thud: [1, 2, 3, 4].map(i => "thud_" + i),
+    clang: [1, 2, 3, 4].map(i => "clang_" + i), alert: ["alert_1"], turn: ["turn_1"] };
+  const FILEMAP = { draw: "card_slide", play: "card_place", gold: "chips", rip: "pack_open", takeout: "pack_takeout", shuffle: "shuffle", flip: "card_shove", fan: "card_fan",
+    castle: "hit", destroy: "crash", thud: "thud", block: "clang", hit: "hit", alert: "alert", turn: "turn" };
   const SFX = (() => {
-    let ctx = null, master = null;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* Safari 17+ suena aunque esté en silencio */ }
+    let ctx = null, master = null, verbIn = null, pink = null;
+    const files = {};
     const on = () => S.sound !== false;
-    function ensure() {
-      if (ctx) return ctx;
-      try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination); }
-      catch (e) { ctx = null; }
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const curves = {};
+    function distCurve(k) {
+      if (curves[k]) return curves[k];
+      const c = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
+      return (curves[k] = c);
+    }
+    function impulse(c, sec, decay) {
+      const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+      return b;
+    }
+    function makePink(c, sec) {
+      const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852;
+        b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .11; b6 = w * .115926;
+      }
+      return b;
+    }
+    let filesLoaded = false;
+    function build() {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor(); master = ctx.createGain(); master.gain.value = 0.9;
+      master.connect(comp); comp.connect(ctx.destination);
+      verbIn = ctx.createGain(); const conv = ctx.createConvolver(); conv.buffer = impulse(ctx, 1.9, 2.8);
+      const wet = ctx.createGain(); wet.gain.value = .55; verbIn.connect(conv); conv.connect(wet); wet.connect(master);
+      pink = makePink(ctx, 3);
       return ctx;
     }
-    function resume() { const c = ensure(); if (c && c.state === "suspended") c.resume().catch(() => { }); }
-    function tone(f, d, type = "sine", v = .2, t0 = 0, f2 = null) {
-      const c = ensure(); if (!c) return;
-      const t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
-      o.type = type; o.frequency.setValueAtTime(f, t);
-      if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + d);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .03);
+    function ensure() {
+      if (ctx && ctx.state === "closed") ctx = null;      // iOS puede cerrarlo: se arma uno nuevo con sus nodos
+      if (ctx) return ctx;
+      try { build(); if (ctx && !filesLoaded) { filesLoaded = true; loadFiles(); } } catch (e) { ctx = null; }
+      return ctx;
     }
-    function noise(d, v = .2, t0 = 0, hp = 800) {
-      const c = ensure(); if (!c) return;
-      const n = Math.floor(c.sampleRate * d), buf = c.createBuffer(1, n, c.sampleRate), data = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
-      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + t0;
-      src.buffer = buf; f.type = "highpass"; f.frequency.value = hp;
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-      src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    async function loadOne(n) {
+      try { const c = ctx; const r = await fetch(`sounds/${n}.m4a`); if (!r.ok) return false; const ab = await r.arrayBuffer(); files[n] = await new Promise((ok, no) => c.decodeAudioData(ab, ok, no)); return true; } catch (e) { return false; }
     }
-    const arp = (notes, type, v, step) => notes.forEach((f, i) => tone(f, .3, type, v, i * step));
+    function loadFiles() { Object.values(SOUND_GROUPS).flat().forEach(n => { if (!files[n]) loadOne(n); }); }
+    function unlock(c) {      // buffer silencioso de 1 muestra: "desbloquea" el audio en iOS con el primer toque
+      if (c._unlocked) return; c._unlocked = true;
+      try { const bf = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = bf; src.connect(c.destination); src.start(0); } catch (e) { /* nada */ }
+    }
+    function remake() { try { if (ctx && ctx.close) ctx.close().catch(() => { }); } catch (e) { /* nada */ } ctx = null; const c = ensure(); if (c) { unlock(c); c.resume && c.resume().catch(() => { }); } }
+    function resume() {
+      const c = ensure(); if (!c) return;
+      unlock(c);
+      if (c.state === "running") return;
+      let p; try { p = c.resume(); } catch (e) { return remake(); }
+      if (p && p.then) p.then(() => { if (ctx === c && c.state !== "running") setTimeout(() => { if (ctx === c && c.state !== "running") remake(); }, 350); }).catch(remake);
+    }
+    function out(node, wet) {
+      node.connect(master);
+      if (wet) { const g = ctx.createGain(); g.gain.value = wet; node.connect(g); g.connect(verbIn); }
+    }
+    const env = (g, T, a, d, v) => { g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(v, T + a); g.gain.exponentialRampToValueAtTime(0.0001, T + a + d); };
+    /* ráfaga de ruido rosa filtrado */
+    function nz(o) {
+      const { t = 0, dur = .1, type = "bandpass", f = 2000, f2 = null, q = 1, v = .2, a = .003, pan = 0, wet = 0, drive = 0 } = o;
+      const T = ctx.currentTime + t, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = pink; fl.type = type; fl.frequency.setValueAtTime(f, T); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, T + dur); fl.Q.value = q;
+      env(g, T, Math.min(a, dur * .6), dur, v);
+      s.connect(fl);
+      if (drive) { const w = ctx.createWaveShaper(); w.curve = distCurve(drive); fl.connect(w); w.connect(g); } else fl.connect(g);
+      let last = g;
+      if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); last = p; }
+      out(last, wet);
+      s.start(T, Math.random() * (pink.duration - dur - .2), dur + .2); s.stop(T + dur + .15);
+    }
+    /* tono con envolvente (se usa para golpes graves y parciales de campana/metal) */
+    function ton(o) {
+      const { t = 0, f = 440, f2 = null, dur = .2, type = "sine", v = .2, a = .004, wet = 0, drive = 0 } = o;
+      const T = ctx.currentTime + t, os = ctx.createOscillator(), g = ctx.createGain();
+      os.type = type; os.frequency.setValueAtTime(f, T); if (f2) os.frequency.exponentialRampToValueAtTime(Math.max(1, f2), T + dur);
+      env(g, T, a, dur, v);
+      if (drive) { const w = ctx.createWaveShaper(); w.curve = distCurve(drive); os.connect(w); w.connect(g); } else os.connect(g);
+      out(g, wet); os.start(T); os.stop(T + dur + a + .05);
+    }
+    const bell = (f, t = 0, v = .12, wet = .7) => [1, 2, 2.76, 5.4, 8.93].forEach((r, i) => ton({ t, f: f * r, dur: 1.5 / (1 + i * .9), v: v * [1, .5, .35, .2, .1][i], a: .002, wet }));
+    const metal = (f, t = 0, v = .1) => [1, 2.32, 3.9, 5.7].forEach((r, i) => ton({ t, f: f * r, dur: .32 / Math.sqrt(1 + i), v: v / (1 + i * .5), a: .001, type: "sine" }));
+    const drum = (t = 0, v = .45) => { ton({ t, f: 130, f2: 52, dur: .38, v, a: .003, drive: 3 }); nz({ t, dur: .14, type: "lowpass", f: 400, v: v * .6, a: .002 }); };
+    const grains = (n, span, o) => { for (let i = 0; i < n; i++) nz(Object.assign({}, o, { t: Math.random() * span, f: rnd(o.f, o.f2 || o.f * 1.5), f2: null, dur: rnd(.02, .06), pan: rnd(-.6, .6) })); };
     const lib = {
-      click: () => tone(900, .04, "square", .04),
-      draw: () => { noise(.12, .1, 0, 2500); tone(500, .1, "sine", .06, 0, 900); },
-      play: () => { tone(170, .18, "sine", .3, 0, 70); noise(.06, .1, 0, 1500); },
-      gold: () => { tone(1320, .2, "sine", .16); tone(1760, .26, "sine", .14, .07); tone(2200, .2, "triangle", .07, .13); },
-      talisman: () => { arp([523, 659, 784, 1047], "triangle", .13, .07); noise(.3, .05, 0, 3000); },
-      alert: () => { tone(196, .35, "sawtooth", .12); tone(262, .35, "sawtooth", .1, .05); },
-      hit: () => { noise(.12, .28, 0, 300); tone(140, .15, "sine", .35, 0, 60); },
-      block: () => { tone(900, .12, "square", .1, 0, 600); tone(1350, .2, "square", .06, .01); noise(.05, .14, 0, 3000); },
-      destroy: () => { tone(300, .4, "sawtooth", .15, 0, 50); noise(.35, .18, 0, 400); },
-      castle: () => { tone(110, .45, "sine", .4, 0, 40); noise(.25, .2, 0, 200); },
-      heal: () => arp([660, 880, 1100], "sine", .1, .08),
-      rip: () => { noise(.45, .22, 0, 1200); tone(220, .3, "sawtooth", .05, 0, 120); },
-      reveal: tier => {
-        if (tier === "legendario") { arp([523, 659, 784, 1047, 1319, 1568], "triangle", .14, .08); tone(2093, .8, "sine", .06, .4); tone(2637, .8, "sine", .05, .5); tone(98, .8, "sine", .15, 0, 130); }
-        else if (tier === "epico") { arp([659, 784, 988, 1319], "triangle", .12, .08); tone(1760, .5, "sine", .05, .3); }
-        else if (tier === "raro") { tone(988, .35, "sine", .12); tone(1319, .35, "sine", .09, .08); }
-        else tone(600, .08, "triangle", .06);
+      click: () => { nz({ dur: .03, f: 3000, q: 1.4, v: .06 }); nz({ dur: .012, type: "highpass", f: 6500, v: .025 }); },
+      draw: () => nz({ dur: .17, f: 1100, f2: 3600, q: .8, v: .13, a: .05, pan: rnd(-.2, .2) }),
+      play: () => { nz({ dur: .08, type: "lowpass", f: 520, v: .4, a: .002 }); ton({ f: 150, f2: 62, dur: .13, v: .3, a: .002 }); nz({ dur: .018, type: "highpass", f: 3200, v: .1 }); },
+      gold: () => { [1750, 2350].forEach((f, k) => { [1, 2.76, 5.4, 8.93].forEach((r, i) => ton({ t: k * .075, f: f * r * rnd(.99, 1.01), dur: .3 / (1 + i * .7), v: .07 / (1 + i * .4), a: .001, wet: .25 })); nz({ t: k * .075, dur: .02, type: "highpass", f: 6000, v: .1 }); }); },
+      talisman: () => { nz({ dur: .5, f: 700, f2: 3200, q: .7, v: .1, a: .2, wet: .3 }); bell(1568, .05, .09); bell(2093, .15, .07); grains(8, .5, { type: "highpass", f: 6000, f2: 9000, v: .05, q: .5 }); },
+      alert: () => { drum(0, .45); drum(.3, .5); nz({ dur: .7, type: "lowpass", f: 120, f2: 260, v: .25, a: .4 }); },
+      hit: () => { nz({ dur: .16, type: "lowpass", f: 1000, f2: 180, v: .55, drive: 5 }); ton({ f: 170, f2: 44, dur: .24, v: .5, drive: 4 }); nz({ dur: .05, type: "highpass", f: 2500, v: .14 }); },
+      block: () => { metal(1100, 0, .11); nz({ dur: .05, type: "highpass", f: 3500, v: .22 }); ton({ f: 90, f2: 50, dur: .1, v: .2 }); },
+      destroy: () => { nz({ dur: .6, type: "lowpass", f: 2600, f2: 140, v: .32, q: .7, a: .02 }); grains(7, .45, { type: "lowpass", f: 300, f2: 900, v: .12, q: 1 }); ton({ f: 95, f2: 38, dur: .4, v: .3, drive: 3 }); },
+      castle: () => { ton({ f: 92, f2: 34, dur: .6, v: .65, drive: 5, a: .004 }); nz({ dur: .45, type: "lowpass", f: 320, f2: 70, v: .45, drive: 3 }); },
+      heal: () => { bell(880, 0, .09, .8); bell(1320, .1, .07, .8); },
+      rip: () => { for (let i = 0; i < 9; i++) nz({ t: i * .022 + rnd(0, .01), dur: rnd(.025, .06), f: rnd(2000, 6000), q: rnd(.8, 2), v: rnd(.12, .28), pan: rnd(-.5, .5) });
+        nz({ dur: .4, type: "lowpass", f: 3200, f2: 250, v: .2, a: .01, wet: .2 }); },
+      tearGrain: speed => { const s = Math.min(1, speed || .5); nz({ dur: rnd(.025, .07), f: rnd(2000, 6000), q: rnd(.8, 2.2), v: .1 + .22 * s * Math.random(), pan: rnd(-.4, .4) }); if (Math.random() < .35) nz({ dur: .02, type: "highpass", f: 7000, v: .06 }); },
+      pop: () => { ton({ f: 220, f2: 70, dur: .12, v: .45, a: .002, drive: 2 }); nz({ dur: .07, type: "lowpass", f: 1800, f2: 300, v: .4, a: .001 }); nz({ dur: .04, type: "highpass", f: 4000, v: .2, a: .001 }); },
+      whoosh: () => nz({ dur: .35, f: 500, f2: 2800, q: .6, v: .14, a: .12 }),
+      thump: () => { ton({ f: 60, f2: 44, dur: .26, v: .55, a: .004, drive: 2 }); nz({ dur: .1, type: "lowpass", f: 200, v: .25 }); },
+      rumble: d => nz({ dur: d || 1, type: "lowpass", f: 70, f2: 260, v: .4, a: (d || 1) * .85, q: .6 }),
+      legendary: () => {
+        ton({ f: 62, f2: 36, dur: 1.1, v: .7, drive: 4 }); nz({ dur: .5, type: "lowpass", f: 600, f2: 90, v: .5, drive: 3 });
+        [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => bell(f, .08 + i * .09, .1, 1));
+        grains(14, .9, { type: "highpass", f: 6000, f2: 10000, v: .07, q: .5, wet: .5 });
       },
-      win: () => { arp([523, 659, 784, 1047], "triangle", .16, .14); tone(1047, .9, "triangle", .12, .6); tone(784, .9, "triangle", .1, .6); tone(659, .9, "triangle", .08, .6); },
-      lose: () => arp([392, 330, 262, 196], "sawtooth", .08, .22),
+      reveal: tier => {
+        if (tier === "legendario") return lib.legendary();
+        if (tier === "epico") { nz({ dur: .22, f: 1100, f2: 3000, q: .8, v: .1, a: .05 }); [659, 880, 1175].forEach((f, i) => bell(f, i * .08, .09)); grains(7, .5, { type: "highpass", f: 6000, f2: 9000, v: .05, q: .5, wet: .4 }); }
+        else if (tier === "raro") { lib.draw(); bell(1319, .05, .08); }
+        else lib.draw();
+      },
+      win: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * .14, .12, 1)); bell(1568, .6, .1, 1); grains(12, 1.2, { t: 0, type: "highpass", f: 6000, f2: 10000, v: .06, q: .5, wet: .5 }); drum(0, .3); },
+      lose: () => { drum(0, .4); drum(.35, .35); nz({ dur: 1.1, type: "lowpass", f: 900, f2: 110, v: .22, a: .1, wet: .3 }); bell(311, .3, .06, 1); bell(262, .6, .06, 1); },
     };
+    const pickFile = grp => { const l = (SOUND_GROUPS[grp] || []).filter(n => files[n]); return l.length ? files[l[Math.floor(Math.random() * l.length)]] : null; };
+    function playBuf(b, o = {}) {
+      const s = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime, v = (o.vol == null ? .9 : o.vol);
+      s.buffer = b; s.playbackRate.value = o.rate || 1;
+      const off = o.off || 0, dur = o.dur ? Math.min(o.dur, b.duration - off) : b.duration - off;
+      if (o.dur) { g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(v, T + Math.min(.006, dur / 3)); g.gain.setValueAtTime(v, T + dur * .6); g.gain.linearRampToValueAtTime(0.0001, T + dur); }
+      else g.gain.value = v;
+      s.connect(g); g.connect(master); if (o.wet) { const w = ctx.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(verbIn); }
+      s.start(T, off, dur);
+    }
+    /* grano de rasgado: un trocito del sonido real de abrir el sobre; más rápido el dedo = más fuerte y más agudo */
+    function grain(speed) {
+      const b = pickFile("pack_open"); if (!b) return false;
+      const sp = Math.min(1, speed || .5), dur = rnd(.035, .09);
+      playBuf(b, { off: rnd(.05, Math.max(.06, b.duration - dur - .05)), dur, rate: .85 + sp * .5 + rnd(-.05, .05), vol: .25 + .65 * sp });
+      return true;
+    }
     return {
-      resume, ensure,
-      play(name, arg) { if (!on() || (G && G.skip)) return; try { ensure(); lib[name](arg); } catch (e) { /* sin audio */ } },
-      vibrate(ms) { try { if (on() && !(G && G.skip) && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* nada */ } },
+      resume, ensure, _ctx: () => ctx, _files: files,
+      play(name, arg) {
+        if (!on() || (G && G.skip)) return;
+        try {
+          if (!ensure()) return;
+          if (ctx.state !== "running") resume();
+          if (name === "tearGrain" && grain(arg)) return;
+          if (name === "pop") { lib.pop(); return; }
+          if (name === "rip") { lib.pop(); const b = pickFile("pack_open"); if (b) return playBuf(b, { vol: .95 }); }
+          else if (name === "reveal" && (arg === "comun" || arg === "raro")) { const b = pickFile("card_shove"); if (b) { playBuf(b, { vol: .8 }); if (arg === "raro") bell(1319, .05, .08); return; } }
+          else if (FILEMAP[name] && name !== "rip") { const b = pickFile(FILEMAP[name]); if (b) return playBuf(b, { vol: name === "gold" ? .8 : (name === "castle" || name === "destroy") ? .85 : .9, rate: name === "gold" ? rnd(.95, 1.08) : rnd(.97, 1.03) }); }
+          if (lib[name]) lib[name](arg);
+        } catch (e) { /* sin audio */ }
+      },
+      vibrate: haptic,
     };
   })();
+  ["touchstart", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => SFX.resume(), { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) SFX.resume(); });
+  window.addEventListener("pageshow", () => SFX.resume());
+  window.addEventListener("focus", () => SFX.resume());
   document.addEventListener("pointerdown", e => {
     SFX.resume();
-    if (e.target.closest && e.target.closest("button") && !e.target.closest(".hc")) SFX.play("click");
+    const t = e.target.closest && e.target.closest("button");
+    if (t && !t.closest(".hc")) SFX.play("click");
+    const rb = e.target.closest && e.target.closest(".btn, .bigbtn, .chip, #nav button");
+    if (rb && !RM) {
+      const r = rb.getBoundingClientRect(), d = Math.max(r.width, r.height) * 1.6;
+      const rp = h("span", { class: "ripple", style: `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px` });
+      rb.append(rp); setTimeout(() => rp.remove(), 650);
+    }
   }, true);
   function toggleSound() { S.sound = S.sound === false; save(); if (S.sound) SFX.play("click"); if (UI.screen === "game" && G) renderGame(); else render(); }
   function cycleSpeed() { const ks = Object.keys(SPEED); S.speed = ks[(ks.indexOf(S.speed) + 1) % ks.length]; save(); toast("Velocidad: " + SPEED_NAME[S.speed]); if (UI.screen === "game" && G) renderGame(); else render(); }
@@ -774,6 +1265,7 @@
     const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel] });
     G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
+    SFX.play("shuffle");
     UI.screen = "game"; closeModal(true); render();
     $("#fx") && $("#fx").replaceChildren();
     renderGame();
@@ -860,7 +1352,7 @@
       await wait(340); if (G !== GG || G.skip) return;
       const mx = B ? (ar.cx + tr.cx) / 2 : tr.cx, my = B ? (ar.cy + tr.cy) / 2 : tr.cy;
       if (B) { SFX.play(bs >= as ? "block" : "hit"); shake(B); sparksAt(mx, my, "✨"); }
-      else { SFX.play("castle"); SFX.vibrate(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
+      else { SFX.play("castle"); haptic(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
       await pl;
     } else await wait(400);
     if (G !== GG || G.skip) return;
@@ -912,7 +1404,7 @@
     if (dmgFrame && /^💥/.test(dmgFrame.text)) {
       const n = +(dmgFrame.text.match(/bota (\d+)/) || [0, 0])[1];
       if (fxOn()) {
-        SFX.play("castle"); SFX.vibrate(di === 0 ? 120 : 0);
+        SFX.play("castle"); haptic(di === 0 ? 120 : 0);
         const c = castleEl(di); if (c) { c.classList.add("hit"); shake(c); if (!acc) floatText(`−${n}`, c, "dmg"); }
       }
       await wait(800);
@@ -975,7 +1467,7 @@
         showView(v, f.logN);
         const n = +(t.match(/bota (\d+)/) || [0, 0])[1], pi = f.who;
         if (fxOn() && pi != null) {
-          SFX.play("castle"); SFX.vibrate(pi === 0 ? 120 : 0);
+          SFX.play("castle"); haptic(pi === 0 ? 120 : 0);
           const c = castleEl(pi); if (c) { c.classList.add("hit"); shake(c); floatText(`−${n}`, c, "dmg"); }
         }
         await wait(1100);
@@ -1263,6 +1755,7 @@
   }
   function doPlay(iid, target) {
     G.mode = "main"; G.pending = null; G.sel.clear();
+    haptic("light");
     runBurst(() => E.play(G.g, 0, iid, target), { own: true });
   }
   function allyDetail(pi, a) {
@@ -1303,6 +1796,7 @@
   function confirmAttack() {
     const ids = [...G.sel], g = G.g;
     if (!ids.length) return;
+    haptic("medium");
     runBurst(() => {
       const r = E.attack(g, 0, ids);
       if (r.ok && g.phase === "block") { const bl = E.aiBlocks(g, 1); G.plan = buildPlan(g, 0, bl); E.block(g, 1, bl); }
@@ -1315,6 +1809,7 @@
     runBurst(() => { E.endTurn(g, 0); return E.aiTurn(g, 1); });
   }
   function confirmBlocks() {
+    haptic("medium");
     const g = G.g, blocks = Object.assign({}, G.blocks);
     const plan = Object.assign({ begin: true }, buildPlan(g, 1, blocks));
     runBurst(() => { E.block(g, 0, blocks); return E.aiFinish(g, 1); }, { plan });
@@ -1399,7 +1894,7 @@
       h("button", { class: "btn ghost", id: "btn-leave", onclick: () => { ov.remove(); leaveGame(); } }, G.kind === "tower" ? "Volver a la Torre" : "Volver"),
       h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
     const ov = openOverlay(card); ov.dataset.sticky = "1";
-    SFX.play(won ? "win" : "lose"); confetti(won);
+    SFX.play(won ? "win" : "lose"); confetti(won); if (won) haptic("strong");
     return ov;
   }
 
@@ -1423,7 +1918,30 @@
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
     deck: screenDeck, practice: screenPractice, credits: screenCredits, admin: screenAdmin };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX };   // ayuda para pruebas
+  /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
+  (function dust() {
+    const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });
+    app.prepend(cv);
+    if (RM) { cv.style.display = "none"; return; }
+    const c2 = cv.getContext("2d"); let W = 1, H = 1;
+    const P = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: .7 + Math.random() * 1.8, s: .012 + Math.random() * .03, a: Math.random() * 6.28, c: Math.random() < .55 ? "255,210,74" : "170,140,255" }));
+    const size = () => { const r = app.getBoundingClientRect(); W = cv.width = Math.max(1, Math.round(r.width / 2)); H = cv.height = Math.max(1, Math.round(r.height / 2)); };
+    size(); window.addEventListener("resize", size);
+    let last = 0;
+    const tick = t => {
+      requestAnimationFrame(tick);
+      if (document.hidden || UI.screen === "game" || t - last < 33) return;
+      const dt = Math.min(.1, (t - last) / 1000); last = t;
+      c2.clearRect(0, 0, W, H);
+      for (const p of P) {
+        p.y -= p.s * dt * 8; p.x += Math.sin(t / 2200 + p.a) * dt * .01; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
+        const al = .25 + .35 * (.5 + .5 * Math.sin(t / 700 + p.a));
+        c2.fillStyle = `rgba(${p.c},${al.toFixed(3)})`; c2.beginPath(); c2.arc(p.x * W, p.y * H, p.r, 0, 6.283); c2.fill();
+      }
+    };
+    requestAnimationFrame(tick);
+  })();
   if (!S.welcomed) UI.screen = "welcome";
   if (S.welcomed && !S.deck.length && Object.keys(S.allies).length) autoBuild();
   render();

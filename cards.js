@@ -65,7 +65,7 @@
     return {
       id: src.id, type: "aliado", name: src.name, source: src.source, race: src.race,
       raceLabel: src.raceLabel || src.race, tier, value: src.value || 0, role, cost, str, abil,
-      image: src.image, credit: src.credit || "", extra: src.extra || "",
+      image: src.image, splash: src.splash || null, credit: src.credit || "", extra: src.extra || "",
     };
   }
 
@@ -96,7 +96,8 @@
 
   const OBJECTS = {};
   for (const [id, name, type, tier, cost, emoji, effect, text] of O) {
-    OBJECTS[id] = { id, type, name, tier, cost, emoji, effect, text };
+    OBJECTS[id] = { id, type, name, tier, cost, emoji, effect, text,
+                    image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" };
   }
   const TYPE_LABEL = { oro: "Oro", aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem" };
 
