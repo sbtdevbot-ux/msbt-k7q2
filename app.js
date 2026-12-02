@@ -4,6 +4,8 @@
   "use strict";
   const C = window.SBT_CARDS, E = window.SBT_ENGINE, K = window.SBT_CATALOG;
   const KEY = "mitos_sbt_v1";
+  // Contraseña del modo pruebas: se guarda solo su SHA-256 (el repositorio es público). "PENDIENTE" = menú no configurado.
+  const ADMIN_HASH = "b5d2fc7eebdccf7e2da43fd113eb5a9f82f747a2ccadc6bdd9df15b4ae5f811d";
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const AI_PAUSE = 700;
   const DUP_POINTS = { comun: 10, raro: 25, epico: 60, legendario: 150 };
@@ -38,7 +40,7 @@
 
   /* ---------------------------------------------------------------- guardado */
   const DEF = () => ({ v: 1, player: "", points: 0, allies: {}, objects: {}, deck: [], floor: 1,
-    packs: { normal: 0, epico: 0 }, practice: { date: "", n: 0 }, welcomed: false });
+    packs: { normal: 0, epico: 0 }, practice: { date: "", n: 0 }, welcomed: false, sound: true, speed: "normal", admin: false });
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -233,7 +235,7 @@
     const chk = deckCheck();
     const packs = S.packs.normal + S.packs.epico;
     const v = h("div", null,
-      h("div", { class: "hero" }, h("h1", { class: "logo" }, "MITOS SBT"), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`)),
+      h("div", { class: "hero" }, h("h1", { class: "logo", id: "logo", onclick: logoTap }, "MITOS SBT"), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`)),
       h("div", { class: "stats" },
         h("div", { class: "stat" }, h("b", null, "⭐ " + fmt(S.points)), h("span", null, "SBT points")),
         h("div", { class: "stat" }, h("b", null, "🗼 " + S.floor), h("span", null, "Piso de la Torre")),
@@ -246,6 +248,12 @@
         h("button", { class: "bigbtn b2", onclick: () => go("packs") }, h("span", { class: "ic" }, "🎁"), "Sobres", h("small", null, "Abrir y comprar"), packs ? h("span", { class: "badge" }, packs) : null),
         h("button", { class: "bigbtn b3", onclick: () => go("deck") }, h("span", { class: "ic" }, "🛠️"), "Mazo", h("small", null, chk.ok ? "Listo ✓" : "Por arreglar")),
         h("button", { class: "bigbtn b4", onclick: () => go("practice") }, h("span", { class: "ic" }, "🎯"), "Práctica", h("small", null, "Sin presión"))),
+      h("div", { class: "panel settings", style: "margin-top:14px" },
+        h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate"),
+          h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
+        h("div", { class: "chips", style: "padding:8px 0 0" }, Object.keys(SPEED_NAME).map(k =>
+          h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`)))),
+      S.admin ? h("button", { class: "btn ghost block sm", style: "margin-top:12px", id: "btn-admin-home", onclick: () => go("admin") }, "🛠️ Modo pruebas") : null,
       h("div", { class: "row", style: "margin-top:16px" },
         h("button", { class: "btn ghost grow sm", onclick: () => go("credits") }, "📖 Cómo se juega y créditos"),
         UI.installEv ? h("button", { class: "btn gold grow sm", onclick: installApp }, "📲 Instalar") : null));
@@ -353,7 +361,7 @@
       let opened = false;
       pk.addEventListener("click", async () => {
         if (opened) return; opened = true;
-        pk.classList.add("shake"); await fx(450); pk.classList.remove("shake"); pk.classList.add("ripped"); await fx(650);
+        SFX.play("rip"); pk.classList.add("shake"); await fx(450); pk.classList.remove("shake"); pk.classList.add("ripped"); await fx(650);
         showCards();
       });
       async function showCards() {
@@ -364,7 +372,7 @@
             h("div", { class: "glowl" }),
             h("div", { class: "in" }, h("div", { class: "face front" }, "SBT"), h("div", { class: "face back" }, card)));
           if (it.dup) fc.append(h("div", { class: "dupnote" }, `Repetida → +${it.dup} ⭐`));
-          const flip = () => { if (fc.classList.contains("on")) { openCard(it.card); return; } fc.classList.add("on"); if (it.card.tier === "legendario") sparks(fc); };
+          const flip = () => { if (fc.classList.contains("on")) { openCard(it.card); return; } fc.classList.add("on"); SFX.play("reveal", it.card.tier); if (it.card.tier === "legendario") sparks(fc); };
           fc.addEventListener("click", flip);
           grid.append(fc);
           return { fc, flip };
@@ -512,26 +520,265 @@
     S = DEF(); UI.screen = "welcome"; closeModal(true); render(); toast("Progreso borrado");
   }
 
+  /* ---------------------------------------------------------------- Modo pruebas (oculto) */
+  let logoTaps = 0, logoT = 0;
+  function logoTap() {
+    const now = Date.now();
+    logoTaps = now - logoT < 2500 ? logoTaps + 1 : 1; logoT = now;
+    if (logoTaps >= 7) { logoTaps = 0; openAdminGate(); }
+  }
+  async function sha256(txt) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  function openAdminGate() {
+    if (S.admin) return go("admin");
+    if (ADMIN_HASH === "PENDIENTE") {
+      const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:320px" }, h("h3", null, "Menú no configurado"),
+        h("p", { class: "sub" }, "Todavía no tiene contraseña."), h("button", { class: "btn ghost block", onclick: () => ov.remove() }, "Cerrar")));
+      return;
+    }
+    const inp = h("input", { type: "text", id: "admin-pass", placeholder: "Contraseña", autocomplete: "off", autocapitalize: "off", style: "-webkit-text-security:disc" });
+    const msg = h("div", { class: "err center", id: "admin-msg" });
+    const ov = openOverlay(h("div", { class: "sheet", style: "max-width:340px" }, h("h3", null, "🛠️ Modo pruebas"), h("p", { class: "sub", style: "margin:6px 0 10px" }, "Escribe la contraseña."), inp, msg,
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn ghost grow", onclick: () => ov.remove() }, "Cancelar"),
+        h("button", { class: "btn gold grow", id: "admin-ok", onclick: async () => {
+          try {
+            if (!(window.crypto && crypto.subtle)) { msg.textContent = "Este navegador no permite verificar la contraseña."; return; }
+            const hs = await sha256(inp.value);
+            if (hs === String(ADMIN_HASH).toLowerCase()) { S.admin = true; save(); ov.remove(); toast("Modo pruebas activado"); go("admin"); }
+            else { msg.textContent = "Contraseña incorrecta."; inp.value = ""; }
+          } catch (e) { msg.textContent = "No se pudo verificar."; }
+        } }, "Entrar"))));
+    setTimeout(() => inp.focus(), 50);
+  }
+  function screenAdmin() {
+    if (!S.admin) { UI.screen = "home"; return screenHome(); }
+    const status = h("div", { class: "okmsg", id: "adm-status", style: "min-height:20px;margin:6px 0" });
+    const pre = h("pre", { class: "adm-pre", id: "adm-pre" });
+    const say = m => { status.textContent = m; refresh(); };
+    const refresh = () => {
+      const snapS = Object.assign({}, S, { allies: Object.fromEntries(Object.values(S.allies).map(a => [a.id, a.name])) });
+      pre.textContent = JSON.stringify(snapS, null, 1);
+    };
+    const inp = (id, ph) => h("input", { type: "text", inputmode: "numeric", id, placeholder: ph, class: "adm-in" });
+    const num = el => Math.max(0, Math.floor(Number(String(el.value).replace(/[.\s]/g, "")) || 0));
+    const box = (t, ...k) => h("div", { class: "panel", style: "margin-bottom:10px" }, h("b", null, t), h("div", { style: "margin-top:8px" }, k));
+    const pts = inp("adm-pts", "Cantidad de puntos");
+    const packN = inp("adm-packn", "Cantidad"); packN.value = "1";
+    const floorI = inp("adm-floor", "Piso");
+    const q = h("input", { type: "text", id: "adm-q", placeholder: "Buscar carta por nombre (LoL / Cosmere)", class: "adm-in" });
+    const res = h("div", { class: "grid g4", id: "adm-results", style: "margin-top:8px" });
+    q.addEventListener("input", () => {
+      const t = q.value.trim().toLowerCase(); res.replaceChildren();
+      if (t.length < 2) return;
+      Object.values(K.byId).filter(a => a.name.toLowerCase().includes(t)).slice(0, 16).forEach(a => {
+        const el = cardEl(a, { compact: true });
+        el.addEventListener("click", () => { S.allies[a.id] = a; save(); el.classList.add("dim"); say(`Agregada: ${a.name}`); });
+        res.append(el);
+      });
+      if (!res.children.length) res.append(h("div", { class: "muted", style: "grid-column:1/-1" }, "Sin resultados."));
+    });
+    const tierSel = h("select", { id: "adm-tier", class: "adm-in" }, C.TIERS.map(t => h("option", { value: t }, `${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`)));
+    const kindSel = h("select", { id: "adm-kind", class: "adm-in" }, h("option", { value: "normal" }, "Sobre normal"), h("option", { value: "epico" }, "Sobre épico"));
+    const b = (label, fn, cls = "ghost") => h("button", { class: `btn sm ${cls}`, style: "margin:3px", onclick: fn }, label);
+    const wrap = h("div", null,
+      h("h1", { class: "title" }, "🛠️ Modo pruebas"),
+      h("div", { class: "panel", style: "border-color:var(--gold);margin-bottom:10px" }, h("p", { class: "sub", style: "margin:0" }, "⚠️ Esto es solo para testear el juego. Los cambios se guardan en este teléfono.")),
+      box("SBT points", b("+500", () => { S.points += 500; save(); say("+500 puntos"); }), b("+5.000", () => { S.points += 5000; save(); say("+5.000 puntos"); }),
+        h("div", { class: "row", style: "margin-top:6px" }, pts, b("Dar", () => { const n = num(pts); S.points += n; save(); say(`+${fmt(n)} puntos`); }, "gold"))),
+      box("Sobres", h("div", { class: "row" }, kindSel, packN), b("Dar sobres", () => { const n = num(packN), k = kindSel.value; S.packs[k] += n; save(); say(`+${n} sobre(s) ${k}`); }, "gold")),
+      box("Torre", h("div", { class: "row" }, floorI, b("Ir al piso", () => { const n = Math.max(1, num(floorI)); S.floor = n; save(); say(`Ahora estás en el piso ${n}`); }, "gold"))),
+      box("Agregar cartas", q, res,
+        h("div", { class: "row", style: "margin-top:10px" }, tierSel, b("20 aliados al azar", async () => {
+          const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, "Buscando aliados…")));
+          ov.dataset.sticky = "1";
+          const cards = await resolveAllies(Array(20).fill(tierSel.value)); let nuevos = 0;
+          for (const c of cards) { if (!S.allies[c.id]) nuevos++; S.allies[c.id] = c; }
+          save(); ov.remove(); say(`${nuevos} aliados nuevos (de 20)`);
+        }, "gold"))),
+      box("Objetos", b("Dar todos los objetos ×3", () => { for (const id of Object.keys(C.OBJECTS)) S.objects[id] = (S.objects[id] || 0) + 3; save(); say("Objetos +3 de cada uno"); }),
+        b("Reiniciar práctica del día", () => { S.practice = { date: "", n: 0 }; save(); say("Contador de práctica reiniciado"); })),
+      status,
+      box("Progreso guardado (solo lectura)", pre),
+      h("div", { class: "row" },
+        h("button", { class: "btn red grow", id: "btn-reset-admin", onclick: () => confirmBox("¿Borrar todo tu progreso?", "Se pierden tus cartas, puntos, sobres, mazo y el piso de la Torre.", "Sí, borrar todo", resetAll, true) }, "🗑️ Borrar progreso")),
+      h("button", { class: "btn ghost block", id: "btn-admin-out", style: "margin-top:10px", onclick: () => { S.admin = false; save(); toast("Sesión de pruebas cerrada"); go("home"); } }, "Cerrar sesión de pruebas"));
+    refresh();
+    return wrap;
+  }
+
   /* ---------------------------------------------------------------- Mesa de juego */
   let G = null;
+  const SPEED = { lenta: 1.5, normal: 1, rapida: 0.5 };
+  const SPEED_ICON = { lenta: "🐢", normal: "▶️", rapida: "⚡" };
+  const SPEED_NAME = { lenta: "Lenta", normal: "Normal", rapida: "Rápida" };
   const other = i => 1 - i;
-  function snap(g) {       // foto liviana del estado, para reproducir la jugada de la IA paso a paso
+  const mult = () => (SPEED[S.speed] || 1) * (G && G.own ? 0.4 : 1);
+  const EM = /^((?:\p{Extended_Pictographic}|️|‍)+)\s*/u;
+
+  function snap(g) {       // foto liviana del estado, para reproducir las jugadas paso a paso
     return { turn: g.turn, active: g.active, phase: g.phase, winner: g.winner, aiLevel: g.aiLevel,
       attack: g.attack ? { attackers: g.attack.attackers.slice() } : null,
       players: g.players.map(p => ({ name: p.name, isAI: p.isAI, castle: new Array(p.castle.length), cem: new Array(p.cem.length),
         hand: p.hand.slice(), reserve: p.reserve.slice(), goldUsed: p.goldUsed, playedGold: p.playedGold, attacked: p.attacked, totems: p.totems.slice(),
         allies: p.allies.map(a => ({ inst: a.inst, card: a.card, sick: a.sick, weapons: a.weapons.slice(), temp: a.temp })) })) };
   }
+
+  /* ----- efectos visuales (solo transform y opacity) ----- */
+  function fxLayer() { let l = $("#fx"); if (!l) { l = h("div", { id: "fx" }); $("#app").append(l); } return l; }
+  const fxOn = () => !RM && G && !G.skip;
+  function anim(el, kf, opt) {
+    if (!el || !fxOn() || !el.animate) return Promise.resolve();
+    const o = Object.assign({ duration: 400, easing: "ease-out", fill: "both" }, opt);
+    o.duration *= mult();
+    try { return el.animate(kf, o).finished.catch(() => { }); } catch (e) { return Promise.resolve(); }
+  }
+  function rel(el) {
+    const a = $("#app").getBoundingClientRect(), r = el.getBoundingClientRect();
+    return { x: r.left - a.left, y: r.top - a.top, w: r.width, h: r.height, cx: r.left - a.left + r.width / 2, cy: r.top - a.top + r.height / 2 };
+  }
+  function spawn(cls, content, x, y, style) {
+    const e = h("div", { class: "fxe " + cls, style: `left:${x}px;top:${y}px;${style || ""}` }, content);
+    fxLayer().append(e); return e;
+  }
+  async function floatText(text, el, cls) {
+    if (!el || !fxOn()) return;
+    const r = rel(el), e = spawn("float " + (cls || ""), text, r.cx, r.cy);
+    await anim(e, [{ transform: "translateY(0) scale(.6)", opacity: 0 }, { transform: "translateY(-14px) scale(1.3)", opacity: 1, offset: .25 },
+      { transform: "translateY(-56px) scale(1)", opacity: 0 }], { duration: 1200 });
+    e.remove();
+  }
+  async function shake(el) {
+    await anim(el, [{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(0)" }], { duration: 380 });
+  }
+  async function pulse(el) { await anim(el, [{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 450 }); }
+  async function sparksAt(x, y, glyph = "✨") {
+    if (!fxOn()) return;
+    const parts = [];
+    for (let i = 0; i < 7; i++) {
+      const e = spawn("spk", glyph, x, y), a = (Math.PI * 2 * i) / 7 + Math.random(), d = 34 + Math.random() * 30;
+      parts.push(anim(e, [{ transform: "translate(0,0) scale(.5)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.1)`, opacity: 0 }], { duration: 600 }).then(() => e.remove()));
+    }
+    await Promise.all(parts);
+  }
+  async function glowAt(el, color = "#ffd24a") {
+    if (!el || !fxOn()) return;
+    const r = rel(el), e = spawn("glowfx", "", r.cx, r.cy, `width:${r.w + 12}px;height:${r.h + 12}px;--gc:${color}`);
+    await anim(e, [{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "scale(1.08)", offset: .4 }, { opacity: 0, transform: "scale(1.2)" }], { duration: 800 });
+    e.remove();
+  }
+  async function bigFlash(emoji, caption) {
+    if (!fxOn()) return;
+    const a = $("#app").getBoundingClientRect();
+    const e = spawn("flash", [h("div", { class: "fe" }, emoji), caption ? h("div", { class: "fc" }, caption) : null], a.width / 2, a.height * 0.42);
+    await anim(e, [{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: .35 }, { transform: "scale(1)", opacity: 1, offset: .75 }, { transform: "scale(1.1)", opacity: 0 }], { duration: 950 });
+    e.remove();
+  }
+  async function banner(text, sub) {
+    if (RM || !G || G.skip) return;
+    const a = $("#app").getBoundingClientRect();
+    const e = spawn("banner", [h("div", { class: "bt" }, text), sub ? h("div", { class: "bs" }, sub) : null], a.width / 2, a.height * 0.3);
+    await anim(e, [{ transform: "scale(.5)", opacity: 0 }, { transform: "scale(1.05)", opacity: 1, offset: .22 }, { transform: "scale(1)", opacity: 1, offset: .8 }, { transform: "scale(1.15)", opacity: 0 }], { duration: 1000 });
+    e.remove();
+  }
+  function bubble(el, text, cls) {
+    if (!el || !fxOn()) return;
+    const r = rel(el), e = spawn("bubble " + cls, text, r.cx, r.y - 6);
+    anim(e, [{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: .2 }, { transform: "scale(1)", opacity: 1, offset: .85 }, { transform: "scale(1)", opacity: 0 }], { duration: 1300 }).then(() => e.remove());
+  }
+  function confetti(win) {
+    if (RM) return;
+    const l = fxLayer(), A = $("#app").getBoundingClientRect(), cols = ["#ffd24a", "#ff5c6c", "#3ddc84", "#5b8cff", "#c28bff", "#ffffff"];
+    for (let i = 0; i < (win ? 56 : 40); i++) {
+      const e = h("i", { class: win ? "cfet" : "rain", style: `left:${Math.random() * 100}%;${win ? `background:${cols[i % cols.length]}` : ""}` });
+      l.append(e);
+      const dur = win ? 2400 + Math.random() * 1800 : 900 + Math.random() * 700;
+      e.animate(win ? [{ transform: "translate(0,-30px) rotate(0)", opacity: 1 }, { transform: `translate(${(Math.random() - .5) * 140}px,${A.height + 40}px) rotate(${Math.random() * 900}deg)`, opacity: .9 }]
+        : [{ transform: "translateY(-40px)", opacity: .8 }, { transform: `translateY(${A.height + 40}px)`, opacity: .4 }],
+      { duration: dur, delay: Math.random() * 900, easing: win ? "ease-in" : "linear", fill: "both" }).finished.then(() => e.remove()).catch(() => e.remove());
+    }
+  }
+
+  /* ----- sonidos sintetizados (Web Audio, sin archivos) ----- */
+  const SFX = (() => {
+    let ctx = null, master = null;
+    const on = () => S.sound !== false;
+    function ensure() {
+      if (ctx) return ctx;
+      try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination); }
+      catch (e) { ctx = null; }
+      return ctx;
+    }
+    function resume() { const c = ensure(); if (c && c.state === "suspended") c.resume().catch(() => { }); }
+    function tone(f, d, type = "sine", v = .2, t0 = 0, f2 = null) {
+      const c = ensure(); if (!c) return;
+      const t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .03);
+    }
+    function noise(d, v = .2, t0 = 0, hp = 800) {
+      const c = ensure(); if (!c) return;
+      const n = Math.floor(c.sampleRate * d), buf = c.createBuffer(1, n, c.sampleRate), data = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + t0;
+      src.buffer = buf; f.type = "highpass"; f.frequency.value = hp;
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    }
+    const arp = (notes, type, v, step) => notes.forEach((f, i) => tone(f, .3, type, v, i * step));
+    const lib = {
+      click: () => tone(900, .04, "square", .04),
+      draw: () => { noise(.12, .1, 0, 2500); tone(500, .1, "sine", .06, 0, 900); },
+      play: () => { tone(170, .18, "sine", .3, 0, 70); noise(.06, .1, 0, 1500); },
+      gold: () => { tone(1320, .2, "sine", .16); tone(1760, .26, "sine", .14, .07); tone(2200, .2, "triangle", .07, .13); },
+      talisman: () => { arp([523, 659, 784, 1047], "triangle", .13, .07); noise(.3, .05, 0, 3000); },
+      alert: () => { tone(196, .35, "sawtooth", .12); tone(262, .35, "sawtooth", .1, .05); },
+      hit: () => { noise(.12, .28, 0, 300); tone(140, .15, "sine", .35, 0, 60); },
+      block: () => { tone(900, .12, "square", .1, 0, 600); tone(1350, .2, "square", .06, .01); noise(.05, .14, 0, 3000); },
+      destroy: () => { tone(300, .4, "sawtooth", .15, 0, 50); noise(.35, .18, 0, 400); },
+      castle: () => { tone(110, .45, "sine", .4, 0, 40); noise(.25, .2, 0, 200); },
+      heal: () => arp([660, 880, 1100], "sine", .1, .08),
+      rip: () => { noise(.45, .22, 0, 1200); tone(220, .3, "sawtooth", .05, 0, 120); },
+      reveal: tier => {
+        if (tier === "legendario") { arp([523, 659, 784, 1047, 1319, 1568], "triangle", .14, .08); tone(2093, .8, "sine", .06, .4); tone(2637, .8, "sine", .05, .5); tone(98, .8, "sine", .15, 0, 130); }
+        else if (tier === "epico") { arp([659, 784, 988, 1319], "triangle", .12, .08); tone(1760, .5, "sine", .05, .3); }
+        else if (tier === "raro") { tone(988, .35, "sine", .12); tone(1319, .35, "sine", .09, .08); }
+        else tone(600, .08, "triangle", .06);
+      },
+      win: () => { arp([523, 659, 784, 1047], "triangle", .16, .14); tone(1047, .9, "triangle", .12, .6); tone(784, .9, "triangle", .1, .6); tone(659, .9, "triangle", .08, .6); },
+      lose: () => arp([392, 330, 262, 196], "sawtooth", .08, .22),
+    };
+    return {
+      resume, ensure,
+      play(name, arg) { if (!on() || (G && G.skip)) return; try { ensure(); lib[name](arg); } catch (e) { /* sin audio */ } },
+      vibrate(ms) { try { if (on() && !(G && G.skip) && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* nada */ } },
+    };
+  })();
+  document.addEventListener("pointerdown", e => {
+    SFX.resume();
+    if (e.target.closest && e.target.closest("button") && !e.target.closest(".hc")) SFX.play("click");
+  }, true);
+  function toggleSound() { S.sound = S.sound === false; save(); if (S.sound) SFX.play("click"); if (UI.screen === "game" && G) renderGame(); else render(); }
+  function cycleSpeed() { const ks = Object.keys(SPEED); S.speed = ks[(ks.indexOf(S.speed) + 1) % ks.length]; save(); toast("Velocidad: " + SPEED_NAME[S.speed]); if (UI.screen === "game" && G) renderGame(); else render(); }
+
+  /* ----- partida ----- */
   function startGame(kind, floor) {
     const chk = deckCheck();
     if (!chk.ok) { toast("Tu mazo no está listo: " + chk.errors[0]); return go("deck"); }
     const td = E.towerDeck(floor, K.offlineAlly, kind === "practice" ? Math.floor(Math.random() * 1e9) : undefined);
     const info = td.info;
     const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel] });
-    G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", seen: new Set(), rewarded: null, handScroll: 0 };
+    G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
+      skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
     UI.screen = "game"; closeModal(true); render();
+    $("#fx") && $("#fx").replaceChildren();
     renderGame();
-    if (g.active === 1) { runBurst(() => E.aiTurn(g, 1)); } else setTicker();
+    if (g.active === 1) { G.rivalStart = 0; banner("Turno del rival"); runBurst(() => E.aiTurn(g, 1)); }
+    else { setTicker(); banner("Tu turno"); }
   }
   const liveView = () => G.view || G.g;
   function setTicker(text) {
@@ -546,18 +793,262 @@
       G.ticker = !p.playedGold && p.hand.some(x => x.card.type === "oro") ? "Tu turno · baja un oro 🪙 y juega tus cartas" : "Tu turno · juega cartas, ataca o termina el turno";
     }
   }
-  /* Ejecuta acciones del motor (IA) registrando una foto por cada línea del registro y luego las reproduce con pausas. */
-  async function runBurst(fn) {
-    const g = G.g, frames = [];
-    g.log.push = function (...a) { const r = Array.prototype.push.apply(this, a); frames.push({ text: a[0].text, view: snap(g) }); return r; };
-    let res;
-    try { res = fn(); } finally { delete g.log.push; }
-    G.busy = true; G.mode = "ai";
-    for (const f of frames) {
-      G.view = f.view; G.ticker = f.text; renderGame(true);
-      await sleep(/^──/.test(f.text) ? 350 : AI_PAUSE);
+  function tickerSet(t) { G.ticker = t; const el = $("#ticker"); if (el) { el.textContent = t; } }
+
+  function wait(ms) {
+    if (!G || G.skip) return Promise.resolve();
+    return new Promise(res => {
+      let t; const done = () => { clearTimeout(t); if (G) G.skipFns.delete(done); res(); };
+      t = setTimeout(done, ms * mult()); G.skipFns.add(done);
+    });
+  }
+  function skipAnim() { if (!G) return; G.skip = true; for (const f of [...G.skipFns]) f(); }
+  function showView(v, n) {
+    G.view = v; if (n != null) G.logShown = n;
+    if (!G.skip) renderGame(true);
+  }
+  const boardEl = iid => document.querySelector(`#view .board .card[data-iid="${iid}"]`);
+  const castleEl = pi => document.querySelector(`#view [data-castle="${pi}"]`);
+  const cemEl = pi => document.querySelector(`#view [data-cem="${pi}"]`);
+  function findAllyByName(view, name) {
+    for (const pi of [0, 1]) { const a = view.players[pi].allies.find(x => x.card.name === name); if (a) return { pi, a }; }
+    return null;
+  }
+
+  /* Plan de combate: qué atacante choca contra qué bloqueador (mismo orden que usa el motor). */
+  function buildPlan(g, atkSide, blocks) {
+    const di = other(atkSide), A = g.players[atkSide], D = g.players[di], used = new Set(), items = [];
+    for (const id of g.attack.attackers) {
+      const att = A.allies.find(a => a.inst.iid === id); if (!att) continue;
+      const as = E.strength(g, atkSide, att, "atk"), bId = blocks[id];
+      const blk = (!E.unblockable(att) && bId != null && !used.has(bId)) ? D.allies.find(a => a.inst.iid === bId) : null;
+      if (blk) used.add(bId);
+      items.push({ att, blk, as, bs: blk ? E.strength(g, di, blk, "blk") : 0, atkSide });
     }
-    G.view = null; G.busy = false;
+    return { atkSide, items };
+  }
+
+  async function destroyEl(el, pi) {
+    if (!el) return;
+    SFX.play("destroy");
+    const c = cemEl(pi), r = rel(el), t = c ? rel(c) : { cx: r.cx, cy: r.cy };
+    const crack = spawn("crack", "", r.cx, r.cy, `width:${r.w}px;height:${r.h}px`);
+    anim(crack, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 600 }).then(() => crack.remove());
+    await anim(el, [{ transform: "translate(0,0) rotate(0) scale(1)", opacity: 1 },
+      { transform: "translate(0,0) rotate(-6deg) scale(1.05)", opacity: 1, offset: .25 },
+      { transform: `translate(${t.cx - r.cx}px,${t.cy - r.cy}px) rotate(18deg) scale(.15)`, opacity: 0 }], { duration: 650, easing: "ease-in" });
+  }
+
+  /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
+  async function clash(it, view, acc, post, deaths, logs, parsed) {
+    const GG = G, di = other(it.atkSide);
+    const as = parsed ? parsed.as : it.as, bs = parsed ? parsed.bs : it.bs;
+    const attName = it.att.card.name, blkName = it.blk ? it.blk.card.name : null;
+    tickerSet(it.blk ? `⚔️ ${attName} (${as}) contra 🛡️ ${blkName} (${bs})` : `⚔️ ${attName} (${as}) ataca directo al castillo`);
+    showView(adjust(view, di, acc), logs.first);
+    if (G.skip) return;
+    const A = boardEl(it.att.inst.iid), B = it.blk ? boardEl(it.blk.inst.iid) : null;
+    bubble(A, `⚔️ ${as}`, "atk"); if (B) bubble(B, `🛡️ ${bs}`, "blk");
+    await wait(600); if (G !== GG || G.skip) return;
+    const T = B || castleEl(di);
+    let pl = Promise.resolve();
+    if (A && T) {
+      const ar = rel(A), tr = rel(T), f = B ? .72 : .85, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
+      A.style.zIndex = 10;
+      pl = anim(A, [{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .45 },
+        { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .58 }, { transform: "translate(0,0) scale(1)" }], { duration: 750, easing: "ease-in-out" });
+      await wait(340); if (G !== GG || G.skip) return;
+      const mx = B ? (ar.cx + tr.cx) / 2 : tr.cx, my = B ? (ar.cy + tr.cy) / 2 : tr.cy;
+      if (B) { SFX.play(bs >= as ? "block" : "hit"); shake(B); sparksAt(mx, my, "✨"); }
+      else { SFX.play("castle"); SFX.vibrate(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
+      await pl;
+    } else await wait(400);
+    if (G !== GG || G.skip) return;
+    if (!it.blk) { tickerSet(`💥 Golpe directo: −${as} al castillo`); showView(adjust(view, di, acc + as)); await wait(500); return; }
+    const aDie = deaths.includes(attName), bDie = deaths.includes(blkName);
+    tickerSet(aDie && bDie ? `🤝 Empate: caen ${attName} y ${blkName}` : bDie ? `💀 ${attName} (${as}) destruye a ${blkName} (${bs})`
+      : aDie ? `💀 ${blkName} (${bs}) destruye a ${attName} (${as})` : "Nadie cae");
+    await Promise.all([aDie ? destroyEl(A, it.atkSide) : null, bDie ? destroyEl(B, di) : null]);
+    if (G !== GG) return;
+    showView(adjust(post || view, di, acc), logs.last);
+    if (!G.skip) { if (aDie) pulse(cemEl(it.atkSide)); if (bDie) pulse(cemEl(di)); }
+    await wait(500);
+  }
+  function adjust(v, di, n) {     // castillo con los golpes directos ya mostrados (el motor aplica el total al final)
+    if (!n) return v;
+    const players = v.players.slice(), p = Object.assign({}, players[di]);
+    p.castle = new Array(Math.max(0, players[di].castle.length - n)); players[di] = p;
+    return Object.assign({}, v, { players });
+  }
+  async function combat(frames, i, plan, startView) {
+    const GG = G, di = other(plan.atkSide);
+    let cur = startView, acc = 0;
+    for (const it of plan.items) {
+      if (G !== GG) return i;
+      let post = null, deaths = [], parsed = null, first = null, last = null;
+      if (it.blk) {
+        while (i < frames.length && !(frames[i].kind === "log" && frames[i].text.includes("bloquea a"))) i++;
+        if (i >= frames.length) break;
+        const f = frames[i++]; first = last = f.logN; post = f.view;
+        const m = f.text.match(/\((\d+)\) bloquea a .+ \((\d+)\)$/); if (m) parsed = { bs: +m[1], as: +m[2] };
+        while (i < frames.length && frames[i].kind === "log" && frames[i].text.startsWith("☠️")) {
+          const d = frames[i++]; deaths.push(d.text.replace(/^☠️ /, "").replace(/ va al cementerio$/, "")); post = d.view; last = d.logN;
+        }
+      }
+      await clash(it, cur, acc, post, deaths, { first, last }, parsed);
+      if (post) cur = post; else acc += it.as;
+    }
+    let dmgFrame = null, wall = null, lastView = cur, lastN = null;
+    while (i < frames.length && frames[i].kind === "log") {
+      const t = frames[i].text;
+      if (/^🧱/.test(t) && !wall) wall = frames[i];
+      else if (/^💥/.test(t) && !dmgFrame) dmgFrame = frames[i];
+      else if (/^🛡️/.test(t) && t.includes("no recibe")) dmgFrame = frames[i];
+      else break;
+      lastView = frames[i].view; lastN = frames[i].logN; i++;
+    }
+    if (wall) { tickerSet(wall.text); }
+    showView(lastView, lastN);
+    if (dmgFrame && /^💥/.test(dmgFrame.text)) {
+      const n = +(dmgFrame.text.match(/bota (\d+)/) || [0, 0])[1];
+      if (fxOn()) {
+        SFX.play("castle"); SFX.vibrate(di === 0 ? 120 : 0);
+        const c = castleEl(di); if (c) { c.classList.add("hit"); shake(c); if (!acc) floatText(`−${n}`, c, "dmg"); }
+      }
+      await wait(800);
+    } else if (dmgFrame) { tickerSet("🛡️ Sin daño al castillo"); await wait(600); }
+    return i;
+  }
+
+  /* Reproduce, con pausas, lo que hizo el motor en una llamada. */
+  async function playFrames(frames, baseView) {
+    const GG = G; let i = 0;
+    if (G.plan && G.plan.begin) i = await combat(frames, 0, G.plan, baseView);
+    while (i < frames.length) {
+      if (G !== GG) return;
+      const f = frames[i++], v = f.view, pv = G.view || baseView;
+      if (f.kind === "final") { showView(v, f.logN); break; }
+      if (f.kind === "draw") {
+        showView(v, f.logN);
+        if (fxOn()) { SFX.play("draw"); fxDraw(f.pi, pv, v); }
+        await wait(480); continue;
+      }
+      const t = f.text; tickerSet(/^──/.test(t) ? `🔔 Turno ${v.turn} · ${f.who === 0 ? "Tú" : "Rival"}` : t);
+      if (/^──/.test(t)) {
+        showView(v, f.logN);
+        await banner(f.who === 0 ? "Tu turno" : "Turno del rival", `Turno ${v.turn}`);
+        await wait(250);
+      } else if (/ equipa /.test(t)) {
+        showView(v, f.logN);
+        const m = t.match(/ equipa (.+?) a (.+)$/), tgt = m && findAllyByName(v, m[2]);
+        if (tgt && fxOn()) { SFX.play("play"); glowAt(boardEl(tgt.a.inst.iid), "#7fd0ff"); }
+        await wait(1300);
+      } else if (/ levanta el tótem /.test(t)) {
+        showView(v, f.logN); SFX.play("play"); await wait(1300);
+      } else if (/ baja un oro/.test(t)) {
+        showView(v, f.logN);
+        if (fxOn()) { SFX.play("gold"); fxGold(f.who, pv); }
+        await wait(1300);
+      } else if (/ usa /.test(t)) {
+        showView(v, f.logN);
+        const m = t.match(/^(\S+) .+ usa (.+)$/);
+        if (fxOn()) { SFX.play("talisman"); await bigFlash(m ? m[1] : "✨", m ? m[2] : ""); }
+        await wait(700);
+      } else if (/ invoca a /.test(t)) {
+        showView(v, f.logN);
+        if (fxOn()) { SFX.play("play"); fxSummon(f.who, pv, v); }
+        await wait(1300);
+      } else if (/ ataca con /.test(t)) {
+        const mine = f.who === 0, n = v.attack ? v.attack.attackers.length : 1;
+        tickerSet(mine ? `⚔️ ¡Atacas con ${n} aliado${n > 1 ? "s" : ""}!` : "⚔️ ¡El rival va a atacar!");
+        showView(v, f.logN);
+        if (fxOn()) { SFX.play("alert"); if (!mine) banner("⚔️ ¡El rival va a atacar!"); }
+        await wait(mine ? 900 : 1500);
+        if (G.plan && !G.plan.begin && G.plan.items.length) i = await combat(frames, i, G.plan, v);
+      } else if (/^☠️/.test(t)) {
+        const name = t.replace(/^☠️ /, "").replace(/ va al cementerio$/, ""), hit = findAllyByName(pv, name);
+        if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi);
+        showView(v, f.logN);
+        if (hit && fxOn()) pulse(cemEl(hit.pi));
+        await wait(600);
+      } else if (/^💥/.test(t)) {
+        showView(v, f.logN);
+        const n = +(t.match(/bota (\d+)/) || [0, 0])[1], pi = f.who;
+        if (fxOn() && pi != null) {
+          SFX.play("castle"); SFX.vibrate(pi === 0 ? 120 : 0);
+          const c = castleEl(pi); if (c) { c.classList.add("hit"); shake(c); floatText(`−${n}`, c, "dmg"); }
+        }
+        await wait(1100);
+      } else if (/^💚/.test(t)) {
+        showView(v, f.logN);
+        if (fxOn()) { SFX.play("heal"); floatText("💚", castleEl(f.who), "heal"); }
+        await wait(900);
+      } else if (/^🕯️/.test(t)) {
+        showView(v, f.logN); SFX.play("talisman"); await wait(900);
+      } else if (/^🗑️/.test(t)) {
+        showView(v, f.logN); await wait(700);
+      } else if (/^🏁/.test(t)) {
+        showView(v, f.logN); await wait(800);
+      } else { showView(v, f.logN); await wait(700); }
+    }
+  }
+  function fxDraw(pi, pv, v) {
+    const src = castleEl(pi); if (!src) return;
+    const sr = rel(src);
+    if (pi === 0) {
+      const had = new Set(pv.players[0].hand.map(x => x.iid));
+      for (const inst of v.players[0].hand) {
+        if (had.has(inst.iid)) continue;
+        const el = document.querySelector(`#view .hc[data-iid="${inst.iid}"]`); if (!el) continue;
+        const r = rel(el), end = getComputedStyle(el).transform;
+        anim(el, [{ transform: `translate(${sr.cx - r.cx}px,${sr.cy - r.cy}px) scale(.3) rotate(-25deg)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: end === "none" ? "none" : end, opacity: 1 }], { duration: 550 });
+      }
+    } else {
+      const el = document.querySelector("#strip-foe .backs i:last-child"); if (!el) return;
+      const r = rel(el);
+      anim(el, [{ transform: `translate(${sr.cx - r.cx}px,0) scale(.4)`, opacity: 0 }, { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: 450 });
+    }
+  }
+  function fxGold(pi, pv) {
+    const strip = document.querySelector(pi === 0 ? "#strip-me .coins" : "#strip-foe .coins"); if (!strip) return;
+    const coins = strip.querySelectorAll(".coin"), tgt = coins[coins.length - 1] || strip, tr = rel(tgt);
+    const a = $("#app").getBoundingClientRect(), from = pi === 0 ? { x: a.width / 2, y: a.height - 80 } : { x: a.width * .6, y: 40 };
+    const e = spawn("coinfx", "🪙", from.x, from.y);
+    anim(e, [{ transform: "scale(.6) rotate(0)", opacity: 0 }, { transform: "scale(1.4) rotate(120deg)", opacity: 1, offset: .25 },
+      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.8) rotate(360deg)`, opacity: 1, offset: .9 },
+      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.5)`, opacity: 0 }], { duration: 900, easing: "ease-in-out" }).then(() => e.remove());
+    pulse(tgt);
+  }
+  function fxSummon(pi, pv, v) {
+    const had = new Set(pv.players[pi].allies.map(a => a.inst.iid));
+    for (const a of v.players[pi].allies) {
+      if (had.has(a.inst.iid)) continue;
+      const el = boardEl(a.inst.iid); if (!el) continue;
+      const r = rel(el), ap = $("#app").getBoundingClientRect();
+      const sy = pi === 0 ? ap.height - 90 : 30, sx = ap.width / 2;
+      anim(el, [{ transform: `translate(${sx - r.cx}px,${sy - r.cy}px) scale(.6)`, opacity: 0 }, { transform: "translate(0,-12px) scale(1.18)", opacity: 1, offset: .6 },
+        { transform: "translate(0,3px) scale(.96)", offset: .8 }, { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: 750, easing: "ease-out" });
+      glowAt(el, "#ffd24a");
+    }
+  }
+
+  async function runBurst(fn, opts = {}) {
+    const GG = G, g = G.g, frames = [];
+    G.own = !!opts.own; G.skip = false; G.plan = opts.plan || null;
+    const oldSum = $("#summary"); if (oldSum) oldSum.remove();
+    const baseView = snap(g), L0 = g.log.length, hooked = [];
+    g.log.push = function (...a) { const r = Array.prototype.push.apply(this, a); frames.push({ kind: "log", text: a[0].text, who: a[0].who, view: snap(g), logN: g.log.length }); return r; };
+    g.players.forEach((p, pi) => { p.hand.push = function (...a) { const r = Array.prototype.push.apply(this, a); frames.push({ kind: "draw", pi, view: snap(g), logN: g.log.length }); return r; }; hooked.push(p.hand); });
+    let res;
+    try { res = fn(); } finally { delete g.log.push; hooked.forEach(x => { delete x.push; }); }
+    frames.push({ kind: "final", view: snap(g), logN: g.log.length });
+    G.busy = true; G.mode = "ai"; G.view = baseView; G.logShown = L0; G.sheetShown = false;
+    renderGame();
+    try { await playFrames(frames, baseView); } catch (e) { console.error(e); }
+    if (G !== GG) return;
+    const own = G.own;
+    G.view = null; G.busy = false; G.skip = false; G.own = false; G.plan = null; G.logShown = null; G.skipFns.clear();
+    if (own && res && res.ok === false && res.reason) toast(res.reason);
     afterBurst(res);
   }
   function afterBurst(res) {
@@ -567,24 +1058,112 @@
     if (g.phase === "block" && g.active === 1) { G.mode = "block"; G.blocks = {}; }
     else G.mode = "main";
     setTicker(); renderGame();
+    if (G.rivalStart != null && g.active === 0 && g.phase === "main") {
+      const s = summarizeRival(G.rivalStart); G.rivalStart = null;
+      if (s) showSummary(s);
+    }
   }
 
+  /* ----- historial ----- */
+  function fmtEntry(e) {
+    if (/^──/.test(e.text)) return { icon: "🔔", text: `Turno ${e.turn} · ${e.who === 0 ? "Tú" : "Rival"}`, head: true };
+    const m = e.text.match(EM);
+    return { icon: m ? m[1] : "•", text: m ? e.text.slice(m[0].length) : e.text, head: false };
+  }
+  const logCls = e => e.who === 0 ? "w0" : e.who === 1 ? "w1" : "wn";
+  function histStrip() {
+    const log = G.g.log, upto = G.logShown != null ? G.logShown : log.length;
+    const last = log.slice(Math.max(0, upto - 3), upto);
+    const shown = last.length < 3 ? Array(3 - last.length).fill(null).concat(last) : last;
+    return h("div", { class: "hist", id: "hist" }, shown.map((e, i) => {
+      if (!e) return h("div", { class: "hl empty" }, "·");
+      const f = fmtEntry(e);
+      return h("div", { class: `hl ${logCls(e)}${i === 2 ? " new" : ""}${f.head ? " head" : ""}` }, h("span", { class: "hi" }, f.icon), h("span", { class: "ht" }, f.text));
+    }));
+  }
+  function openLog() {
+    const g = G.g, upto = G.logShown != null ? G.logShown : g.log.length;
+    const list = h("div", { class: "lf-list" });
+    let grp = null;
+    g.log.slice(0, upto).forEach(e => {
+      const f = fmtEntry(e);
+      if (f.head || !grp) {
+        grp = h("div", { class: "lf-group" }, h("div", { class: "lf-head " + logCls(e) }, f.head ? f.text : "Inicio")); list.append(grp);
+        if (f.head) return;
+      }
+      grp.append(h("div", { class: "lf-row " + logCls(e) }, h("span", { class: "hi" }, f.icon), h("span", { class: "lt" }, f.text)));
+    });
+    const ov = openOverlay(h("div", { class: "logfull" },
+      h("div", { class: "row lf-top" }, h("h3", { class: "grow" }, "📜 Registro de la partida"),
+        h("button", { class: "btn ghost sm", onclick: () => openOverlay(h("div", { class: "sheet" }, h("h3", null, "Cómo se juega"), rulesList()), "bottom") }, "❓ Reglas"),
+        h("button", { class: "btn gold sm", id: "btn-close-log", onclick: () => ov.remove() }, "Cerrar")),
+      h("div", { class: "lf-legend" }, h("span", { class: "w0" }, "● Tú"), h("span", { class: "w1" }, "● Rival")), list));
+    ov.style.padding = "0"; ov.dataset.sticky = "1";
+    setTimeout(() => { list.scrollTop = list.scrollHeight; }, 30);
+  }
+  function summarizeRival(start) {
+    const log = G.g.log;
+    let s = -1;
+    for (let k = start; k < log.length; k++) if (/^──/.test(log[k].text) && log[k].who === 1) { s = k; break; }
+    if (s < 0) return null;
+    let e = log.length;
+    for (let k = s + 1; k < log.length; k++) if (/^──/.test(log[k].text) && log[k].who === 0) { e = k; break; }
+    const L = log.slice(s + 1, e);
+    let gold = 0, atk = 0, dmg = 0; const summ = [], uses = [], eq = [], blocks = [], dead = new Set();
+    for (const x of L) {
+      const t = x.text; let m;
+      if (/ baja un oro/.test(t)) gold++;
+      else if ((m = t.match(/ invoca a (.+)$/))) summ.push(m[1]);
+      else if ((m = t.match(/ equipa (.+?) a (.+)$/))) eq.push(`${m[1]} a ${m[2]}`);
+      else if (/ usa /.test(t) && x.who === 1) uses.push(t.replace(/^.+ usa /, ""));
+      else if ((m = t.match(/ ataca con (.+)$/)) && x.who === 1) atk = m[1].split(", ").length;
+      else if ((m = t.match(/^🛡️ (.+) \(\d+\) bloquea a (.+) \(\d+\)$/))) blocks.push({ blk: m[1], att: m[2] });
+      else if ((m = t.match(/^☠️ (.+) va al cementerio$/))) dead.add(m[1]);
+      else if ((m = t.match(/^💥 .* bota (\d+)/)) && x.who === 0) dmg += +m[1];
+    }
+    const acts = [];
+    if (gold) acts.push(`bajó ${gold} oro${gold > 1 ? "s" : ""}`);
+    if (summ.length) acts.push(`invocó a ${summ.join(", ")}`);
+    if (uses.length) acts.push(`usó ${uses.join(", ")}`);
+    if (eq.length) acts.push(`equipó ${eq.join(", ")}`);
+    if (atk) acts.push(`te atacó con ${atk} aliado${atk > 1 ? "s" : ""}`);
+    const join = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : a[0];
+    let txt = acts.length ? "El rival " + join(acts) : "El rival no hizo nada este turno";
+    if (atk) txt += dmg ? `: perdiste ${dmg} carta${dmg > 1 ? "s" : ""} del castillo.` : ": no perdiste cartas del castillo.";
+    else if (dmg) txt += `. Perdiste ${dmg} carta${dmg > 1 ? "s" : ""} del castillo.`;
+    else txt += ".";
+    for (const b of blocks) {
+      const a = dead.has(b.att), k = dead.has(b.blk);
+      txt += ` Bloqueaste a ${b.att} con ${b.blk}` + (a && k ? ": cayeron los dos." : a ? " y lo destruiste." : k ? `: ${b.blk} cayó.` : ": nadie cayó.");
+    }
+    return txt;
+  }
+  function showSummary(txt) {
+    const old = $("#summary"); if (old) old.remove();
+    const el = h("div", { class: "summary", id: "summary", role: "button" },
+      h("div", { class: "sm-t" }, "📋 Turno del rival"), h("div", { class: "sm-x" }, txt), h("div", { class: "sm-h" }, "Toca para cerrar"));
+    const close = () => { clearTimeout(el._t); el.classList.add("out"); setTimeout(() => el.remove(), 250); };
+    el.addEventListener("click", close);
+    el._t = setTimeout(close, 20000);
+    $("#app").append(el);
+  }
+
+  /* ----- dibujo de la mesa ----- */
   function renderGame(animTicker) {
     const view = $("#view"), v = liveView(), g = G.g;
     const oldHand = view.querySelector(".hand");
     if (oldHand) G.handScroll = oldHand.scrollLeft;
-    const mine = v.players[0], foe = v.players[1];
-    const myTurn = v.active === 0 && v.phase === "main" && !G.busy;
+    const mine = v.players[0];
     const live = !G.view;
+    const myTurn = live && v.active === 0 && v.phase === "main" && !G.busy;
     const ready = live && G.mode !== "ai" ? E.readyAttackers(g, 0) : [];
     const targets = G.mode === "target" && G.pending ? G.pending.targets : [];
     const attackers = v.phase === "block" && v.attack ? v.attack.attackers : [];
-    const newSeen = new Set();
 
     const allyNode = (pi, a) => {
-      const iid = a.inst.iid, isNew = !G.seen.has(iid); newSeen.add(iid);
+      const iid = a.inst.iid;
       const s = E.strength(v, pi, a, "base");
-      const el = cardEl(a.card, { compact: true, str: s, hideCredit: true, extra: (a.sick ? "sick " : "") + (isNew ? "enter " : "") });
+      const el = cardEl(a.card, { compact: true, str: s, hideCredit: true, extra: a.sick ? "sick" : "" });
       const cf = el.firstChild;
       if (a.sick) cf.append(h("div", { class: "zz", title: "Cansado: no ataca este turno" }, "💤"));
       if (a.weapons.length) cf.append(h("div", { class: "wp" }, a.weapons.map(w => h("span", null, w.card.emoji))));
@@ -605,9 +1184,8 @@
       for (let i = 0; i < 6; i++) d.append(p.allies[i] ? allyNode(pi, p.allies[i]) : h("div", { class: "slot" }));
       return d;
     };
-    const totems = pi => h("div", { class: "totems" }, v.players[pi].totems.length ? v.players[pi].totems.map(t => {
-      const el = h("button", { class: "totem", onclick: () => openCard(t.card) }, `${t.card.emoji} ${t.card.name}`); return el;
-    }) : h("span", { class: "totem emptyt" }, "·"));
+    const totems = pi => h("div", { class: "totems" }, v.players[pi].totems.length ? v.players[pi].totems.map(t =>
+      h("button", { class: "totem", onclick: () => openCard(t.card) }, `${t.card.emoji} ${t.card.name}`)) : h("span", { class: "totem emptyt" }, "·"));
     const strip = pi => {
       const p = v.players[pi], gl = E.gold(v, pi), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
       const coins = h("div", { class: "coins", title: "Oro disponible" }, Array.from({ length: total }, (_, i) => h("span", { class: "coin" + (i < gl ? "" : " used") })));
@@ -618,8 +1196,8 @@
         h("span", { class: "nm" + (v.active === pi ? " active" : "") }, (pi === 0 ? "👤 " : "👹 ") + p.name),
         backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null,
         coins,
-        h("span", { class: "castle" + (p.castle.length <= 8 ? " low" : ""), title: "Castillo" }, "🏰 ", h("b", { class: "castle-n" }, p.castle.length), h("span", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
-        h("span", { title: "Cementerio" }, "🪦" + p.cem.length));
+        h("span", { class: "castle" + (p.castle.length <= 8 ? " low" : ""), title: "Castillo", "data-castle": pi }, "🏰 ", h("b", { class: "castle-n" }, p.castle.length), h("span", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
+        h("span", { class: "cem", title: "Cementerio", "data-cem": pi }, "🪦" + p.cem.length));
     };
     const hand = h("div", { class: "hand", id: "hand" });
     const n = mine.hand.length;
@@ -627,26 +1205,27 @@
     const gap = n * hw <= avail ? 6 : -Math.min(30, (n * hw - avail) / Math.max(1, n - 1));
     mine.hand.forEach((inst, i) => {
       const chk = live && g.phase === "main" && g.active === 0 ? E.canPlay(g, 0, inst.iid) : { ok: false };
-      const isNew = !G.seen.has(inst.iid); newSeen.add(inst.iid);
       const mid = (n - 1) / 2, rot = (i - mid) * 3, dy = Math.abs(i - mid) * 2;
       const hc = h("div", { class: `hc ${chk.ok ? "can" : "cant"}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
-        cardEl(inst.card, { compact: true, hideCredit: true, extra: isNew ? "enter" : "" }));
+        cardEl(inst.card, { compact: true, hideCredit: true }));
       hc.addEventListener("click", () => onHandTap(inst));
       hand.append(hc);
     });
-    G.seen = newSeen;
 
     const turnTxt = g.phase === "over" ? "Fin" : v.active === 0 ? "Tu turno" : "Turno del rival";
     const top = h("div", { class: "g-top" },
       h("button", { class: "btn ghost sm", id: "btn-exit", onclick: exitGame, "aria-label": "Salir" }, "✕"),
-      h("div", { class: "turn " + (v.active === 0 ? "me" : "rival") }, `Turno ${v.turn} · ${turnTxt}`),
-      h("button", { class: "btn ghost sm", id: "btn-rules", onclick: () => openOverlay(h("div", { class: "sheet" }, h("h3", null, "Cómo se juega"), rulesList()), "bottom"), "aria-label": "Reglas" }, "❓"),
-      h("button", { class: "btn ghost sm", id: "btn-log", onclick: openLog, "aria-label": "Registro" }, "📜"));
+      h("div", { class: "turn " + (v.active === 0 ? "me" : "rival"), id: "turn-lbl" }, h("b", null, `Turno ${v.turn}`), h("span", null, turnTxt)),
+      h("button", { class: "btn ghost sm", id: "btn-speed", onclick: cycleSpeed, "aria-label": "Velocidad: " + SPEED_NAME[S.speed] }, SPEED_ICON[S.speed] || "▶️"),
+      h("button", { class: "btn ghost sm", id: "btn-sound", onclick: toggleSound, "aria-label": "Sonido" }, S.sound === false ? "🔇" : "🔊"),
+      h("button", { class: "btn ghost sm", id: "btn-log", onclick: openLog, "aria-label": "Registro" }, "📜"),
+      S.admin ? h("button", { class: "btn ghost sm", id: "btn-admin", onclick: openGameAdmin, "aria-label": "Modo pruebas" }, "🛠️") : null);
     const ticker = h("div", { class: "ticker" + (G.mode === "target" || G.mode === "attack" || G.mode === "block" ? " warn" : "") + (animTicker ? " anim" : ""), id: "ticker" }, G.ticker);
 
-    // botones
     const actions = h("div", { class: "actions" });
-    if (G.mode === "attack") {
+    if (G.busy) {
+      actions.append(G.own ? h("div", { class: "muted center grow", style: "min-height:50px" }, "") : h("button", { class: "btn ghost", id: "btn-skip", onclick: skipAnim }, "⏩ Saltar"));
+    } else if (G.mode === "attack") {
       actions.append(
         h("button", { class: "btn ghost", id: "btn-cancel-attack", onclick: () => { G.mode = "main"; G.sel.clear(); setTicker(); renderGame(); } }, "Cancelar"),
         h("button", { class: "btn ghost", id: "btn-all", onclick: () => { ready.forEach(i => G.sel.add(i)); setTicker(); renderGame(); } }, "Todos"),
@@ -660,7 +1239,7 @@
         h("button", { class: "btn gold", id: "btn-end", disabled: !myTurn || G.mode !== "main", onclick: endMyTurn }, "Terminar turno"));
     }
 
-    const game = h("div", { class: "game" }, top,
+    const game = h("div", { class: "game" }, top, histStrip(),
       h("div", { class: "zone enemy" }, strip(1), totems(1), board(1)),
       ticker,
       h("div", { class: "zone me" }, board(0), totems(0), strip(0)),
@@ -674,7 +1253,7 @@
   /* ----- interacción en la mesa ----- */
   function onHandTap(inst) {
     const g = G.g;
-    if (G.busy && G.view) return toast("Espera: juega el rival");
+    if (G.busy) return toast("Espera: se está resolviendo la jugada");
     if (G.mode === "block") return;
     const chk = E.canPlay(g, 0, inst.iid), c = inst.card;
     openCard(c, { actions: [{ label: c.type === "oro" ? "Bajar oro" : "Jugar", cls: "gold", disabled: !chk.ok, reason: chk.reason, onClick: () => {
@@ -683,19 +1262,27 @@
     } }] });
   }
   function doPlay(iid, target) {
-    const r = E.play(G.g, 0, iid, target);
-    if (!r.ok) toast(r.reason);
     G.mode = "main"; G.pending = null; G.sel.clear();
-    if (G.g.phase === "over") { renderGame(); return showEnd(); }
-    setTicker(); renderGame();
+    runBurst(() => E.play(G.g, 0, iid, target), { own: true });
   }
   function allyDetail(pi, a) {
-    const v = liveView(), card = a.card;
+    const v = liveView(), card = a.card, p = v.players[pi];
     const live = [`Fuerza ahora: ${E.strength(v, pi, a, "base")} · atacando ${E.strength(v, pi, a, "atk")} · bloqueando ${E.strength(v, pi, a, "blk")}`];
     if (a.sick) live.push("💤 Cansado: no puede atacar este turno.");
-    if (E.hasBrotherhood(v, pi, a)) live.push("🤝 Hermandad activa (+1).");
-    if (E.unblockable(a)) live.push("👻 No se puede bloquear.");
-    if (a.weapons.length) live.push("Armas: " + a.weapons.map(w => `${w.card.emoji} ${w.card.name}`).join(", "));
+    const eff = [];
+    if (E.hasBrotherhood(v, pi, a)) eff.push("🤝 Hermandad: +1 de fuerza");
+    for (const w of a.weapons) {
+      const [atk, blk, unb] = C.WEAPON[w.card.id] || [0, 0, false], bits = [];
+      if (atk) bits.push(`+${atk} al atacar`); if (blk) bits.push(`+${blk} al bloquear`); if (unb) bits.push("imbloqueable");
+      eff.push(`${w.card.emoji} ${w.card.name}: ${bits.join(", ")}`);
+    }
+    if (a.temp > 0) eff.push(`💨 Impulso: +${a.temp} este turno`);
+    const war = p.totems.filter(t => t.card.effect === "totem_guerra").length;
+    if (war) eff.push(`🚩 Estandarte de Guerra: +${war} al atacar`);
+    if (card.abil.includes("guardian")) eff.push("🛡️ Guardián: +2 al bloquear");
+    if (E.unblockable(a)) eff.push("👻 Imbloqueable: no se puede bloquear");
+    live.push(eff.length ? "✨ Efectos actuales:" : "✨ Sin efectos extra por ahora.");
+    live.push(...eff.map(x => "• " + x));
     openCard(card, { str: E.strength(v, pi, a, "base"), live });
   }
   function onAllyTap(pi, a) {
@@ -716,27 +1303,30 @@
   function confirmAttack() {
     const ids = [...G.sel], g = G.g;
     if (!ids.length) return;
-    runBurst(() => { const r = E.attack(g, 0, ids); if (r.ok && g.phase === "block") E.block(g, 1, E.aiBlocks(g, 1)); return r; });
+    runBurst(() => {
+      const r = E.attack(g, 0, ids);
+      if (r.ok && g.phase === "block") { const bl = E.aiBlocks(g, 1); G.plan = buildPlan(g, 0, bl); E.block(g, 1, bl); }
+      return r;
+    });
   }
   function endMyTurn() {
     const g = G.g;
+    G.rivalStart = g.log.length;
     runBurst(() => { E.endTurn(g, 0); return E.aiTurn(g, 1); });
   }
   function confirmBlocks() {
     const g = G.g, blocks = Object.assign({}, G.blocks);
-    runBurst(() => { E.block(g, 0, blocks); return E.aiFinish(g, 1); });
+    const plan = Object.assign({ begin: true }, buildPlan(g, 1, blocks));
+    runBurst(() => { E.block(g, 0, blocks); return E.aiFinish(g, 1); }, { plan });
   }
   function exitGame() {
     if (G.g.phase === "over") { leaveGame(); return; }
     confirmBox("¿Abandonar la partida?", "Contará como derrota. No pierdes nada: puedes reintentar.", "Abandonar", leaveGame, true);
   }
-  function leaveGame() { const k = G && G.kind; G = null; UI.screen = k === "practice" ? "practice" : "tower"; closeModal(true); render(); }
-  function openLog() {
-    const g = G.g, list = h("div");
-    for (const l of g.log) list.append(h("div", { class: "logline " + (/^──/.test(l.text) ? "head" : "l" + (l.who === 0 ? 0 : 1)) }, l.text));
-    const ov = openOverlay(h("div", { class: "sheet", style: "max-height:78dvh" }, h("div", { class: "row" }, h("h3", { class: "grow" }, "📜 Registro de jugadas"),
-      h("button", { class: "btn ghost sm", onclick: () => ov.remove() }, "Cerrar")), list), "bottom");
-    const sh = ov.firstChild; sh.scrollTop = sh.scrollHeight;
+  function leaveGame() {
+    const k = G && G.kind; G = null; UI.screen = k === "practice" ? "practice" : "tower"; closeModal(true);
+    const s = $("#summary"); if (s) s.remove(); const f = $("#fx"); if (f) f.replaceChildren();
+    render();
   }
 
   /* ----- modo bloqueo ----- */
@@ -799,6 +1389,7 @@
   }
   function showEnd() {
     const g = G.g, rw = grantReward(), won = rw.won;
+    const sm = $("#summary"); if (sm) sm.remove();
     const again = () => { const k = G.kind, f = G.floor; ov.remove(); startGame(k, k === "tower" ? S.floor : f); };
     const card = h("div", { class: "endcard" + (won ? "" : " lose"), id: "end-card" },
       h("div", { class: "big" }, won ? "🏆" : "💀"), h("h1", null, won ? "¡Victoria!" : "Derrota"),
@@ -806,15 +1397,31 @@
       rw.list.length ? h("ul", null, rw.list.map(t => h("li", null, t))) : (won ? null : h("p", { class: "sub", style: "margin:12px 0" }, "No pasa nada. Ajusta tu mazo y vuelve a intentarlo.")),
       h("button", { class: "btn gold", id: "btn-again", onclick: again }, won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
       h("button", { class: "btn ghost", id: "btn-leave", onclick: () => { ov.remove(); leaveGame(); } }, G.kind === "tower" ? "Volver a la Torre" : "Volver"),
-      h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; ov.dataset.hidden = 1; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
+      h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
     const ov = openOverlay(card); ov.dataset.sticky = "1";
-    if (won && !RM) sparks(card);
+    SFX.play(won ? "win" : "lose"); confetti(won);
     return ov;
+  }
+
+  /* ----- modo pruebas dentro de la partida ----- */
+  function openGameAdmin() {
+    if (!S.admin || !G) return;
+    const g = G.g, ov = openOverlay(null, "bottom");
+    const btn = (label, fn) => h("button", { class: "btn ghost block", style: "margin:6px 0", onclick: () => { fn(); } }, label);
+    const guard = fn => () => { if (G.busy) return toast("Espera a que termine la animación"); ov.remove(); fn(); };
+    ov.replaceChildren(h("div", { class: "sheet" }, h("h3", null, "🛠️ Modo pruebas"), h("p", { class: "sub" }, "Solo para probar. Nada de esto cuenta como juego normal."),
+      btn("🏆 Ganar ahora", guard(() => { g.winner = 0; g.phase = "over"; g.endReason = "modo pruebas"; G.mode = "over"; renderGame(); showEnd(); })),
+      btn("👀 Ver la mano del rival", () => { ov.remove(); openOverlay(h("div", { class: "sheet" }, h("h3", null, "Mano del rival"),
+        h("div", { class: "grid g4" }, g.players[1].hand.map(x => { const el = cardEl(x.card, { compact: true }); el.addEventListener("click", () => openCard(x.card)); return el; })),
+        h("button", { class: "btn ghost block", style: "margin-top:10px", onclick: e => e.target.closest(".overlay").remove() }, "Cerrar")), "bottom"); }),
+      btn("🪙 +3 oro este turno", guard(() => { g.players[0].goldUsed -= 3; setTicker("🛠️ +3 oro este turno"); renderGame(); })),
+      btn("🃏 Robar 1 carta", guard(() => { const p = g.players[0]; if (p.castle.length > 1) p.hand.push(p.castle.shift()); setTicker("🛠️ Robaste 1 carta"); renderGame(); })),
+      btn("Cerrar", () => ov.remove())));
   }
 
   /* ---------------------------------------------------------------- arranque */
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
-    deck: screenDeck, practice: screenPractice, credits: screenCredits };
+    deck: screenDeck, practice: screenPractice, credits: screenCredits, admin: screenAdmin };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
   window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C };   // ayuda para pruebas
   if (!S.welcomed) UI.screen = "welcome";
