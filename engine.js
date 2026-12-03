@@ -16,7 +16,7 @@
 (function (root) {
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
 
-  const DECK_SIZE = 30, MAX_NON_GOLD = 20, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3;
+  const DECK_SIZE = 30, MAX_NON_GOLD = 20, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
   const START_HAND = 6, MAX_HAND = 8, MAX_ALLIES = 6, MAX_TOTEMS = 3, MAX_ATTACKERS = 6;
 
   // ---------------- utilidades ----------------
@@ -42,13 +42,16 @@
     const seen = new Set(), copies = {};
     for (const c of cards) {
       if (c.type === "aliado") { if (seen.has(c.id)) errors.push(`${c.name} está repetido.`); seen.add(c.id); }
-      else if (c.type !== "oro") { copies[c.id] = (copies[c.id] || 0) + 1; }
+      else if (c.id !== 0) { copies[c.id] = (copies[c.id] || 0) + 1; }
     }
     for (const [id, n] of Object.entries(copies)) {
       if (n > MAX_OBJ_COPIES) errors.push(`Máximo ${MAX_OBJ_COPIES} copias de ${C.OBJECTS[id].name}.`);
     }
     if (allies.length < MIN_ALLIES) errors.push(`Necesitas al menos ${MIN_ALLIES} aliados (tienes ${allies.length}).`);
-    if (cards.length > MAX_NON_GOLD) errors.push(`Máximo ${MAX_NON_GOLD} cartas que no sean oro (tienes ${cards.length}).`);
+    const nonGold = cards.filter(c => c.type !== "oro").length, special = cards.filter(c => c.type === "oro" && c.id !== 0).length;
+    if (nonGold > MAX_NON_GOLD) errors.push(`Máximo ${MAX_NON_GOLD} cartas que no sean oro (tienes ${nonGold}).`);
+    if (special > MAX_SPECIAL_GOLD) errors.push(`Máximo ${MAX_SPECIAL_GOLD} oros especiales (tienes ${special}).`);
+    if (cards.length > DECK_SIZE) errors.push(`El mazo no puede pasar de ${DECK_SIZE} cartas.`);
     const gold = Math.max(0, DECK_SIZE - cards.length);
     const deck = cards.concat(Array.from({ length: gold }, () => C.ORO));
     return { ok: errors.length === 0, errors, gold, deck };
@@ -66,14 +69,18 @@
       pickA.push(a);
     }
     const objs = [];
-    const order = Object.keys(objects).map(Number).filter(id => C.OBJECTS[id])
+    const golds = [];
+    for (const id of Object.keys(objects).map(Number).filter(id => C.OBJECTS[id] && C.OBJECTS[id].type === "oro")) {
+      for (let k = 0; k < Math.min(objects[id], MAX_OBJ_COPIES) && golds.length < MAX_SPECIAL_GOLD; k++) golds.push(C.OBJECTS[id]);
+    }
+    const order = Object.keys(objects).map(Number).filter(id => C.OBJECTS[id] && C.OBJECTS[id].type !== "oro")
       .sort((a, b) => C.RARITIES[C.OBJECTS[b].tier].order - C.RARITIES[C.OBJECTS[a].tier].order);
     for (const id of order) {
       for (let k = 0; k < Math.min(objects[id], MAX_OBJ_COPIES) && pickA.length + objs.length < MAX_NON_GOLD; k++) {
         objs.push(C.OBJECTS[id]);
       }
     }
-    return pickA.concat(objs);
+    return pickA.concat(objs, golds);
   }
 
   // ---------------- partida ----------------
@@ -133,16 +140,49 @@
   }
 
   function hasTotem(p, effect) { return p.totems.filter(t => t.card.effect === effect).length; }
+  function hasGold(p, effect) { return p.reserve.filter(x => x.card.effect === effect).length; }
+  const FRANCHISE_MIN = 3;
+  function franchiseCount(p, src) { return p.allies.filter(a => a.card.source === src).length; }
+  function franchiseOn(p, src) { return !!src && franchiseCount(p, src) >= FRANCHISE_MIN; }
+  function formationOn(p) {
+    const r = new Set(p.allies.map(a => a.card.role));
+    return r.has("dano") && r.has("tanque") && r.has("soporte");
+  }
+  const IDENT_MIN = 2;
+  function groupCount(p, race) { return p.allies.filter(a => a.card.race === race).length; }
+  function identityOn(p, race) { return !!(C.IDENTITIES && C.IDENTITIES[race]) && groupCount(p, race) >= IDENT_MIN; }
+  function hextechOn(p) { return groupCount(p, "lol:Zaun") + groupCount(p, "lol:Piltover") >= IDENT_MIN; }
+  function hasRoles(p, ...roles) { const r = new Set(p.allies.map(a => a.card.role)); return roles.every(x => r.has(x)); }
+  function multiverseOn(p) { const s = new Set(p.allies.map(a => a.card.source)); return s.has("anime") && s.has("lol") && s.has("cosmere"); }
+  /* Sinergias activas de un jugador, para mostrarlas en la mesa: [{k, name, on, n, need}] */
+  function activeSynergies(g, pi) {
+    const p = g.players[pi], out = [];
+    for (const src of ["lol", "anime", "cosmere"]) out.push({ k: "fr:" + src, name: C.FRANCHISE[src].name, on: franchiseOn(p, src), n: franchiseCount(p, src), need: FRANCHISE_MIN });
+    const races = [...new Set(p.allies.map(a => a.card.race))].filter(r => C.IDENTITIES[r]);
+    for (const r of races) out.push({ k: "id:" + r, name: C.IDENTITIES[r].name, emoji: C.IDENTITIES[r].emoji, on: identityOn(p, r) || (C.IDENTITIES[r].name === "Hextech" && hextechOn(p)), n: groupCount(p, r), need: IDENT_MIN });
+    out.push({ k: "formacion", name: "Formación", on: formationOn(p), n: new Set(p.allies.map(a => a.card.role)).size, need: 3 });
+    if (hasRoles(p, "tanque", "soporte")) out.push({ k: "escolta", name: "Escolta", on: true });
+    if (hasRoles(p, "dano", "tanque")) out.push({ k: "lanza", name: "Punta de lanza", on: true });
+    out.push({ k: "multiverso", name: "Multiverso", on: multiverseOn(p), n: new Set(p.allies.map(a => a.card.source)).size, need: 3 });
+    return out;
+  }
+  /* Coste real de una carta (Investidura del Cosmere abarata los talismanes). */
+  function costOf(g, pi, card) {
+    const p = g.players[pi];
+    if (card.type === "talisman" && franchiseOn(p, "cosmere")) return Math.max(0, card.cost - 1);
+    if (card.type === "arma" && hextechOn(p)) return Math.max(0, card.cost - 1);
+    return card.cost || 0;
+  }
 
   function gold(g, pi) {
     const p = g.players[pi];
-    return p.reserve.length + hasTotem(p, "totem_oro") - p.goldUsed;
+    return p.reserve.length + hasTotem(p, "totem_oro") + (multiverseOn(p) ? 1 : 0) - p.goldUsed;
   }
 
   function startTurn(g, first = false) {
     g.turn++;
     const pi = g.active, p = g.players[pi];
-    p.goldUsed = 0; p.playedGold = false; p.attacked = false;
+    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
@@ -164,15 +204,57 @@
   /* mode: "atk" (atacando), "blk" (bloqueando) o "base" (lo que se muestra en la mesa) */
   function strength(g, pi, ally, mode = "base") {
     const p = g.players[pi], c = ally.card;
-    let s = c.str + (ally.temp || 0) + weaponBonus(ally, mode).s;
-    if (p.allies.some(o => o !== ally && o.card.race === c.race)) s += 1;   // Hermandad
-    if (mode === "atk") s += hasTotem(p, "totem_guerra");
-    if (mode === "blk" && c.abil.includes("guardian")) s += 2;
-    return s;
+    return c.str + breakdown(g, pi, ally, mode).reduce((t, b) => t + b.v, 0);
   }
-  function unblockable(ally) { return ally.card.abil.includes("imbloqueable") || weaponBonus(ally, "atk").unb; }
+  /* Desglose de bonus de un aliado: [{k, label, v}] (sin efectos secundarios; la mesa lo llama seguido). */
+  function breakdown(g, pi, ally, mode = "base") {
+    const p = g.players[pi], c = ally.card, out = [];
+    const add = (k, label, v) => { if (v) out.push({ k, label, v }); };
+    add("temp", "Impulso", ally.temp || 0);
+    add("perm", "Nakama", ally.perm || 0);
+    add("arma", "Armas", weaponBonus(ally, mode).s);
+    const bros = p.allies.filter(o => o !== ally && o.card.race === c.race).length;
+    if (bros) add("hermandad", "Hermandad", Math.min(2, bros) + (hasGold(p, "oro_clan") ? 1 : 0));
+    add("aura", "Aura legendaria", p.allies.filter(o => o !== ally && o.card.tier === "legendario" && o.card.race === c.race).length);
+    if (formationOn(p)) add("formacion", "Formación", 1);
+    if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
+    add("oath", "Juramentos", ally.oath || 0);
+    add("feast", "Hambre del Vacío", ally.feast || 0);
+    const idOn = identityOn(p, c.race);
+    if (idOn && c.race === "lol:Shurima") add("ident", "Ascensión", Math.min(2, Math.floor(p.cem.length / 5)));
+    if (idOn && c.race === "lol:Ciudad de Bandle" && c.cost <= 2) add("ident", "Travesura", 1);
+    if (idOn && c.race === "lol:Ixtal" && p.talisTurn) add("ident", "Elementalismo", 1);
+    if (c.role === "dano" && ally.weapons && ally.weapons.length) add("maestro", "Maestro de armas", 1);
+    if (mode === "atk") {
+      add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
+      if (c.source === "lol" && franchiseOn(p, "lol")) add("grieta", "Equipo de la Grieta", 1);
+      if (idOn && c.race === "lol:Noxus") add("ident", "Fuerza Noxiana", 1);
+      if (idOn && c.race === "cos:Scadrial") add("ident", "Alomancia", Math.min(2, p.talisTurn || 0));
+      if (c.role === "dano" && hasRoles(p, "dano", "tanque")) add("lanza", "Punta de lanza", 1);
+    }
+    if (mode === "blk") {
+      if (c.abil.includes("guardian")) add("guardian", "Guardián", 2);
+      if (hasGold(p, "oro_muralla")) add("muralla", "Oro Muralla", 1);
+      if (idOn && c.race === "lol:Demacia") add("ident", "Valor de Demacia", 1);
+      if (c.role === "tanque" && hasRoles(p, "tanque", "soporte")) add("escolta", "Escolta", 1);
+    }
+    return out;
+  }
+  function unblockable(ally, g = null, pi = null) {
+    if (ally.card.abil.includes("imbloqueable") || weaponBonus(ally, "atk").unb) return true;
+    return !!g && ally.card.race === "lol:Targon" && identityOn(g.players[pi], "lol:Targon");
+  }
   function hasBrotherhood(g, pi, ally) {
     return g.players[pi].allies.some(o => o !== ally && o.card.race === ally.card.race);
+  }
+  /* Para la mano: bonus que recibiría este aliado al entrar (Hermandad, aura, linaje, formación). */
+  function wouldGetBonus(g, pi, card) {
+    const p = g.players[pi];
+    const fake = { card, temp: 0, weapons: [] };
+    p.allies.push(fake);
+    const b = breakdown(g, pi, fake, "base");
+    p.allies.pop();
+    return b.reduce((t, x) => t + x.v, 0);
   }
 
   // ---------------- jugar cartas ----------------
@@ -186,7 +268,8 @@
     if (i < 0) return { ok: false, reason: "Esa carta no está en tu mano." };
     const c = p.hand[i].card;
     if (c.type === "oro") return p.playedGold ? { ok: false, reason: "Ya bajaste un oro este turno." } : { ok: true, target: null };
-    if (c.cost > gold(g, pi)) return { ok: false, reason: `Te falta oro (cuesta ${c.cost}, tienes ${gold(g, pi)}).` };
+    const cost = costOf(g, pi, c);
+    if (cost > gold(g, pi)) return { ok: false, reason: `Te falta oro (cuesta ${cost}, tienes ${gold(g, pi)}).` };
     if (c.type === "aliado") return p.allies.length >= MAX_ALLIES ? { ok: false, reason: `Máximo ${MAX_ALLIES} aliados en juego.` } : { ok: true, target: null };
     if (c.type === "totem") return p.totems.length >= MAX_TOTEMS ? { ok: false, reason: `Máximo ${MAX_TOTEMS} tótems.` } : { ok: true, target: null };
     if (c.type === "arma" || c.effect === "impulso") {
@@ -208,9 +291,17 @@
     const p = g.players[pi];
     const k = p.allies.indexOf(ally);
     if (k < 0) return;
+    const nakama = ally.card.source === "anime" && franchiseOn(p, "anime");
+    const niebla = ally.card.race === "lol:Islas de la Sombra" && identityOn(p, ally.card.race);
     p.allies.splice(k, 1);
     p.cem.push(ally.inst, ...ally.weapons);
     log(g, `☠️ ${ally.card.name} va al cementerio`, pi);
+    if (niebla && g.phase !== "over") { log(g, `👻 Niebla Negra: ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
+    if (nakama) {
+      const rest = p.allies.filter(a => a.card.source === "anime");
+      for (const a of rest) a.perm = (a.perm || 0) + 1;
+      if (rest.length) log(g, `🎌 Nakama: tus aliados de anime ganan +1 permanente`, pi);
+    }
   }
 
   function returnFromCem(p, n, exclude = null) {
@@ -230,15 +321,23 @@
     const inst = p.hand.splice(findHand(p, iid), 1)[0], c = inst.card;
     if (c.type === "oro") {
       p.reserve.push(inst); p.playedGold = true;
-      log(g, `🪙 ${p.name} baja un oro (reserva ${p.reserve.length})`, pi);
+      log(g, `🪙 ${p.name} baja ${c.id ? c.name : "un oro"} (reserva ${p.reserve.length})`, pi);
+      if (c.effect === "oro_guerrero" && p.allies.length) {
+        const best = p.allies.slice().sort((x, y) => strength(g, pi, y, "atk") - strength(g, pi, x, "atk"))[0];
+        best.temp += 2; log(g, `⚔️ ${best.card.name} gana +2 este turno`, pi);
+      } else if (c.effect === "oro_sabio") { p.goldUsed += 1; draw(g, pi, 1); }
+      else if (c.effect === "oro_sanador") { if (returnFromCem(p, 1)) log(g, `💧 ${p.name} devuelve 1 carta al castillo`, pi); }
       return { ok: true };
     }
-    p.goldUsed += c.cost;
+    p.goldUsed += costOf(g, pi, c);
     const findAlly = (pl, id) => pl.allies.find(a => a.inst.iid === id);
     if (c.type === "aliado") {
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };
       p.allies.push(ally);
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);
+      if ((c.race === "lol:Jonia" || c.race === "cos:Nalthis") && identityOn(p, c.race)) {
+        if (returnFromCem(p, 1)) log(g, `${C.IDENTITIES[c.race].emoji} ${C.IDENTITIES[c.race].name}: vuelve 1 carta al castillo`, pi);
+      }
       if (c.abil.includes("sanador")) {
         const n = returnFromCem(p, 2);
         if (n) log(g, `💚 ${c.name} devuelve ${n} carta${n === 1 ? "" : "s"} al castillo`, pi);
@@ -252,6 +351,7 @@
       log(g, `${c.emoji} ${p.name} levanta el tótem ${c.name}`, pi);
     } else {
       log(g, `${c.emoji} ${p.name} usa ${c.name}`, pi);
+      p.talisTurn = (p.talisTurn || 0) + 1;
       if (c.effect === "impulso") { const a = findAlly(p, targetIid); a.temp += 2; }
       else if (c.effect === "sanacion") { returnFromCem(p, 3); }
       else if (c.effect === "refuerzos") { p.cem.push(inst); draw(g, pi, 2); return { ok: true }; }
@@ -293,25 +393,38 @@
     if (g.phase !== "block" || g.active === di) return { ok: false, reason: "No hay ataque que bloquear." };
     const ai = g.active, A = g.players[ai], D = g.players[di];
     const used = new Set();
-    let dmg = 0;
+    let dmg = 0, plunder = false;
     const results = [];
     for (const atkId of g.attack.attackers) {
       const att = A.allies.find(a => a.inst.iid === atkId);
       if (!att) continue;
-      const as = strength(g, ai, att, "atk");
+      let as = strength(g, ai, att, "atk");
       const bId = blocks[atkId];
-      const blk = (!unblockable(att) && bId != null && !used.has(bId)) ? D.allies.find(a => a.inst.iid === bId) : null;
-      if (!blk) { dmg += as; results.push({ att: att.card.name, blk: null, as }); continue; }
+      const blk = (!unblockable(att, g, ai) && bId != null && !used.has(bId)) ? D.allies.find(a => a.inst.iid === bId) : null;
+      if (!blk) { dmg += as; if (att.card.race === "lol:Aguas Estancadas" && identityOn(A, att.card.race)) plunder = true; results.push({ att: att.card.name, blk: null, as }); continue; }
       used.add(bId);
-      const bs = strength(g, di, blk, "blk");
+      let bs = strength(g, di, blk, "blk");
+      // Espíritu de protagonista: anime contra alguien más fuerte, +1 en este choque
+      if (att.card.source === "anime" && bs > as) { as += 1; log(g, `🎌 Espíritu de protagonista: ${att.card.name} +1`, ai); }
+      else if (blk.card.source === "anime" && as > bs) { bs += 1; log(g, `🎌 Espíritu de protagonista: ${blk.card.name} +1`, di); }
       log(g, `🛡️ ${blk.card.name} (${bs}) bloquea a ${att.card.name} (${as})`, di);
       results.push({ att: att.card.name, blk: blk.card.name, as, bs });
-      if (as >= bs) destroyAlly(g, di, blk);
-      if (bs >= as) destroyAlly(g, ai, att);
+      const tie = as === bs;
+      const ice = (x, pl) => tie && x.card.race === "lol:Freljord" && identityOn(pl, x.card.race);
+      const blkDies = as >= bs && !ice(blk, D), attDies = bs >= as && !ice(att, A);
+      if (tie && (!blkDies || !attDies)) log(g, `❄️ Corazón de Hielo: ${!blkDies ? blk.card.name : att.card.name} resiste el empate`);
+      const grow = (x, pl, pIdx, survived, killed) => {
+        if (survived && x.card.race === "cos:Roshar" && identityOn(pl, x.card.race) && (x.oath || 0) < 2) { x.oath = (x.oath || 0) + 1; log(g, `⚡ Juramentos: ${x.card.name} +1 permanente`, pIdx); }
+        if (survived && killed && x.card.race === "lol:El Vacío" && identityOn(pl, x.card.race) && (x.feast || 0) < 2) { x.feast = (x.feast || 0) + 1; log(g, `🕳️ Hambre del Vacío: ${x.card.name} +1 permanente`, pIdx); }
+      };
+      grow(att, A, ai, !attDies, blkDies); grow(blk, D, di, !blkDies, attDies);
+      if (blkDies) destroyAlly(g, di, blk);
+      if (attDies) destroyAlly(g, ai, att);
     }
     const wall = 2 * hasTotem(D, "totem_muralla");
     if (wall && dmg) { log(g, `🧱 La Muralla frena ${Math.min(wall, dmg)} de daño`, di); dmg = Math.max(0, dmg - wall); }
     if (dmg) damage(g, di, dmg); else log(g, `🛡️ ${D.name} no recibe daño`, di);
+    if (dmg && plunder && g.phase !== "over") { log(g, `🏴‍☠️ Saqueo: ${A.name} roba 1 carta`, ai); draw(g, ai, 1); }
     g.attack = null;
     if (g.phase !== "over") g.phase = "main";
     return { ok: true, damage: dmg, results };
@@ -340,7 +453,7 @@
     if (!chk.ok) return null;
     const best = (ids, pl, side) => ids.map(id => pl.allies.find(a => a.inst.iid === id))
       .sort((x, y) => strength(g, side, y) - strength(g, side, x))[0];
-    if (c.type === "aliado") return { s: 10 + c.str * 2 + c.cost, t: null };
+    if (c.type === "aliado") return { s: 10 + c.str * 2 + c.cost + wouldGetBonus(g, pi, c) * 3, t: null };
     if (c.type === "totem") return hasTotem(p, e) ? { s: 3, t: null } : { s: 9, t: null };
     if (c.type === "arma") { const a = best(chk.targets, p, pi); return { s: 6, t: a.inst.iid }; }
     if (e === "destierro") { const a = best(chk.targets, q, other(pi)); const s = strength(g, other(pi), a); return s >= 4 ? { s: 8 + s, t: a.inst.iid } : null; }
@@ -359,7 +472,9 @@
 
   function aiMain(g, pi) {
     const p = g.players[pi];
-    const goldCard = p.hand.find(x => x.card.type === "oro");
+    const golds = p.hand.filter(x => x.card.type === "oro");
+    const goldCard = golds.find(x => x.card.effect === "oro_" + (p.allies[0] && p.allies[0].card.source)) ||
+      golds.find(x => x.card.id && x.card.effect !== "oro_sabio") || golds.find(x => !x.card.id) || golds[0];
     if (goldCard && !p.playedGold) play(g, pi, goldCard.iid);
     for (let guard = 0; guard < 30 && g.phase === "main"; guard++) {
       let best = null;
@@ -381,12 +496,12 @@
     const total = ready.reduce((s, a) => s + strength(g, pi, a, "atk"), 0);
     const wall = 2 * hasTotem(q, "totem_muralla");
     // si el ataque total sin bloqueos es letal aunque bloqueen, ataca con todo
-    const unb = ready.filter(unblockable).reduce((s, a) => s + strength(g, pi, a, "atk"), 0);
+    const unb = ready.filter(a => unblockable(a, g, pi)).reduce((s, a) => s + strength(g, pi, a, "atk"), 0);
     if (unb - wall >= q.castle.length || (!blockers.length && total - wall >= q.castle.length)) return ready.map(a => a.inst.iid);
     const aggressive = (g.aiLevel[pi] || 1) >= 2;
     return ready.filter(a => {
       const s = strength(g, pi, a, "atk");
-      if (unblockable(a) || !blockers.length) return true;
+      if (unblockable(a, g, pi) || !blockers.length) return true;
       if (s > blockers[0]) return true;
       return aggressive && s >= blockers[0] && p.allies.length > q.allies.length;
     }).map(a => a.inst.iid);
@@ -400,7 +515,7 @@
     const blocks = {};
     const take = b => free.splice(free.indexOf(b), 1);
     for (const a of atks) {
-      if (unblockable(a)) continue;
+      if (unblockable(a, g, ai)) continue;
       const as = strength(g, ai, a, "atk");
       const win = free.filter(b => strength(g, di, b, "blk") > as).sort((x, y) => strength(g, di, x, "blk") - strength(g, di, y, "blk"))[0];
       if (win) { blocks[a.inst.iid] = win.inst.iid; take(win); continue; }
@@ -412,7 +527,7 @@
       - 2 * hasTotem(D, "totem_muralla");
     for (const a of atks) {
       if (left() < D.castle.length) break;
-      if (blocks[a.inst.iid] != null || unblockable(a) || !free.length) continue;
+      if (blocks[a.inst.iid] != null || unblockable(a, g, ai) || !free.length) continue;
       const chump = free.sort((x, y) => x.card.cost - y.card.cost)[0];
       blocks[a.inst.iid] = chump.inst.iid; take(chump);
     }
@@ -494,6 +609,8 @@
               guarantee: null, price: 300 },
     epico:  { name: "Sobre Épico", allies: 4, objects: 1, weights: { comun: 40, raro: 35, epico: 20, legendario: 5 },
               guarantee: "epico", price: 900 },
+    legendario: { name: "Sobre Legendario", allies: 4, objects: 2, weights: { epico: 70, legendario: 30 },
+              guarantee: "legendario", price: 2500, objWeights: { epico: 100 } },
   };
   /* Devuelve los espacios del sobre: [{kind:"ally", tier} | {kind:"obj", id}].
    * La interfaz resuelve cada aliado con Catalog.randomAlly(tier). */
@@ -503,15 +620,57 @@
       for (const t of C.TIERS) { if ((r -= ws[t] || 0) < 0) return t; } return "comun"; };
     const slots = [];
     for (let i = 0; i < P.allies; i++) slots.push({ kind: "ally", tier: roll(P.weights) });
-    if (P.guarantee && !slots.some(s => C.RARITIES[s.tier].order >= 2)) slots[slots.length - 1].tier = P.guarantee;
+    const gOrder = P.guarantee ? C.RARITIES[P.guarantee].order : 0;
+    if (P.guarantee && !slots.some(s => C.RARITIES[s.tier].order >= gOrder)) slots[slots.length - 1].tier = P.guarantee;
     const objIds = Object.keys(C.OBJECTS).map(Number);
     for (let i = 0; i < P.objects; i++) {
-      const tier = roll(kind === "epico" ? { raro: 50, epico: 50 } : { comun: 65, raro: 28, epico: 7 });
+      const tier = roll(P.objWeights || (kind === "epico" ? { raro: 50, epico: 50 } : { comun: 65, raro: 28, epico: 7 }));
       const opts = objIds.filter(id => C.OBJECTS[id].tier === tier);
       slots.push({ kind: "obj", id: opts[Math.floor(rng() * opts.length)] });
     }
     return slots;
   }
+
+  // ---------------- Pase de batalla ----------------
+  /* Temporada mensual de 40 niveles. XP por jugar; cada nivel pide PASS_XP.
+   * Dos carriles: gratis y premium (el premium se desbloquea con SBT points). */
+  const PASS_LEVELS = 40, PASS_XP = 100, PASS_PREMIUM_PRICE = 4000;
+  const PASS_XP_GAIN = {
+    tower_win: f => 40 + 2 * f, tower_loss: () => 10, practice_win: () => 20, practice_loss: () => 5,
+    pack_open: () => 5, daily_first_win: () => 60, boss_win: () => 50,
+  };
+  function seasonId(date = new Date()) { return date.getFullYear() * 100 + date.getMonth() + 1; }   // 202612
+  const SEASON_THEMES = ["Ecos de Runaterra", "Tormenta de Roshar", "Bruma de Scadrial", "Espíritu Nakama",
+    "Fuego Noxiano", "Hielo del Freljord", "Luz de Targon", "Sombras de las Islas", "Arena de Shurima",
+    "Engranajes de Piltover", "Hambre del Vacío", "Alientos de Nalthis"];
+  function seasonInfo(date = new Date()) {
+    const id = seasonId(date), end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    return { id, name: SEASON_THEMES[(id % 100) - 1], endsAt: end.getTime() };
+  }
+  /* Premio del nivel lvl (1..40) en cada carril: {points?, packs?: {normal|epico|legendario: n}, gold?: id, title?} */
+  function passReward(lvl, track) {
+    if (track === "free") {
+      if (lvl === PASS_LEVELS) return { packs: { legendario: 1 }, title: "Leyenda de la Temporada" };
+      if (lvl % 10 === 0) return { packs: { epico: 1 } };
+      if (lvl % 5 === 0) return { packs: { normal: 2 } };
+      if (lvl % 2 === 0) return { packs: { normal: 1 } };
+      return { points: 100 + 10 * lvl };
+    }
+    if (lvl === PASS_LEVELS) return { packs: { legendario: 2 }, title: "Campeón Premium" };
+    if (lvl % 10 === 0) return { packs: { legendario: 1 } };
+    if (lvl % 5 === 0) return { packs: { epico: 2 } };
+    if (lvl % 3 === 0) return { gold: [131, 132, 133, 134, 135, 136, 137, 138][(lvl / 3) % 8 | 0] };
+    if (lvl % 2 === 0) return { packs: { epico: 1 } };
+    return { points: 250 + 15 * lvl };
+  }
+  /* Suma XP a un estado de pase {season, xp, claimed:{free:[], premium:[]}, premium}. Reinicia si cambió la temporada. */
+  function passAddXp(pass, amount, date = new Date()) {
+    const sid = seasonId(date);
+    if (!pass || pass.season !== sid) pass = { season: sid, xp: 0, claimed: { free: [], premium: [] }, premium: false };
+    pass.xp = Math.min(PASS_LEVELS * PASS_XP, pass.xp + Math.max(0, amount | 0));
+    return pass;
+  }
+  function passLevel(pass) { return Math.min(PASS_LEVELS, Math.floor(((pass && pass.xp) || 0) / PASS_XP)); }
 
   // Objetos de regalo al empezar (para que el primer mazo tenga algo más que aliados)
   const STARTER_OBJECTS = { 101: 2, 102: 1, 103: 2, 104: 1, 111: 2, 113: 1 };
@@ -520,8 +679,11 @@
   const api = {
     DECK_SIZE, MAX_NON_GOLD, MIN_ALLIES, MAX_OBJ_COPIES, START_HAND, MAX_HAND, MAX_ALLIES, MAX_TOTEMS,
     mulberry32, shuffle, validateDeck, autoDeck, newGame, gold, strength, unblockable, hasBrotherhood,
+    breakdown, wouldGetBonus, costOf, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
+    identityOn, hextechOn, multiverseOn, activeSynergies, IDENT_MIN,
     canPlay, play, readyAttackers, attack, block, endTurn, aiTurn, aiFinish, aiBlocks,
     towerInfo, towerDeck, TOWER_ZONES, BOSS_EVERY, PACK_EVERY, PACKS, packSlots, STARTER_OBJECTS, STARTER_ALLIES,
+    PASS_LEVELS, PASS_XP, PASS_PREMIUM_PRICE, PASS_XP_GAIN, seasonId, seasonInfo, passReward, passAddXp, passLevel,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_ENGINE = api;

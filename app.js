@@ -10,7 +10,39 @@
   const AI_PAUSE = 700;
   const DUP_POINTS = { comun: 10, raro: 25, epico: 60, legendario: 150 };
   const PRACTICE_MAX = 10, PRACTICE_REWARD = 5;
-  const ABIL_ICON = { furia: "🔥", guardian: "🛡️", sanador: "💚", imbloqueable: "👻", leyenda: "⭐", hermandad: "🤝" };
+  /* Íconos: SVG blancos de icons/ui/<nombre>.svg pintados con "mask" (toman el color del texto). Si no hay archivo, se usa el emoji de la tabla. */
+  const ICONS = { sword: "⚔️", shield: "🛡️", gold: "🪙", star: "⭐", castle: "🏰", grave: "🪦", tower: "🗼", pack: "🎁", home: "🏠", cards: "🃏", tools: "🛠️",
+    practice: "🎯", crown: "👑", gem: "💎", lock: "🔒", check: "✓", spell: "📜", totem: "🚩", weapon: "🗡️", clock: "⏳", trophy: "🏆", skull: "💀", fire: "🔥", sparkle: "✨", pass: "🎖️", book: "📖",
+    heal: "💚", ghost: "👻", hands: "🤝", sleep: "💤", sound: "🔊", mute: "🔇", clash: "💥", magic: "🔮", laurel: "🌿", rank: "🥇", random: "🎲" };
+  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
+  function icon(name, cls) {
+    if (ICON_FILES.has(name)) return h("span", { class: "ico svg " + (cls || ""), "data-ic": name, style: `-webkit-mask-image:url(icons/ui/${name}.svg);mask-image:url(icons/ui/${name}.svg)` });
+    return h("span", { class: "ico " + (cls || "") }, ICONS[name] || name);
+  }
+  const ic = name => ICONS[name] || name;      // texto plano (para mensajes)
+  /* Convierte los emojis sueltos de la interfaz en íconos SVG (no toca las cartas ni el arte). */
+  const EMO2ICON = { "⚔️": "sword", "⚔": "sword", "🛡️": "shield", "🛡": "shield", "🪙": "gold", "⭐": "star", "🏰": "castle", "🪦": "grave", "🗼": "tower", "🎁": "pack", "🏠": "home", "🃏": "cards", "🛠️": "tools", "🛠": "tools",
+    "🎯": "practice", "👑": "crown", "💎": "gem", "🔒": "lock", "🚩": "totem", "🗡️": "weapon", "🗡": "weapon", "⏳": "clock", "🏆": "trophy", "💀": "skull", "🔥": "fire", "✨": "sparkle", "🎖️": "pass", "🎖": "pass", "📖": "book",
+    "💚": "heal", "👻": "ghost", "🤝": "hands", "💤": "sleep", "🔊": "sound", "🔇": "mute", "💥": "clash", "📜": "spell" };
+  const EMO_RE = new RegExp(Object.keys(EMO2ICON).sort((a, b) => b.length - a.length).join("|"), "g");
+  const EMO_SKIP = ".card, .mini, .coin, .pm, .pfly, .ico, .fe, input, textarea, script, style, [data-noicon], .pk-in, .tear-hint";
+  function iconify(root) {
+    if (!root || (root.nodeType !== 1 && root.nodeType !== 3)) return;
+    const todo = [];
+    if (root.nodeType === 3) todo.push(root);
+    else { const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n = walker.nextNode(); n; n = walker.nextNode()) todo.push(n); }
+    for (const t of todo) {
+      const v = t.nodeValue; if (!v || !t.parentElement) continue;
+      EMO_RE.lastIndex = 0; if (!EMO_RE.test(v)) continue;
+      if (t.parentElement.closest(EMO_SKIP)) continue;
+      EMO_RE.lastIndex = 0;
+      const frag = document.createDocumentFragment(); let last = 0, m;
+      while ((m = EMO_RE.exec(v))) { if (m.index > last) frag.append(v.slice(last, m.index)); frag.append(icon(EMO2ICON[m[0]])); last = m.index + m[0].length; }
+      if (last < v.length) frag.append(v.slice(last));
+      t.replaceWith(frag);
+    }
+  }
+  const ABIL_ICON = { furia: "fire", guardian: "shield", sanador: "heal", imbloqueable: "ghost", leyenda: "star", hermandad: "hands" };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const fx = ms => sleep(RM ? Math.min(ms, 80) : ms);       // pausas de animación (se acortan con movimiento reducido)
 
@@ -40,7 +72,7 @@
 
   /* ---------------------------------------------------------------- guardado */
   const DEF = () => ({ v: 1, player: "", points: 0, allies: {}, objects: {}, deck: [], floor: 1,
-    packs: { normal: 0, epico: 0 }, practice: { date: "", n: 0 }, welcomed: false, sound: true, vib: true, speed: "normal", admin: false });
+    packs: { normal: 0, epico: 0, legendario: 0 }, pass: null, titles: [], title: "", dailyWin: "", practice: { date: "", n: 0 }, welcomed: false, sound: true, music: true, vib: true, speed: "normal", admin: false });
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -55,7 +87,27 @@
     } catch (e) { return DEF(); }
   }
   let S = load();
+  const totalPacks = () => S.packs.normal + S.packs.epico + (S.packs.legendario || 0);
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar tu progreso"); } }
+
+  /* ---------------------------------------------------------------- pase de batalla (estado) */
+  function ensurePass() {
+    const sid = E.seasonId();
+    if (!S.pass || S.pass.season !== sid) {
+      const had = !!S.pass; S.pass = E.passAddXp(null, 0);
+      if (had) UI.newSeason = E.seasonInfo().name;
+      save();
+    }
+    return S.pass;
+  }
+  /* suma XP por un evento ("tower_win", "pack_open"...) y devuelve {n, before, after} para mostrar la barra */
+  function awardXp(ev, arg) {
+    ensurePass();
+    const f = E.PASS_XP_GAIN[ev]; if (!f) return { n: 0, before: E.passLevel(S.pass), after: E.passLevel(S.pass), xp0: S.pass.xp, xp1: S.pass.xp };
+    const n = f(arg), xp0 = S.pass.xp, before = E.passLevel(S.pass);
+    S.pass = E.passAddXp(S.pass, n); save();
+    return { n: S.pass.xp - xp0, before, after: E.passLevel(S.pass), xp0, xp1: S.pass.xp };
+  }
 
   /* ---------------------------------------------------------------- mazo y colección */
   const aKey = id => "a" + id, oKey = id => "o" + id;
@@ -98,6 +150,15 @@
     return img;
   }
   /* opts: compact, big, str (fuerza a mostrar), count, extra (clases), hideCredit */
+  /* color del destello según la causa del cambio: dorado = Hermandad/Aura/Formación, color de franquicia = Grieta/Nakama, ámbar = Linaje */
+  const SRC_COLOR = { lol: "#35a7ff", anime: "#ff6fae", cosmere: "#b58cff" };
+  function POP_COLOR(cause, src) {
+    if (cause === "hermandad" || cause === "aura" || cause === "formacion") return "#ffd24a";
+    if (cause === "grieta") return SRC_COLOR.lol;
+    if (cause === "perm") return SRC_COLOR.anime;
+    if (cause === "linaje") return "#ffa030";
+    return null;
+  }
   function cardEl(card, opts = {}) {
     const isAlly = card.type === "aliado";
     const cls = ["card", "t-" + card.tier, isAlly ? "ally src-" + card.source : "obj t-" + card.type, opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
@@ -112,14 +173,22 @@
       if (card.image) art.append(imgFor(card));
     }
     frame.append(art, h("div", { class: "shade" }));
-    if (card.type !== "oro") frame.append(h("div", { class: "cost" }, card.cost));
+    if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, cn)); }
     const info = h("div", { class: "info" }, h("div", { class: "name" }, card.name));
     if (isAlly) {
-      frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, ABIL_ICON[a]))));
+      frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, icon(ABIL_ICON[a])))));
       info.append(h("div", { class: "race" }, C.ROLES[card.role].emoji + " " + card.raceLabel));
       if (card.credit && !opts.hideCredit) info.append(h("div", { class: "credit" }, card.credit));
       const s = opts.str != null ? opts.str : card.str;
-      frame.append(h("div", { class: "str" + (s > card.str ? " up" : s < card.str ? " down" : "") }, s));
+      if (opts.dual) {      // en la mesa: ataque y bloqueo siempre visibles
+        const mk = (k, iname, val) => {
+          const rel = val > card.str ? " up" : val < card.str ? " down" : "", pp = opts.pops && opts.pops[k];
+          return h("div", { class: "sn " + k + rel + (pp ? " pop " + pp.dir : ""), "data-k": k, "data-v": val, style: pp ? `animation-delay:-${pp.el}ms` + (pp.color ? `;--fl:${pp.color}` : "") : null },
+            h("span", { class: "ic" }, icon(iname)), h("b", null, val), val > card.str ? h("i", { class: "plus" }, "+") : null);
+        };
+        frame.append(h("div", { class: "sv" }, mk("atk", "sword", opts.dual.atk), mk("blk", "shield", opts.dual.blk)));
+      } else frame.append(h("div", { class: "str" + (s > card.str ? " up" : s < card.str ? " down" : "") }, s));
+      if (opts.broPlus > 0) frame.append(h("div", { class: "bro-plus", title: "Bonus de sinergia al entrar" }, "+" + opts.broPlus));
     } else {
       frame.append(h("div", { class: "tlab" }, C.TYPE_LABEL[card.type]));
       info.append(h("div", { class: "race" }, C.TYPE_LABEL[card.type]), h("div", { class: "otext" }, card.text));
@@ -182,7 +251,7 @@
         " · ", C.ROLES[card.role].emoji, " ", C.ROLES[card.role].name));
       d.append(h("div", { class: "muted" }, `Coste ${card.cost} · Fuerza ${card.str} · ${card.raceLabel}`));
       if (card.extra) d.append(h("div", { class: "muted" }, card.extra));
-      for (const a of card.abil) d.append(h("div", { class: "ab" }, `${ABIL_ICON[a]} `, h("b", null, C.ABILITIES[a].name), ": ", C.ABILITIES[a].text));
+      for (const a of card.abil) d.append(h("div", { class: "ab" }, icon(ABIL_ICON[a]), " ", h("b", null, C.ABILITIES[a].name), ": ", C.ABILITIES[a].text));
       d.append(h("div", { class: "ab" }, "🤝 ", h("b", null, "Hermandad"), `: ${C.ABILITIES.hermandad.text}`));
       if (o.live) for (const l of o.live) d.append(h("div", { class: "ab" }, l));
       d.append(h("div", { class: "cr" }, "🖼️ " + (card.credit || "Sin crédito")));
@@ -211,8 +280,8 @@
   }
 
   /* ---------------------------------------------------------------- navegación */
-  const UI = { screen: "home", f: { src: null, tier: null, type: null }, df: { src: null, tier: null, type: null }, deckTab: "deck", practiceFloor: 1, installEv: null };
-  const TABS = [["home", "🏠", "Inicio"], ["tower", "🗼", "Torre"], ["packs", "🎁", "Sobres"], ["collection", "🃏", "Colección"], ["deck", "🛠️", "Mazo"]];
+  const UI = { newSeason: null, screen: "home", f: { src: null, tier: null, type: null }, df: { src: null, tier: null, type: null }, deckTab: "deck", practiceFloor: 1, installEv: null };
+  const TABS = [["home", ic("home"), "Inicio"], ["tower", ic("tower"), "Torre"], ["packs", ic("pack"), "Sobres"], ["pass", ic("pass"), "Pase"], ["collection", ic("cards"), "Colección"], ["deck", ic("tools"), "Mazo"]];
   function go(screen) {
     const from = TABS.findIndex(t => t[0] === UI.screen), to = TABS.findIndex(t => t[0] === screen);
     UI.dir = to >= from || to < 0 || from < 0 ? 1 : -1; UI.anim = true;
@@ -229,19 +298,22 @@
     const idx = TABS.findIndex(t => t[0] === UI.screen);
     nav.querySelectorAll("button").forEach((b, i) => {
       b.classList.toggle("on", i === idx);
-      let dot = b.querySelector(".dot"); const n = S.packs.normal + S.packs.epico;
-      if (b.dataset.tab === "packs" && n > 0) { if (!dot) { dot = h("span", { class: "dot" }); b.append(dot); } dot.textContent = n; } else if (dot) dot.remove();
+      let dot = b.querySelector(".dot"); const n = totalPacks();
+      const cnt = b.dataset.tab === "packs" ? n : b.dataset.tab === "pass" && S.welcomed ? passClaimCount() : 0;
+      if (cnt > 0) { if (!dot) { dot = h("span", { class: "dot" }); b.append(dot); } dot.textContent = cnt; } else if (dot) dot.remove();
     });
     const ind = nav.querySelector(".nav-ind");
     ind.style.opacity = idx < 0 ? 0 : 1;
     if (idx >= 0) ind.style.transform = `translateX(${idx * 100}%)`;
   }
+  function passClaimCount() { ensurePass(); let n = 0; for (let l = 1; l <= E.PASS_LEVELS; l++) for (const t of ["free", "premium"]) if (passClaimable(t, l)) n++; return n; }
   function render() {
     const view = $("#view");
+    if (S.welcomed) ensurePass();
     view.classList.toggle("game-view", UI.screen === "game");
     renderNav();
     const dust = $("#dust"); if (dust) dust.style.display = UI.screen === "game" ? "none" : "";
-    if (UI.screen === "game") return;      // la mesa se dibuja sola
+    if (UI.screen === "game") { Music.sync(); return; }      // la mesa se dibuja sola
     if (!S.welcomed) UI.screen = "welcome";
     const fn = SCREENS[UI.screen] || SCREENS.home;
     const root = fn();
@@ -251,6 +323,8 @@
       [...root.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 9)));
     }
     UI.anim = false;
+    Music.sync();
+    if (UI.newSeason) { UI.newSeason = null; setTimeout(seasonSign, 350); }
     runCounters(root);
     renderNav();
   }
@@ -307,26 +381,37 @@
   }
 
   /* ---------------------------------------------------------------- Inicio */
+  function homePassCard() {
+    const P = ensurePass(), lv = E.passLevel(P), info = E.seasonInfo(), n = passClaimCount();
+    const into = lv >= E.PASS_LEVELS ? 100 : (P.xp % E.PASS_XP) / E.PASS_XP * 100;
+    return h("button", { class: "pass-card", id: "home-pass", onclick: () => go("pass") },
+      h("div", { class: "pc-ic" }, icon("pass")),
+      h("div", { class: "grow" }, h("div", { class: "pc-t" }, `Pase · ${info.name}`, n ? h("span", { class: "pc-n" }, n + " por reclamar") : null),
+        h("div", { class: "xp-bar" }, h("i", { style: `width:${into}%` })), h("div", { class: "xp-row" }, h("span", null, `Nivel ${lv} / ${E.PASS_LEVELS}`), h("span", { class: "muted" }, lv >= E.PASS_LEVELS ? "Máximo" : `${P.xp % E.PASS_XP}/${E.PASS_XP} XP`))));
+  }
   function screenHome() {
     const chk = deckCheck();
-    const packs = S.packs.normal + S.packs.epico;
+    const packs = totalPacks();
     const v = h("div", null,
-      h("div", { class: "hero" }, h("h1", { class: "logo img", id: "logo", onclick: logoTap }, h("img", { src: "art/logo.webp", alt: "Mitos SBT", draggable: "false" })), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`)),
+      h("div", { class: "hero" }, h("h1", { class: "logo img", id: "logo", onclick: logoTap }, h("img", { src: "art/logo.webp", alt: "Mitos SBT", draggable: "false" })), h("p", { class: "sub", style: "margin:2px 0 0" }, `¡Hola, ${S.player || "jugador"}!`), S.title ? h("p", { class: "title-tag" }, icon("crown"), " " + S.title) : null),
       h("div", { class: "stats" },
-        h("div", { class: "stat" }, h("b", { "data-count": "points", "data-value": S.points, "data-pre": "⭐ " }, "⭐ " + fmt(S.points)), h("span", null, "SBT points")),
-        h("div", { class: "stat" }, h("b", { "data-count": "floor", "data-value": S.floor, "data-pre": "🗼 " }, "🗼 " + S.floor), h("span", null, "Piso de la Torre")),
-        h("div", { class: "stat" }, h("b", { "data-count": "packs", "data-value": packs, "data-pre": "🎁 " }, "🎁 " + packs), h("span", null, "Sobres sin abrir"))),
+        h("div", { class: "stat" }, h("b", { "data-count": "points", "data-value": S.points, "data-pre": ic("star") + " " }, ic("star") + " " + fmt(S.points)), h("span", null, "SBT points")),
+        h("div", { class: "stat" }, h("b", { "data-count": "floor", "data-value": S.floor, "data-pre": ic("tower") + " " }, ic("tower") + " " + S.floor), h("span", null, "Piso de la Torre")),
+        h("div", { class: "stat" }, h("b", { "data-count": "packs", "data-value": packs, "data-pre": ic("pack") + " " }, ic("pack") + " " + packs), h("span", null, "Sobres sin abrir"))),
+      homePassCard(),
       chk.ok ? null : h("div", { class: "panel", style: "margin-bottom:12px;border-color:var(--bad)" },
         h("div", { class: "err" }, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
         h("button", { class: "btn sm gold", onclick: () => go("deck") }, "Arreglar mazo")),
       h("div", { class: "bigbtns" },
-        h("button", { class: "bigbtn b1", id: "home-tower", onclick: () => go("tower") }, h("span", { class: "ic" }, "🗼"), "Torre", h("small", null, "Piso " + S.floor)),
-        h("button", { class: "bigbtn b2", onclick: () => go("packs") }, h("span", { class: "ic" }, "🎁"), "Sobres", h("small", null, "Abrir y comprar"), packs ? h("span", { class: "badge" }, packs) : null),
-        h("button", { class: "bigbtn b3", onclick: () => go("deck") }, h("span", { class: "ic" }, "🛠️"), "Mazo", h("small", null, chk.ok ? "Listo ✓" : "Por arreglar")),
-        h("button", { class: "bigbtn b4", onclick: () => go("practice") }, h("span", { class: "ic" }, "🎯"), "Práctica", h("small", null, "Sin presión"))),
+        h("button", { class: "bigbtn b1", id: "home-tower", onclick: () => go("tower") }, h("span", { class: "ic" }, icon("tower")), "Torre", h("small", null, "Piso " + S.floor)),
+        h("button", { class: "bigbtn b2", onclick: () => go("packs") }, h("span", { class: "ic" }, icon("pack")), "Sobres", h("small", null, "Abrir y comprar"), packs ? h("span", { class: "badge" }, packs) : null),
+        h("button", { class: "bigbtn b3", onclick: () => go("deck") }, h("span", { class: "ic" }, icon("tools")), "Mazo", h("small", null, chk.ok ? "Listo ✓" : "Por arreglar")),
+        h("button", { class: "bigbtn b4", onclick: () => go("practice") }, h("span", { class: "ic" }, icon("practice")), "Práctica", h("small", null, "Sin presión"))),
       h("div", { class: "panel settings", style: "margin-top:14px" },
         h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate"),
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Música", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Orquestal de Scott Buckley")),
+          h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
           h("button", { class: "chip" + (S.vib === false ? "" : " on"), id: "home-vib", onclick: () => { S.vib = S.vib === false; save(); render(); haptic("medium"); } }, S.vib === false ? "Sin vibración" : "📳 Vibración")),
         h("div", { class: "chips", style: "padding:8px 0 0" }, Object.keys(SPEED_NAME).map(k =>
@@ -394,16 +479,16 @@
       if (n < 1) openBtns.push(h("button", { class: "btn gold sm", id: "open-" + kind, disabled: true }, "Abrir 1"));
       const buy = k => h("button", { class: "btn sm", id: k === 1 ? "buy-" + kind : `buy${k}-${kind}`, disabled: S.points < P.price * k, onclick: () => buyPack(kind, k) }, `Comprar ${k} · ⭐${fmt(P.price * k)}`);
       return h("div", { class: "panel packbox" },
-        h("div", { class: "pack art " + cls, style: `background-image:url("${cls.includes("epic") ? PACK_ART.epic : PACK_ART.normal}")` }),
+        h("div", { class: "pack art " + cls, style: `background-image:url("${PACK_ART[cls === "epic" ? "epic" : cls === "leg" ? "legend" : "normal"]}")` }),
         h("div", { class: "grow" },
           h("h3", null, `${P.name} `, h("span", { class: "muted", style: "font-size:13px" }, `(${n} sin abrir)`)),
-          h("p", { class: "sub", style: "margin:2px 0 8px;font-size:13px" }, `${P.allies} aliados + ${P.objects} objeto${P.objects > 1 ? "s" : ""}` + (P.guarantee ? ". Al menos un épico." : ".")),
+          h("p", { class: "sub", style: "margin:2px 0 8px;font-size:13px" }, `${P.allies} aliados + ${P.objects} objeto${P.objects > 1 ? "s" : ""}` + (P.guarantee ? `. Al menos un ${P.guarantee === "legendario" ? "legendario" : "épico"}.` : ".")),
           h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, openBtns),
           h("div", { class: "row", style: "flex-wrap:wrap;gap:6px;margin-top:6px" }, buy(1), buy(5))));
     };
     return h("div", null, h("h1", { class: "title" }, "🎁 Sobres"),
       h("p", { class: "sub" }, `Tienes ⭐ ${fmt(S.points)} SBT points. Si te sale un aliado repetido, se convierte en puntos.`),
-      box("normal", "", "🎴"), box("epico", "epic", "👑"),
+      box("normal", "", "🎴"), box("epico", "epic", "👑"), box("legendario", "leg", "💎"),
       h("div", { class: "legal" }, "Repetidas: común ⭐10 · raro ⭐25 · épico ⭐60 · legendario ⭐150."));
   }
   function buyPack(kind, k = 1) {
@@ -444,14 +529,17 @@
     }
     S.packs[kind] -= count; S.points += ptsGain; save();
     ov.remove();
-    await packReveal(count > 1 ? `${count} × ${E.PACKS[kind].name}` : E.PACKS[kind].name, items, kind === "epico" ? "epic" : "", ptsGain,
+    for (let i = 0; i < count; i++) awardXp("pack_open");
+    await packReveal(count > 1 ? `${count} × ${E.PACKS[kind].name}` : E.PACKS[kind].name, items, PACK_KIND[kind] || "", ptsGain,
       count > 1 ? { stack: count, dupInfo: { n: dups.length, pts: ptsGain } } : {});
     render();
   }
 
   /* ----- sobre 2.5D en capas (SVG + CSS): borde con dientes de sello, franja superior que se rasga, laminado holográfico ----- */
   const PK_H = 414;                       // alto interno del sobre (ancho 220), igual a la ilustración
-  const PACK_ART = { normal: "art/sobre_normal.webp", epic: "art/sobre_epico.webp", gold: "art/sobre_normal.webp" };
+  const PACK_ART = { normal: "art/sobre_normal.webp", epic: "art/sobre_epico.webp", gold: "art/sobre_normal.webp",
+    legend: "art/sobre_legendario.webp" };
+  const PACK_KIND = { normal: "", epico: "epic", legendario: "legend" };
   let pkUid = 0, pkD = null;
   function pkGeom() {
     if (pkD) return pkD;
@@ -465,7 +553,7 @@
   function pkSvgMarkup(kind, label, id) {
     if (PACK_ART[kind]) {
       const gold = kind === "gold" ? `<rect width="220" height="${PK_H}" fill="#ffc642" opacity=".28" style="mix-blend-mode:color"/>` : "";
-      return `<svg width="220" height="${PK_H}" viewBox="0 0 220 ${PK_H}" xmlns="http://www.w3.org/2000/svg"><image href="${PACK_ART[kind]}" x="0" y="0" width="220" height="${PK_H}" preserveAspectRatio="xMidYMid slice"/>${gold}</svg>`;
+      return `<svg class="${kind === "legend" ? "leg" : ""}" width="220" height="${PK_H}" viewBox="0 0 220 ${PK_H}" xmlns="http://www.w3.org/2000/svg"><image href="${PACK_ART[kind]}" x="0" y="0" width="220" height="${PK_H}" preserveAspectRatio="xMidYMid slice"/>${gold}</svg>`;
     }
     const pal = kind === "epic" ? { a: "#a45bff", b: "#521fa6", c: "#1e0a4d", glow: "#e0b8ff" } : kind === "gold" ? { a: "#ffdc7a", b: "#d38a00", c: "#5e3400", glow: "#fff2b0" } : { a: "#4a82ff", b: "#1c3dab", c: "#0a1450", glow: "#a8ccff" };
     const dk = kind === "gold" ? "#3a2000" : pal.c;
@@ -508,7 +596,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return new Promise(resolve => {
       const root = h("div", { class: "reveal rv3" });
       const ov = openOverlay(root); ov.dataset.sticky = "1"; ov.style.alignItems = "stretch"; ov.style.background = "radial-gradient(100% 60% at 50% 30%, #2a1f78, #07061a)";
-      const kind = packCls === "epic" ? "epic" : packCls === "gold" ? "gold" : "normal";
+      const kind = packCls === "epic" ? "epic" : packCls === "gold" ? "gold" : packCls === "legend" ? "legend" : "normal";
+      const legend = kind === "legend";
       const label = title.replace(/^\d+ × /, "");
       const uid = ++pkUid;
       const G_ = pkGeom();
@@ -527,6 +616,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const pk = h("div", { class: "pk3d", id: "pack-tap", role: "button", "aria-label": "Rasgar el sobre" }, sc);
       const tip = h("p", { class: "tap-hint" }, "Rasga el sobre deslizando el dedo por arriba, o toca 3 veces");
       root.append(h("h2", null, title), h("div", { class: "stage-pack" }, h("div", { class: "pk-col" }, pk, tip)));
+      if (legend) {      // más ceremonia: pantalla oscura, rayos dorados y aura antes de rasgar
+        ov.style.background = "radial-gradient(90% 55% at 50% 42%, #4a3406, #050309 75%)";
+        const stg = root.querySelector(".stage-pack"); stg.classList.add("legend");
+        stg.prepend(h("div", { class: "pk-rays" }), h("div", { class: "pk-aura" }));
+        SFX.play("gemdeep"); setTimeout(() => SFX.play("rumble", 1.2), 250);
+      }
       // el sobre se escala al ancho disponible (coordenadas internas fijas 220 x PK_H)
       const fit = () => { const s = Math.max(.7, Math.min(1.35, innerWidth * .66 / 220, (innerHeight - 330) / PK_H)); sc.style.transform = `scale(${s})`; pk.style.width = 220 * s + "px"; pk.style.height = PK_H * s + "px"; };
       fit();
@@ -605,7 +700,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
       async function complete() {
         if (done) return; done = true; p = 1; L = 0; R = 1; showCut(); tg.on = false; hint.style.opacity = 0;
-        SFX.play("rip"); haptic("strong");
+        SFX.play("rip"); haptic("strong"); if (legend) { SFX.play("gemdeep"); SFX.play("thump"); }
         const burst = h("div", { class: "pk-burst" }); tilt.append(burst);
         anim2(burst, [{ opacity: 0, transform: "scaleY(.2)" }, { opacity: 1, transform: "scaleY(1)", offset: .3 }, { opacity: 0, transform: "scaleY(1.8)" }], 650);
         hole.remove(); zone.remove();
@@ -754,7 +849,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return h("div", null,
       h("div", { class: "chips" }, mk("Todas", "src", null), ...Object.entries(C.SOURCES).map(([k, s]) => mk(`${s.emoji} ${s.name}`, "src", k))),
       h("div", { class: "chips" }, ...C.TIERS.map(t => mk(`${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`, "tier", t, "t-" + t))),
-      withType ? h("div", { class: "chips" }, ...Object.entries({ aliado: "Aliados", talisman: "Talismanes", arma: "Armas", totem: "Tótems" }).map(([t, l]) => mk(l, "type", t))) : null);
+      withType ? h("div", { class: "chips" }, ...Object.entries({ aliado: "Aliados", talisman: "Talismanes", arma: "Armas", totem: "Tótems", oro: "Oros" }).map(([t, l]) => mk(l, "type", t))) : null);
   }
   function screenCollection() {
     const wrap = h("div", null), body = h("div");
@@ -776,10 +871,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ---------------------------------------------------------------- Mazo */
   function screenDeck() {
-    const cards = deckCards(), chk = E.validateDeck(cards), nonGold = cards.length;
+    const cards = deckCards(), chk = E.validateDeck(cards), nonGold = cards.filter(c => c.type !== "oro").length, spec = cards.length - nonGold;
     const wrap = h("div", null, h("h1", { class: "title" }, "🛠️ Tu mazo"));
     wrap.append(h("div", { class: "counter", id: "deck-counter" },
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/20 cartas`), ` + ${chk.gold} oros = 30`),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/20 cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = 30`),
         chk.ok ? h("span", { class: "okmsg" }, "Listo ✓") : null),
       h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / 20 * 100)}%` }))));
     if (!chk.ok) wrap.append(h("div", { id: "deck-errors", style: "margin-top:8px" }, chk.errors.map(e => h("div", { class: "err" }, "⚠️ " + e))));
@@ -787,7 +882,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn gold grow", id: "btn-auto", onclick: () => { autoBuild(); toast("Mazo armado automáticamente"); render(); } }, "✨ Armar automático"),
       h("button", { class: "btn ghost", onclick: () => confirmBox("Vaciar mazo", "Se quitan todas las cartas del mazo (siguen en tu colección).", "Vaciar", () => { S.deck = []; save(); render(); }, true) }, "Vaciar")));
     wrap.append(h("h2", { class: "sec" }, "En el mazo (toca para quitar)"));
-    const sorted = cards.slice().sort((a, b) => (a.type === "aliado" ? 0 : 1) - (b.type === "aliado" ? 0 : 1) || a.cost - b.cost);
+    const ord = c => c.type === "aliado" ? 0 : c.type === "oro" ? 2 : 1;
+    const sorted = cards.slice().sort((a, b) => ord(a) - ord(b) || a.cost - b.cost);
     wrap.append(sorted.length ? h("div", { class: "grid g5" }, sorted.map(c => deckTile(c, "remove"))) : h("div", { class: "empty" }, "Tu mazo está vacío. Toca \"Armar automático\" o agrega cartas abajo."));
     wrap.append(h("h2", { class: "sec" }, "Agregar desde tu colección"), filterBar(UI.df, () => render()));
     const avail = ownedList(UI.df, true);
@@ -802,7 +898,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     el.addEventListener("click", () => {
       if (mode === "remove") { S.deck.splice(S.deck.indexOf(key), 1); save(); keepScroll(render); return; }
       const cur = deckCards();
-      if (cur.length >= E.MAX_NON_GOLD) return toast("Máximo 20 cartas que no sean oro");
+      if (card.type === "oro") { if (cur.filter(c => c.type === "oro").length >= E.MAX_SPECIAL_GOLD) return toast(`Máximo ${E.MAX_SPECIAL_GOLD} oros especiales`); }
+      else if (cur.filter(c => c.type !== "oro").length >= E.MAX_NON_GOLD) return toast("Máximo 20 cartas que no sean oro");
       if (card.type !== "aliado" && S.deck.filter(k => k === key).length >= E.MAX_OBJ_COPIES) return toast(`Máximo ${E.MAX_OBJ_COPIES} copias de ${card.name}`);
       S.deck.push(key); save(); keepScroll(render);
     });
@@ -830,6 +927,96 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn gold block", id: "btn-practice", style: "margin-top:14px;min-height:56px;font-size:18px", onclick: () => startGame("practice", UI.practiceFloor) }, "🎯 Jugar práctica"));
   }
 
+  /* ---------------------------------------------------------------- Pase de batalla */
+  const PASS_TILE = 78;
+  function rewardParts(r) {      // [{k, label, node}] miniaturas del premio
+    const out = [];
+    if (r.points) out.push({ k: "points", label: "⭐ " + fmt(r.points), node: h("div", { class: "pm pm-pts" }, icon("star")) });
+    for (const [k, n] of Object.entries(r.packs || {})) out.push({ k: "pack", label: "×" + n, node: h("div", { class: "pm pm-pack pk-" + k, style: `background-image:url("${PACK_ART[k === "epico" ? "epic" : k === "legendario" ? "legend" : "normal"]}")` }, null) });
+    if (r.gold) { const g = C.OBJECTS[r.gold]; out.push({ k: "gold", label: g.name.replace("Oro de Linaje: ", "Linaje ").replace("Oro ", ""), node: h("div", { class: "pm pm-gold t-" + g.tier, title: g.name }, g.emoji) }); }
+    if (r.title) out.push({ k: "title", label: r.title, node: h("div", { class: "pm pm-title" }, icon("crown")) });
+    return out;
+  }
+  function passClaimable(track, lvl) {
+    const P = ensurePass();
+    if (lvl > E.passLevel(P) || P.claimed[track].includes(lvl)) return false;
+    return track === "free" || P.premium;
+  }
+  function applyReward(r) {
+    if (r.points) S.points += r.points;
+    for (const [k, n] of Object.entries(r.packs || {})) S.packs[k] = (S.packs[k] || 0) + n;
+    if (r.gold) S.objects[r.gold] = (S.objects[r.gold] || 0) + 1;
+    if (r.title) { if (!S.titles.includes(r.title)) S.titles.push(r.title); if (!S.title) S.title = r.title; }
+  }
+  function flyToNav(fromEl, tab, glyph) {
+    const to = document.querySelector(`#nav button[data-tab="${tab}"]`) || document.querySelector("#nav");
+    if (RM || !fromEl || !to || !fromEl.animate) return;
+    const a = fromEl.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const g = h("div", { class: "pfly" }, glyph); g.style.left = a.left + a.width / 2 - 16 + "px"; g.style.top = a.top + a.height / 2 - 16 + "px"; document.body.append(g);
+    g.animate([{ transform: "translate(0,0) scale(1.3)", opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top - a.top}px) scale(.4)`, opacity: .2 }], { duration: 650, easing: "cubic-bezier(.5,0,.8,.4)" }).finished.then(() => g.remove()).catch(() => g.remove());
+  }
+  function claimOne(track, lvl, el) {
+    if (!passClaimable(track, lvl)) return false;
+    const r = E.passReward(lvl, track);
+    S.pass.claimed[track].push(lvl); applyReward(r); save();
+    SFX.play(r.points && !r.packs && !r.gold && !r.title ? "gold" : "gem"); haptic("medium");
+    flyToNav(el, r.packs || r.gold ? "packs" : "home", r.points ? "⭐" : r.packs ? "🎁" : r.gold ? "🪙" : "👑");
+    return r;
+  }
+  function screenPass() {
+    const P = ensurePass(), info = E.seasonInfo(), lvl = E.passLevel(P);
+    const left = Math.max(0, info.endsAt - Date.now()), days = Math.floor(left / 864e5), hrs = Math.floor(left % 864e5 / 36e5);
+    const into = lvl >= E.PASS_LEVELS ? 100 : (P.xp % E.PASS_XP) / E.PASS_XP * 100;
+    const wrap = h("div", { class: "pass" });
+    wrap.append(
+      h("div", { class: "pass-head" },
+        h("div", { class: "pass-season" }, h("small", null, "Temporada"), h("h1", { class: "title" }, info.name)),
+        h("div", { class: "pass-time" }, icon("clock"), ` ${days} d ${hrs} h`)),
+      h("div", { class: "pass-lvlbox" },
+        h("div", { class: "pass-lvl" }, h("small", null, "Nivel"), h("b", null, lvl), h("span", null, "/ " + E.PASS_LEVELS)),
+        h("div", { class: "grow" }, h("div", { class: "xp-bar big" }, h("i", { style: `width:${into}%` })),
+          h("div", { class: "xp-txt" }, lvl >= E.PASS_LEVELS ? "¡Nivel máximo!" : `${P.xp % E.PASS_XP} / ${E.PASS_XP} XP para el nivel ${lvl + 1}`))));
+    const claimables = [];
+    for (let l = 1; l <= E.PASS_LEVELS; l++) for (const t of ["free", "premium"]) if (passClaimable(t, l)) claimables.push([t, l]);
+    wrap.append(h("div", { class: "row", style: "margin:10px 0;gap:8px" },
+      P.premium ? h("div", { class: "pass-prem on grow" }, icon("crown"), " Premium activo")
+        : h("button", { class: "btn gold grow", id: "btn-premium", onclick: () => confirmBox("Desbloquear Premium", `Se descuentan ⭐${fmt(E.PASS_PREMIUM_PRICE)} SBT points y desbloqueas el carril premium de esta temporada.`, "Desbloquear", () => {
+          if (S.points < E.PASS_PREMIUM_PRICE) return toast("Te faltan puntos");
+          S.points -= E.PASS_PREMIUM_PRICE; P.premium = true; save(); SFX.play("gem"); haptic("strong"); confetti(true); toast("¡Premium desbloqueado!"); render();
+        }) }, `Desbloquear Premium · ⭐${fmt(E.PASS_PREMIUM_PRICE)}`),
+      h("button", { class: "btn ghost", id: "btn-claim-all", disabled: !claimables.length, onclick: () => {
+        claimables.forEach(([t, l], i) => setTimeout(() => { const el = document.querySelector(`.ptile[data-t="${t}"][data-l="${l}"]`); claimOne(t, l, el); if (i === claimables.length - 1) setTimeout(render, 300); }, i * 120));
+        toast(`Reclamaste ${claimables.length} premio${claimables.length > 1 ? "s" : ""}`);
+      } }, `Reclamar todo${claimables.length ? " (" + claimables.length + ")" : ""}`)));
+    if (S.titles.length) wrap.append(h("div", { class: "pass-titles" }, h("small", null, "Título que se muestra"),
+      h("div", { class: "chips" }, h("button", { class: "chip" + (!S.title ? " on" : ""), onclick: () => { S.title = ""; save(); render(); } }, "Ninguno"),
+        S.titles.map(t => h("button", { class: "chip" + (S.title === t ? " on" : ""), "data-title": t, onclick: () => { S.title = t; save(); render(); } }, t)))));
+    // pista horizontal: gratis arriba, premium abajo
+    const track = h("div", { class: "pass-track", id: "pass-track" });
+    const tile = (t, l) => {
+      const r = E.passReward(l, t), parts = rewardParts(r), claimed = P.claimed[t].includes(l), can = passClaimable(t, l), reached = l <= lvl;
+      const el = h("div", { class: `ptile ${t}${claimed ? " done" : can ? " can" : reached ? "" : " wait"}${t === "premium" && !P.premium ? " lockd" : ""}`, "data-t": t, "data-l": l,
+        onclick: () => { if (can) { const r2 = claimOne(t, l, el); if (r2) { el.classList.remove("can"); el.classList.add("done"); setTimeout(render, 450); } } else toast(claimed ? "Ya reclamado" : t === "premium" && !P.premium ? "Desbloquea el Premium" : `Llega al nivel ${l}`); } },
+        h("div", { class: "pparts" }, parts.map(x => h("div", { class: "ppart" }, x.node, h("span", null, x.label)))));
+      if (claimed) el.append(h("div", { class: "pcheck" }, ic("check")));
+      if (t === "premium" && !P.premium) el.append(h("div", { class: "plock" }, icon("lock")));
+      return el;
+    };
+    for (let l = 1; l <= E.PASS_LEVELS; l++) {
+      track.append(h("div", { class: "pcol" + (l === lvl + 1 ? " next" : "") + (l <= lvl ? " reached" : "") }, tile("free", l), h("div", { class: "plv" }, l), tile("premium", l)));
+    }
+    wrap.append(h("div", { class: "pass-lane-labels" }, h("span", null, "Gratis"), h("span", { class: "gold" }, "Premium")), track);
+    setTimeout(() => { const tr = $("#pass-track"); if (!tr) return; const f = claimables[0] ? claimables[0][1] : Math.max(1, lvl); tr.scrollLeft = Math.max(0, (f - 2) * (PASS_TILE + 6)); }, 30);
+    return wrap;
+  }
+  function seasonSign() {
+    const info = E.seasonInfo();
+    const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:320px" }, h("div", { style: "font-size:46px" }, icon("pass")), h("h2", null, "Nueva temporada"), h("h1", { class: "title", style: "color:var(--gold)" }, info.name),
+      h("p", { class: "sub" }, "El pase se reinició. Los premios que no reclamaste de la temporada anterior se perdieron."),
+      h("button", { class: "btn gold block", onclick: () => ov.remove() }, "¡A jugar!")));
+    ov.dataset.sticky = "1"; SFX.play("gem");
+  }
+
   /* ---------------------------------------------------------------- Créditos y reglas */
   function rulesList() {
     return h("ul", { class: "rules" },
@@ -840,14 +1027,30 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("li", null, "⚔️ ", h("b", null, "Guerra"), ": eliges los atacantes una vez por turno. El rival asigna un bloqueador por atacante. Si hay bloqueo, gana el de mayor fuerza y el otro va al cementerio; si empatan, mueren los dos. Si no hay bloqueo, la fuerza del atacante es daño al castillo."),
       h("li", null, "🤝 ", h("b", null, "Hermandad"), ": +1 de fuerza si tienes otro aliado del mismo anime, región o mundo."),
       h("li", null, "🃏 Talismanes (efecto y al cementerio), Armas (se equipan a un aliado) y Tótems (efecto permanente, máximo 3)."),
-      h("li", null, "🛠️ Mazo: 20 cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). El resto hasta 30 se llena con oros."));
+      h("li", null, "🛠️ Mazo: 20 cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta 30 se llena con oros básicos."),
+      h("li", null, "🔗 ", h("b", null, "Sinergias"), ": mira abajo la lista completa."));
+  }
+  function synergyList() {
+    const wrap = h("div", { class: "syn-help" });
+    const item = (emoji, name, text) => h("div", { class: "syn-item" }, h("b", null, `${emoji} ${name}`), h("span", null, text));
+    wrap.append(h("h3", null, "Generales"));
+    for (const k of ["hermandad", "aura", "formacion", "escolta", "lanza", "maestro", "multiverso", "protagonista"]) if (C.SYNERGY_TEXT[k]) { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); wrap.append(item("🔗", n, r.join(":").trim())); }
+    wrap.append(h("h3", null, "Franquicias (3 o más aliados en juego)"));
+    for (const [src, f] of Object.entries(C.FRANCHISE)) wrap.append(item(C.SOURCES[src].emoji, f.name, f.text));
+    const groups = { lol: "League of Legends (región)", cosmere: "Cosmere (mundo)" };
+    for (const [src, title] of Object.entries(groups)) {
+      wrap.append(h("h3", null, title + " · 2 o más del mismo grupo"));
+      const seen = new Set();
+      for (const [race, d] of Object.entries(C.IDENTITIES)) if (race.startsWith(src + ":") && !seen.has(d.name)) { seen.add(d.name); wrap.append(item(d.emoji, d.name + " · " + race.split(":")[1], d.text)); }
+    }
+    return wrap;
   }
   function screenCredits() {
     const L = C.LEGAL;
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
-    return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(),
+    return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0."), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -919,7 +1122,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (!res.children.length) res.append(h("div", { class: "muted", style: "grid-column:1/-1" }, "Sin resultados."));
     });
     const tierSel = h("select", { id: "adm-tier", class: "adm-in" }, C.TIERS.map(t => h("option", { value: t }, `${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`)));
-    const kindSel = h("select", { id: "adm-kind", class: "adm-in" }, h("option", { value: "normal" }, "Sobre normal"), h("option", { value: "epico" }, "Sobre épico"));
+    const kindSel = h("select", { id: "adm-kind", class: "adm-in" }, h("option", { value: "normal" }, "Sobre normal"), h("option", { value: "epico" }, "Sobre épico"), h("option", { value: "legendario" }, "Sobre legendario"));
     const b = (label, fn, cls = "ghost") => h("button", { class: `btn sm ${cls}`, style: "margin:3px", onclick: fn }, label);
     const wrap = h("div", null,
       h("h1", { class: "title" }, "🛠️ Modo pruebas"),
@@ -927,6 +1130,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       box("SBT points", b("+500", () => { S.points += 500; save(); say("+500 puntos"); }), b("+5.000", () => { S.points += 5000; save(); say("+5.000 puntos"); }),
         h("div", { class: "row", style: "margin-top:6px" }, pts, b("Dar", () => { const n = num(pts); S.points += n; save(); say(`+${fmt(n)} puntos`); }, "gold"))),
       box("Sobres", h("div", { class: "row" }, kindSel, packN), b("Dar sobres", () => { const n = num(packN), k = kindSel.value; S.packs[k] += n; save(); say(`+${n} sobre(s) ${k}`); }, "gold")),
+      box("Pase de batalla", b("+500 XP del pase", () => { ensurePass(); S.pass = E.passAddXp(S.pass, 500); save(); say(`+500 XP · nivel ${E.passLevel(S.pass)}`); }, "gold"),
+        b("Reiniciar pase", () => { S.pass = null; S.titles = []; S.title = ""; ensurePass(); save(); say("Pase reiniciado"); })),
       box("Torre", h("div", { class: "row" }, floorI, b("Ir al piso", () => { const n = Math.max(1, num(floorI)); S.floor = n; save(); say(`Ahora estás en el piso ${n}`); }, "gold"))),
       box("Agregar cartas", q, res,
         h("div", { class: "row", style: "margin-top:10px" }, tierSel, b("20 aliados al azar", async () => {
@@ -959,9 +1164,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function snap(g) {       // foto liviana del estado, para reproducir las jugadas paso a paso
     return { turn: g.turn, active: g.active, phase: g.phase, winner: g.winner, aiLevel: g.aiLevel,
       attack: g.attack ? { attackers: g.attack.attackers.slice() } : null,
-      players: g.players.map(p => ({ name: p.name, isAI: p.isAI, castle: new Array(p.castle.length), cem: new Array(p.cem.length),
-        hand: p.hand.slice(), reserve: p.reserve.slice(), goldUsed: p.goldUsed, playedGold: p.playedGold, attacked: p.attacked, totems: p.totems.slice(),
-        allies: p.allies.map(a => ({ inst: a.inst, card: a.card, sick: a.sick, weapons: a.weapons.slice(), temp: a.temp })) })) };
+      players: g.players.map(p => Object.assign({}, p, { castle: new Array(p.castle.length), cem: p.cem.slice(),
+        hand: p.hand.slice(), reserve: p.reserve.slice(), totems: p.totems.slice(),
+        allies: p.allies.map(a => Object.assign({}, a, { weapons: a.weapons.slice() })) })) };
   }
 
   /* ----- efectos visuales (solo transform y opacity) ----- */
@@ -1005,6 +1210,25 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!el || !fxOn()) return;
     const r = rel(el), e = spawn("glowfx", "", r.cx, r.cy, `width:${r.w + 12}px;height:${r.h + 12}px;--gc:${color}`);
     await anim(e, [{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "scale(1.08)", offset: .4 }, { opacity: 0, transform: "scale(1.2)" }], { duration: 800 });
+    e.remove();
+  }
+  async function callout(el, text) {      // cartel corto sobre una carta (Espíritu de protagonista, Corazón de Hielo...)
+    if (!el || !fxOn()) return;
+    const r = rel(el), e = spawn("callout", text, r.cx, Math.max(30, r.y - 6));
+    await anim(e, [{ transform: "translate(-50%,0) scale(.5)", opacity: 0 }, { transform: "translate(-50%,-10px) scale(1.15)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-16px) scale(1)", opacity: 1, offset: .75 }, { transform: "translate(-50%,-30px) scale(1)", opacity: 0 }], { duration: 1500 });
+    e.remove();
+  }
+  /* santuario: la carta grande aparece al centro un momento y luego vuela a la franja "Últimos hechizos" */
+  async function spellShow(card, pi) {
+    if (!fxOn()) return;
+    const a = $("#app").getBoundingClientRect(), big = cardEl(card, { big: true, hideCredit: true });
+    const e = spawn("spellbig", big, a.width / 2, a.height * 0.4); e.style.width = "170px";
+    await anim(e, [{ transform: "scale(.3) rotate(-8deg)", opacity: 0 }, { transform: "scale(1.12) rotate(2deg)", opacity: 1, offset: .3 }, { transform: "scale(1) rotate(0)", opacity: 1, offset: .85 }, { transform: "scale(1.02)", opacity: 1 }], { duration: 1150 });
+    const tgt = document.querySelector(`#sanct .sps.${pi === 0 ? "me" : "foe"} .mini:last-child`) || $("#sanct");
+    if (tgt) {
+      const r = rel(tgt), er = rel(e);
+      await anim(e, [{ transform: "scale(1.02)", opacity: 1 }, { transform: `translate(${r.cx - er.cx}px, ${r.cy - er.cy}px) scale(.16)`, opacity: .3 }], { duration: 480, easing: "ease-in" });
+    }
     e.remove();
   }
   async function bigFlash(emoji, caption) {
@@ -1074,9 +1298,14 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     card_place: [1, 2, 3, 4].map(i => "card_place_" + i), card_slide: [1, 2, 3, 4].map(i => "card_slide_" + i), card_shove: [1, 2, 3, 4].map(i => "card_shove_" + i),
     chips: [1, 2, 3, 4].map(i => "chips_collide_" + i), chip_lay: [1, 2, 3].map(i => "chip_lay_" + i), shuffle: ["card_shuffle"],
     hit: [1, 2, 3, 4].map(i => "hit_" + i), crash: [1, 2, 3, 4].map(i => "crash_" + i), thud: [1, 2, 3, 4].map(i => "thud_" + i),
-    clang: [1, 2, 3, 4].map(i => "clang_" + i), alert: ["alert_1"], turn: ["turn_1"] };
-  const FILEMAP = { draw: "card_slide", play: "card_place", gold: "chips", rip: "pack_open", takeout: "pack_takeout", shuffle: "shuffle", flip: "card_shove", fan: "card_fan",
-    castle: "hit", destroy: "crash", thud: "thud", block: "clang", hit: "hit", alert: "alert", turn: "turn" };
+    clang: [1, 2, 3, 4].map(i => "clang_" + i), alert: ["alert_1"], turn: ["turn_1"],
+    swing: [1, 2, 3].map(i => "swing_" + i), blade: [1, 2, 3].map(i => "blade_" + i), metal: [1, 2, 3].map(i => "metal_" + i), stones: [1, 2, 3, 4].map(i => "stones_" + i),
+    crack: [1, 2, 3].map(i => "crack_" + i), coins: [1, 2, 3, 4].map(i => "coins_" + i), unsheathe: [1, 2, 3].map(i => "unsheathe_" + i), spell: [1, 2, 3].map(i => "spell_" + i),
+    fire: ["fire_1"], gem: [1, 2, 3].map(i => "gem_" + i), ui: [1, 2, 3, 4].map(i => "ui_" + i) };
+  const FILEMAP = { draw: "card_slide", play: "card_place", gold: "coins", rip: "pack_open", takeout: "pack_takeout", shuffle: "shuffle", flip: "card_shove", fan: "card_fan",
+    castle: "stones", destroy: "crack", thud: "thud", block: "clang", hit: "hit", alert: "alert", turn: "turn",
+    swing: "swing", blade: "blade", metal: "metal", unsheathe: "unsheathe", talisman: "spell", fire: "fire", gem: "gem", click: "ui", coin: "coins" };
+  const FILEVOL = { click: .5, gold: .8, castle: .9, destroy: .85, swing: .7, blade: .85, metal: .85, stones: .9, spell: .8, gem: .85, unsheathe: .8, fire: .9 };
   const SFX = (() => {
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* Safari 17+ suena aunque esté en silencio */ }
     let ctx = null, master = null, verbIn = null, pink = null;
@@ -1230,8 +1459,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           if (name === "tearGrain" && grain(arg)) return;
           if (name === "pop") { lib.pop(); return; }
           if (name === "rip") { lib.pop(); const b = pickFile("pack_open"); if (b) return playBuf(b, { vol: .95 }); }
-          else if (name === "reveal" && (arg === "comun" || arg === "raro")) { const b = pickFile("card_shove"); if (b) { playBuf(b, { vol: .8 }); if (arg === "raro") bell(1319, .05, .08); return; } }
-          else if (FILEMAP[name] && name !== "rip") { const b = pickFile(FILEMAP[name]); if (b) return playBuf(b, { vol: name === "gold" ? .8 : (name === "castle" || name === "destroy") ? .85 : .9, rate: name === "gold" ? rnd(.95, 1.08) : rnd(.97, 1.03) }); }
+          else if (name === "reveal" && (arg === "comun" || arg === "raro" || arg === "epico")) {
+            const b = pickFile(arg === "comun" ? "card_shove" : "gem");
+            if (b) { playBuf(b, { vol: .8 }); if (arg === "epico") { bell(880, .08, .09); bell(1175, .16, .07); } return; }
+            if (arg !== "epico") { if (arg === "raro") bell(1319, .05, .08); return; }
+          }
+          else if (name === "gemdeep") { const b = pickFile("gem"); if (b) return playBuf(b, { vol: 1, rate: .62, wet: .5 }); }
+          else if (FILEMAP[name] && name !== "rip") { const b = pickFile(FILEMAP[name]); if (b) return playBuf(b, { vol: FILEVOL[name] || .9, rate: name === "gold" || name === "click" ? rnd(.95, 1.08) : rnd(.97, 1.03) }); }
           if (lib[name]) lib[name](arg);
         } catch (e) { /* sin audio */ }
       },
@@ -1253,7 +1487,39 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       rb.append(rp); setTimeout(() => rp.remove(), 650);
     }
   }, true);
-  function toggleSound() { S.sound = S.sound === false; save(); if (S.sound) SFX.play("click"); if (UI.screen === "game" && G) renderGame(); else render(); }
+  /* ----- música de fondo (Scott Buckley, CC-BY 4.0): menús, partida y jefes, con fundidos ----- */
+  const Music = (() => {
+    const TRACKS = { menu: "music/menu.m4a", battle: "music/battle.m4a", boss: "music/boss.m4a" };
+    const VOL = { menu: .32, battle: .38, boss: .42 };
+    let cur = null, el = null, want = null;
+    const on = () => S.music !== false && S.sound !== false;
+    function fade(a, to, ms, done) {
+      const from = a.volume, t0 = performance.now();
+      clearInterval(a._f); a._f = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+        if (k >= 1) { clearInterval(a._f); done && done(); }
+      }, 40);
+    }
+    function pick() {
+      if (UI.screen === "game") return G && G.info && G.info.boss ? "boss" : "battle";
+      return UI.screen === "welcome" ? null : "menu";
+    }
+    function sync() {
+      want = on() && !document.hidden ? pick() : null;
+      if (want === cur && (!el || !el.paused || !want)) return;
+      if (el && want !== cur) { const old = el; fade(old, 0, 900, () => { old.pause(); old.src = ""; }); el = null; }
+      cur = want;
+      if (!want) return;
+      if (!el) { el = new Audio(TRACKS[want]); el.loop = true; el.preload = "auto"; el.volume = 0; el.playsInline = true; }
+      const a = el, p = a.play(); if (p && p.catch) p.catch(() => { });
+      fade(a, VOL[want], 1400);
+    }
+    return { sync };
+  })();
+  ["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => Music.sync(), { passive: true }));
+  document.addEventListener("visibilitychange", () => Music.sync());
+  function toggleMusic() { S.music = S.music === false; save(); Music.sync(); render(); }
+  function toggleSound() { S.sound = S.sound === false; save(); Music.sync(); if (S.sound) SFX.play("click"); if (UI.screen === "game" && G) renderGame(); else render(); }
   function cycleSpeed() { const ks = Object.keys(SPEED); S.speed = ks[(ks.indexOf(S.speed) + 1) % ks.length]; save(); toast("Velocidad: " + SPEED_NAME[S.speed]); if (UI.screen === "game" && G) renderGame(); else render(); }
 
   /* ----- partida ----- */
@@ -1264,7 +1530,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const info = td.info;
     const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel] });
     G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
-      skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
+      spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
     SFX.play("shuffle");
     UI.screen = "game"; closeModal(true); render();
     $("#fx") && $("#fx").replaceChildren();
@@ -1313,7 +1579,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const id of g.attack.attackers) {
       const att = A.allies.find(a => a.inst.iid === id); if (!att) continue;
       const as = E.strength(g, atkSide, att, "atk"), bId = blocks[id];
-      const blk = (!E.unblockable(att) && bId != null && !used.has(bId)) ? D.allies.find(a => a.inst.iid === bId) : null;
+      const blk = (!E.unblockable(att, g, atkSide) && bId != null && !used.has(bId)) ? D.allies.find(a => a.inst.iid === bId) : null;
       if (blk) used.add(bId);
       items.push({ att, blk, as, bs: blk ? E.strength(g, di, blk, "blk") : 0, atkSide });
     }
@@ -1332,7 +1598,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
-  async function clash(it, view, acc, post, deaths, logs, parsed) {
+  async function clash(it, view, acc, post, deaths, logs, parsed, specials = []) {
     const GG = G, di = other(it.atkSide);
     const as = parsed ? parsed.as : it.as, bs = parsed ? parsed.bs : it.bs;
     const attName = it.att.card.name, blkName = it.blk ? it.blk.card.name : null;
@@ -1342,16 +1608,20 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const A = boardEl(it.att.inst.iid), B = it.blk ? boardEl(it.blk.inst.iid) : null;
     bubble(A, `⚔️ ${as}`, "atk"); if (B) bubble(B, `🛡️ ${bs}`, "blk");
     await wait(600); if (G !== GG || G.skip) return;
+    for (const t of specials.filter(x => /Espíritu de protagonista|Corazón de Hielo/.test(x))) {     // cartel corto sobre la carta
+      const el = t.includes(attName) ? A : B || A; if (el) callout(el, t.split(":")[0]);
+    }
+    if (specials.some(x => /Espíritu de protagonista|Corazón de Hielo/.test(x))) { SFX.play("talisman"); await wait(900); if (G !== GG || G.skip) return; }
     const T = B || castleEl(di);
     let pl = Promise.resolve();
     if (A && T) {
       const ar = rel(A), tr = rel(T), f = B ? .72 : .85, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
-      A.style.zIndex = 10;
+      A.style.zIndex = 10; SFX.play("swing");
       pl = anim(A, [{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .45 },
         { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .58 }, { transform: "translate(0,0) scale(1)" }], { duration: 750, easing: "ease-in-out" });
       await wait(340); if (G !== GG || G.skip) return;
       const mx = B ? (ar.cx + tr.cx) / 2 : tr.cx, my = B ? (ar.cy + tr.cy) / 2 : tr.cy;
-      if (B) { SFX.play(bs >= as ? "block" : "hit"); shake(B); sparksAt(mx, my, "✨"); }
+      if (B) { SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); shake(B); sparksAt(mx, my, "✨"); }
       else { SFX.play("castle"); haptic(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
       await pl;
     } else await wait(400);
@@ -1377,17 +1647,18 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     let cur = startView, acc = 0;
     for (const it of plan.items) {
       if (G !== GG) return i;
-      let post = null, deaths = [], parsed = null, first = null, last = null;
+      let post = null, deaths = [], parsed = null, first = null, last = null; const specials = [];
       if (it.blk) {
-        while (i < frames.length && !(frames[i].kind === "log" && frames[i].text.includes("bloquea a"))) i++;
+        while (i < frames.length && !(frames[i].kind === "log" && frames[i].text.includes("bloquea a"))) { if (frames[i].kind === "log" && /Espíritu de protagonista/.test(frames[i].text)) specials.push(frames[i].text); i++; }
         if (i >= frames.length) break;
         const f = frames[i++]; first = last = f.logN; post = f.view;
         const m = f.text.match(/\((\d+)\) bloquea a .+ \((\d+)\)$/); if (m) parsed = { bs: +m[1], as: +m[2] };
-        while (i < frames.length && frames[i].kind === "log" && frames[i].text.startsWith("☠️")) {
-          const d = frames[i++]; deaths.push(d.text.replace(/^☠️ /, "").replace(/ va al cementerio$/, "")); post = d.view; last = d.logN;
+        while (i < frames.length && frames[i].kind === "log" && (frames[i].text.startsWith("☠️") || /^(❄️|⚡|🕳️)/.test(frames[i].text))) {
+          const d = frames[i++]; if (d.text.startsWith("☠️")) deaths.push(d.text.replace(/^☠️ /, "").replace(/ va al cementerio$/, "")); else specials.push(d.text);
+          post = d.view; last = d.logN;
         }
       }
-      await clash(it, cur, acc, post, deaths, { first, last }, parsed);
+      await clash(it, cur, acc, post, deaths, { first, last }, parsed, specials);
       if (post) cur = post; else acc += it.as;
     }
     let dmgFrame = null, wall = null, lastView = cur, lastN = null;
@@ -1433,7 +1704,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       } else if (/ equipa /.test(t)) {
         showView(v, f.logN);
         const m = t.match(/ equipa (.+?) a (.+)$/), tgt = m && findAllyByName(v, m[2]);
-        if (tgt && fxOn()) { SFX.play("play"); glowAt(boardEl(tgt.a.inst.iid), "#7fd0ff"); }
+        if (tgt && fxOn()) { SFX.play("unsheathe"); glowAt(boardEl(tgt.a.inst.iid), "#7fd0ff"); }
         await wait(1300);
       } else if (/ levanta el tótem /.test(t)) {
         showView(v, f.logN); SFX.play("play"); await wait(1300);
@@ -1444,11 +1715,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       } else if (/ usa /.test(t)) {
         showView(v, f.logN);
         const m = t.match(/^(\S+) .+ usa (.+)$/);
-        if (fxOn()) { SFX.play("talisman"); await bigFlash(m ? m[1] : "✨", m ? m[2] : ""); }
+        const tc = m && Object.values(C.OBJECTS).find(o => o.name === m[2] && o.type === "talisman");
+        if (tc) { G.spells[f.who === 1 ? 1 : 0].push(tc); G.spells[f.who === 1 ? 1 : 0] = G.spells[f.who === 1 ? 1 : 0].slice(-3); G.spellNew = tc; G.spellNewPi = f.who === 1 ? 1 : 0; }
+        if (fxOn()) { SFX.play(m && /Asedio/.test(m[2]) ? "fire" : "talisman"); if (tc) { bigFlash(m[1], ""); await spellShow(tc, f.who === 1 ? 1 : 0); showView(v, f.logN); } else await bigFlash(m ? m[1] : "✨", m ? m[2] : ""); }
         await wait(700);
       } else if (/ invoca a /.test(t)) {
         showView(v, f.logN);
-        if (fxOn()) { SFX.play("play"); fxSummon(f.who, pv, v); }
+        if (fxOn()) { const sm = t.match(/ invoca a (.+?) \(/), sa = sm && findAllyByName(v, sm[1]); SFX.play(sa && sa.a.card.role === "dano" ? "unsheathe" : "play"); fxSummon(f.who, pv, v); }
         await wait(1300);
       } else if (/ ataca con /.test(t)) {
         const mine = f.who === 0, n = v.attack ? v.attack.attackers.length : 1;
@@ -1479,6 +1752,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         showView(v, f.logN); SFX.play("talisman"); await wait(900);
       } else if (/^🗑️/.test(t)) {
         showView(v, f.logN); await wait(700);
+      } else if (SPECIAL_LOG.test(t)) {
+        showView(v, f.logN);
+        const m = t.match(EM);
+        if (fxOn()) { SFX.play("talisman"); await bigFlash(m ? m[1] : "✨", (m ? t.slice(m[0].length) : t).split(":")[0]); }
+        await wait(500);
       } else if (/^🏁/.test(t)) {
         showView(v, f.logN); await wait(800);
       } else { showView(v, f.logN); await wait(700); }
@@ -1562,7 +1840,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const m = e.text.match(EM);
     return { icon: m ? m[1] : "•", text: m ? e.text.slice(m[0].length) : e.text, head: false };
   }
-  const logCls = e => e.who === 0 ? "w0" : e.who === 1 ? "w1" : "wn";
+  const SPECIAL_LOG = /(Espíritu de protagonista|Corazón de Hielo|Juramentos|Hambre del Vacío|Niebla Negra|Saqueo|Equilibrio|Aliento|Nakama)/;
+  const logCls = e => (e.who === 0 ? "w0" : e.who === 1 ? "w1" : "wn") + (SPECIAL_LOG.test(e.text) ? " spl" : "");
   function histStrip() {
     const log = G.g.log, upto = G.logShown != null ? G.logShown : log.length;
     const last = log.slice(Math.max(0, upto - 3), upto);
@@ -1601,7 +1880,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     let e = log.length;
     for (let k = s + 1; k < log.length; k++) if (/^──/.test(log[k].text) && log[k].who === 0) { e = k; break; }
     const L = log.slice(s + 1, e);
-    let gold = 0, atk = 0, dmg = 0; const summ = [], uses = [], eq = [], blocks = [], dead = new Set();
+    let gold = 0, atk = 0, dmg = 0; const specs = [], summ = [], uses = [], eq = [], blocks = [], dead = new Set();
     for (const x of L) {
       const t = x.text; let m;
       if (/ baja un oro/.test(t)) gold++;
@@ -1612,6 +1891,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       else if ((m = t.match(/^🛡️ (.+) \(\d+\) bloquea a (.+) \(\d+\)$/))) blocks.push({ blk: m[1], att: m[2] });
       else if ((m = t.match(/^☠️ (.+) va al cementerio$/))) dead.add(m[1]);
       else if ((m = t.match(/^💥 .* bota (\d+)/)) && x.who === 0) dmg += +m[1];
+      else if (SPECIAL_LOG.test(t)) specs.push(t);
     }
     const acts = [];
     if (gold) acts.push(`bajó ${gold} oro${gold > 1 ? "s" : ""}`);
@@ -1628,6 +1908,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const a = dead.has(b.att), k = dead.has(b.blk);
       txt += ` Bloqueaste a ${b.att} con ${b.blk}` + (a && k ? ": cayeron los dos." : a ? " y lo destruiste." : k ? `: ${b.blk} cayó.` : ": nadie cayó.");
     }
+    if (specs.length) txt += " ✨ Sinergias: " + [...new Set(specs.map(x => x.replace(EM, "").split(":")[0]))].join(", ") + ".";
     return txt;
   }
   function showSummary(txt) {
@@ -1645,6 +1926,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const view = $("#view"), v = liveView(), g = G.g;
     const oldHand = view.querySelector(".hand");
     if (oldHand) G.handScroll = oldHand.scrollLeft;
+    G.svNew = {}; G.links = []; G.pops = G.pops || {}; G.synNew = new Set(); G.synFlash = false;
     const mine = v.players[0];
     const live = !G.view;
     const myTurn = live && v.active === 0 && v.phase === "main" && !G.busy;
@@ -1654,11 +1936,34 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
     const allyNode = (pi, a) => {
       const iid = a.inst.iid;
-      const s = E.strength(v, pi, a, "base");
-      const el = cardEl(a.card, { compact: true, str: s, hideCredit: true, extra: a.sick ? "sick" : "" });
+      const atkV = E.strength(v, pi, a, "atk"), blkV = E.strength(v, pi, a, "blk");
+      const key = pi + ":" + iid, prev = G.sv && G.sv[key], now = performance.now();
+      const bdMap = m => { const o = {}; for (const b of E.breakdown(v, pi, a, m)) o[b.k] = b.v; return o; };
+      const bd = { atk: bdMap("atk"), blk: bdMap("blk") };
+      G.svNew[key] = { atk: atkV, blk: blkV, bd, race: a.card.race };
+      const pops = {};
+      for (const [k, val] of [["atk", atkV], ["blk", blkV]]) {      // número que cambia: "pop" con destello del color de la causa (dura ~0,7 s aunque se redibuje)
+        if (prev && prev[k] !== val) {
+          let cause = null;
+          for (const kk of new Set([...Object.keys(bd[k]), ...Object.keys(prev.bd[k])])) if ((bd[k][kk] || 0) !== (prev.bd[k][kk] || 0)) { cause = kk; break; }
+          G.pops[key + k] = { t0: now, dir: val > prev[k] ? "pop-up" : "pop-down", color: val > prev[k] ? POP_COLOR(cause, a.card.source) : null };
+        }
+        const pp = G.pops[key + k];
+        if (pp && now - pp.t0 < 700) pops[k] = { dir: pp.dir, el: Math.round(now - pp.t0), color: pp.color };
+      }
+      if (prev && ((bd.atk.hermandad || 0) > (prev.bd.atk.hermandad || 0) || (bd.atk.aura || 0) > (prev.bd.atk.aura || 0))) G.links.push({ pi, race: a.card.race });
+      const el = cardEl(a.card, { compact: true, dual: { atk: atkV, blk: blkV }, pops, hideCredit: true, extra: a.sick ? "sick" : "" });
       const cf = el.firstChild;
+      el.dataset.race = a.card.race;
+      if (pi === 1 && live && G.mode === "block" && attackers.includes(iid)) {
+        const bid = G.blocks[iid], blk = bid != null && v.players[0].allies.find(x => x.inst.iid === bid);
+        if (blk) { const bs = E.strength(v, 0, blk, "blk"), res = bs > atkV ? ["win", "Gana"] : bs === atkV ? ["tie", "Empata"] : ["lose", "Pierde"]; cf.append(h("div", { class: "blkres " + res[0] }, `🛡️${bs} ${res[1]}`)); }
+        else if (E.unblockable(a, v, pi)) cf.append(h("div", { class: "blkres unb" }, "👻"));
+      }
+      if (pi === 0 && G.mode === "attack" && G.sel.has(iid)) { el.classList.add("marked"); cf.append(h("div", { class: "mk" }, "⚔️")); }
+      if (pi === 0 && G.mode === "block") el.classList.add("blkmode", Object.values(G.blocks).includes(iid) ? "picked" : "x");
       if (a.sick) cf.append(h("div", { class: "zz", title: "Cansado: no ataca este turno" }, "💤"));
-      if (a.weapons.length) cf.append(h("div", { class: "wp" }, a.weapons.map(w => h("span", null, w.card.emoji))));
+      if (a.weapons.length) cf.append(h("div", { class: "wp", title: a.weapons.map(w => w.card.name).join(", ") }, a.weapons.map((w, i) => h("i", { class: "wpi", style: `${w.card.image ? `background-image:url("${w.card.image}");` : ""}--k:${i}` }, w.card.image ? null : w.card.emoji))));
       if (E.hasBrotherhood(v, pi, a)) cf.append(h("div", { class: "bro", title: "Hermandad" }, "🤝"));
       el.dataset.iid = iid;
       if (pi === 0 && G.mode === "attack" && ready.includes(iid)) el.classList.add(G.sel.has(iid) ? "sel" : "ready");
@@ -1676,20 +1981,54 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       for (let i = 0; i < 6; i++) d.append(p.allies[i] ? allyNode(pi, p.allies[i]) : h("div", { class: "slot" }));
       return d;
     };
-    const totems = pi => h("div", { class: "totems" }, v.players[pi].totems.length ? v.players[pi].totems.map(t =>
-      h("button", { class: "totem", onclick: () => openCard(t.card) }, `${t.card.emoji} ${t.card.name}`)) : h("span", { class: "totem emptyt" }, "·"));
+    /* zonas de cada lado: nombre y mano, oro (monedas apiladas), tótems con su ilustración, cementerio (última carta) y castillo (torre con el número) */
+    const artMini = (card, cls, tip, fn) => h("button", { class: "mini " + cls, title: tip || card.name, onclick: fn || (() => openCard(card)),
+      style: card.image ? `background-image:url("${card.image}")` : "" }, card.image ? null : card.emoji);
     const strip = pi => {
       const p = v.players[pi], gl = E.gold(v, pi), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
-      const coins = h("div", { class: "coins", title: "Oro disponible" }, Array.from({ length: total }, (_, i) => h("span", { class: "coin" + (i < gl ? "" : " used") })));
-      if (!total) coins.append(h("span", { class: "muted", style: "font-size:11px" }, "sin oro"));
+      const coinEls = p.reserve.map((inst, i) => { const sp = inst.card.special;
+        return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", title: sp ? inst.card.name : "Oro", onclick: sp ? () => openCard(inst.card) : null }, sp ? inst.card.emoji : null); });
+      for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used") }));
+      const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
+      if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
       const pct = Math.max(0, Math.min(100, p.castle.length / 30 * 100));
       const backs = pi === 1 ? h("div", { class: "backs", title: "Mano del rival" }, Array.from({ length: Math.min(p.hand.length, 8) }, () => h("i"))) : null;
-      return h("div", { class: "strip", id: pi === 0 ? "strip-me" : "strip-foe" },
-        h("span", { class: "nm" + (v.active === pi ? " active" : "") }, (pi === 0 ? "👤 " : "👹 ") + p.name),
-        backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null,
-        coins,
-        h("span", { class: "castle" + (p.castle.length <= 8 ? " low" : ""), title: "Castillo", "data-castle": pi }, "🏰 ", h("b", { class: "castle-n" }, p.castle.length), h("span", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
-        h("span", { class: "cem", title: "Cementerio", "data-cem": pi }, "🪦" + p.cem.length));
+      const last = p.cem.length ? p.cem[p.cem.length - 1] : null;
+      const grave = h("button", { class: "pile grave" + (last ? "" : " empty"), title: "Cementerio", "data-cem": pi, onclick: () => openGraveyard(pi) },
+        last && last.card ? cardEl(last.card, { compact: true, hideCredit: true }) : icon("grave"), h("b", { class: "pn" }, p.cem.length));
+      const castle = h("span", { class: "pile castle" + (p.castle.length <= 8 ? " low" : ""), title: "Castillo", "data-castle": pi },
+        h("i", { class: "tw t1" }), h("i", { class: "tw t2" }), h("i", { class: "tw t3" }), h("b", { class: "castle-n" }, p.castle.length), h("span", { class: "bar" }, h("i", { style: `width:${pct}%` })));
+      const tots = h("div", { class: "totems" }, p.totems.map(t => artMini(t.card, "totem", t.card.name + ": " + t.card.text)));
+      return h("div", { class: "strip " + (pi === 0 ? "side-me" : "side-foe"), id: pi === 0 ? "strip-me" : "strip-foe" },
+        h("div", { class: "who" }, h("span", { class: "nm" + (v.active === pi ? " active" : "") }, h("span", { class: "ico" }, pi === 0 ? "👤" : "👹"), " " + p.name),
+          h("div", { class: "sub2" }, backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null)),
+        coins, tots, grave, castle);
+    };
+    /* santuario: los últimos hechizos de cada jugador (miniatura con su ilustración; tocar muestra el texto) */
+    const sanct = () => {
+      const sp = G.spells || { 0: [], 1: [] }, mk = (pi, n) => h("div", { class: "sps " + (pi === 0 ? "me" : "foe") }, sp[pi].slice(-3).map((c, i, arr) => artMini(c, "spell" + (G.spellNew && G.spellNew === c && pi === G.spellNewPi && i === arr.length - 1 ? " fresh" : ""), c.name + ": " + c.text, () => toast(`${c.emoji} ${c.name}: ${c.text}`))));
+      return h("div", { class: "sanct" + (sp[0].length || sp[1].length ? " has" : ""), id: "sanct" }, mk(1), h("span", { class: "sl" }, "✦ Últimos hechizos ✦"), mk(0));
+    };
+    /* insignias de sinergia (E.activeSynergies): activas con brillo; las que faltan 1 para activarse, en gris "2/3" */
+    const SYN_EMOJI = { formacion: "⚖️", escolta: "🛡️", lanza: "🗡️", multiverso: "🌐" };
+    const synTip = k => k.startsWith("fr:") ? C.FRANCHISE[k.slice(3)].text : k.startsWith("id:") ? C.IDENTITIES[k.slice(3)].text : (C.SYNERGY_TEXT[k] || "");
+    const synRow = pi => {
+      const p = v.players[pi], row = h("div", { class: "syn-row", "data-pi": pi });
+      for (const it of E.activeSynergies(v, pi)) {
+        const show = it.on || (it.need >= 3 && it.n === it.need - 1);
+        if (!show) continue;
+        const emoji = it.emoji || (it.k.startsWith("fr:") ? C.SOURCES[it.k.slice(3)].emoji : SYN_EMOJI[it.k] || "✨");
+        const k = pi + ":" + it.k; if (it.on) G.synNew.add(k);
+        const fresh = it.on && G.synPrev && !G.synPrev.has(k);
+        if (fresh) G.synFlash = true;
+        row.append(h("span", { class: "syn s-" + it.k.replace(/[^a-z]/gi, "") + (it.on ? " on" : " off") + (fresh ? " flash" : ""), "data-syn": it.k, title: synTip(it.k), onclick: () => toast(`${it.name}: ${synTip(it.k)}`) },
+          emoji, " ", it.on ? it.name : `${it.n}/${it.need}`));
+      }
+      for (const inst of p.reserve) if (inst.card.special && !/guerrero|sabio|sanador/.test(inst.card.effect)) {
+        const k = pi + ":g" + inst.card.id; G.synNew.add(k);
+        row.append(h("span", { class: "syn on s-linaje", title: inst.card.name + ": " + inst.card.text, onclick: () => toast(inst.card.name + ": " + inst.card.text) }, inst.card.emoji));
+      }
+      return row;
     };
     const hand = h("div", { class: "hand", id: "hand" });
     const n = mine.hand.length;
@@ -1699,7 +2038,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const chk = live && g.phase === "main" && g.active === 0 ? E.canPlay(g, 0, inst.iid) : { ok: false };
       const mid = (n - 1) / 2, rot = (i - mid) * 3, dy = Math.abs(i - mid) * 2;
       const hc = h("div", { class: `hc ${chk.ok ? "can" : "cant"}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
-        cardEl(inst.card, { compact: true, hideCredit: true }));
+        cardEl(inst.card, { compact: true, hideCredit: true, broPlus: inst.card.type === "aliado" ? E.wouldGetBonus(v, 0, inst.card) : 0, costNow: inst.card.type === "oro" ? null : E.costOf(v, 0, inst.card) }));
       hc.addEventListener("click", () => onHandTap(inst));
       hand.append(hc);
     });
@@ -1731,15 +2070,50 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         h("button", { class: "btn gold", id: "btn-end", disabled: !myTurn || G.mode !== "main", onclick: endMyTurn }, "Terminar turno"));
     }
 
-    const game = h("div", { class: "game" }, top, histStrip(),
-      h("div", { class: "zone enemy" }, strip(1), totems(1), board(1)),
-      ticker,
-      h("div", { class: "zone me" }, board(0), totems(0), strip(0)),
+    const game = h("div", { class: "game " + (v.active === 0 ? "turn-me" : "turn-foe") }, top, histStrip(),
+      h("div", { class: "zone enemy" }, strip(1), synRow(1), board(1)),
+      ticker, sanct(),
+      h("div", { class: "zone me" }, synRow(0), board(0), strip(0)),
       hand, actions);
     if (G.mode === "block" && live) { const bs = blockSheet(); if (G.sheetShown) bs.style.animation = "none"; G.sheetShown = true; game.append(bs); }
     else G.sheetShown = false;
     view.replaceChildren(game);
     hand.scrollLeft = G.handScroll;
+    G.sv = G.svNew; G.synPrev = G.synNew;
+    if (G.synFlash) { SFX.play("heal"); haptic("soft"); }
+    if (G.links.length && !RM) drawBroLinks(G.links.splice(0));
+  }
+  /* Hermandad que se activa: un instante, un hilo de luz entre las cartas del mismo grupo */
+  function drawBroLinks(list) {
+    const fxl = $("#fx"); if (!fxl) return;
+    const base = fxl.getBoundingClientRect(), seen = new Set();
+    for (const { pi, race } of list) {
+      const els = [...document.querySelectorAll(`.${pi === 0 ? "my-allies" : "foe-allies"} .card[data-race="${CSS.escape(race)}"]`)];
+      if (els.length < 2 || seen.has(pi + race)) continue; seen.add(pi + race);
+      const pts = els.map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - base.left, r.top + r.height / 2 - base.top]; });
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const [x1, y1] = pts[i], [x2, y2] = pts[j], len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+        const ln = h("div", { class: "bro-link", style: `left:${x1}px;top:${y1}px;width:${len}px;transform:rotate(${ang}deg)` });
+        fxl.append(ln);
+        ln.animate([{ opacity: 0, transform: `rotate(${ang}deg) scaleX(.1)` }, { opacity: 1, transform: `rotate(${ang}deg) scaleX(1)`, offset: .35 }, { opacity: 0, transform: `rotate(${ang}deg) scaleX(1)` }], { duration: 950, easing: "ease-out" }).finished.then(() => ln.remove()).catch(() => ln.remove());
+      }
+      els.forEach(e => e.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.6) drop-shadow(0 0 6px #ffd24a)", offset: .3 }, { filter: "brightness(1)" }], { duration: 900 }));
+    }
+  }
+
+  /* cementerio: lista completa con miniaturas, separada en Aliados, Talismanes, Oros (y otros) */
+  function openGraveyard(pi) {
+    const p = liveView().players[pi];
+    const groups = [["Aliados", c => c.type === "aliado"], ["Talismanes", c => c.type === "talisman"], ["Oros", c => c.type === "oro"], ["Armas y tótems", c => c.type === "arma" || c.type === "totem"]];
+    const body = h("div", null);
+    for (const [title, fn] of groups) {
+      const list = p.cem.filter(x => x && x.card && fn(x.card));
+      if (!list.length) continue;
+      body.append(h("h3", { class: "gv-h" }, `${title} (${list.length})`), h("div", { class: "grid g4" }, list.slice().reverse().map(x => { const el = cardEl(x.card, { compact: true, hideCredit: true }); el.addEventListener("click", () => openCard(x.card)); return el; })));
+    }
+    if (!p.cem.length) body.append(h("p", { class: "muted center", style: "margin:20px 0" }, "El cementerio está vacío."));
+    const ov = openOverlay(h("div", { class: "sheet", id: "grave-sheet" }, h("h2", null, `${ic("grave")} Cementerio de ${p.name} (${p.cem.length})`), body,
+      h("button", { class: "btn ghost block", style: "margin-top:10px", onclick: () => ov.remove() }, "Cerrar")), "bottom");
   }
 
   /* ----- interacción en la mesa ----- */
@@ -1762,20 +2136,21 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const v = liveView(), card = a.card, p = v.players[pi];
     const live = [`Fuerza ahora: ${E.strength(v, pi, a, "base")} · atacando ${E.strength(v, pi, a, "atk")} · bloqueando ${E.strength(v, pi, a, "blk")}`];
     if (a.sick) live.push("💤 Cansado: no puede atacar este turno.");
-    const eff = [];
-    if (E.hasBrotherhood(v, pi, a)) eff.push("🤝 Hermandad: +1 de fuerza");
+    const eff = [], seen = new Set(), base = E.breakdown(v, pi, a, "base");
+    const line = (b, pre) => `${pre}${b.label}: ${b.v > 0 ? "+" : ""}${b.v}`;
+    for (const b of base) { eff.push(line(b, "")); seen.add(b.k); }
+    for (const b of E.breakdown(v, pi, a, "atk")) if (!seen.has(b.k)) eff.push(line(b, "⚔️ al atacar · "));
+    for (const b of E.breakdown(v, pi, a, "blk")) if (!seen.has(b.k)) eff.push(line(b, "🛡️ al bloquear · "));
     for (const w of a.weapons) {
       const [atk, blk, unb] = C.WEAPON[w.card.id] || [0, 0, false], bits = [];
       if (atk) bits.push(`+${atk} al atacar`); if (blk) bits.push(`+${blk} al bloquear`); if (unb) bits.push("imbloqueable");
       eff.push(`${w.card.emoji} ${w.card.name}: ${bits.join(", ")}`);
     }
-    if (a.temp > 0) eff.push(`💨 Impulso: +${a.temp} este turno`);
-    const war = p.totems.filter(t => t.card.effect === "totem_guerra").length;
-    if (war) eff.push(`🚩 Estandarte de Guerra: +${war} al atacar`);
-    if (card.abil.includes("guardian")) eff.push("🛡️ Guardián: +2 al bloquear");
-    if (E.unblockable(a)) eff.push("👻 Imbloqueable: no se puede bloquear");
+    if (E.unblockable(a, v, pi)) eff.push("👻 Imbloqueable: no se puede bloquear");
     live.push(eff.length ? "✨ Efectos actuales:" : "✨ Sin efectos extra por ahora.");
     live.push(...eff.map(x => "• " + x));
+    const fr = C.FRANCHISE && C.FRANCHISE[card.source];
+    if (fr) live.push(`${(C.SOURCES[card.source] || {}).emoji} ${fr.name}: ${E.franchiseCount(p, card.source)}/${E.FRANCHISE_MIN} aliados${E.franchiseOn(p, card.source) ? " · ACTIVA" : ""}`);
     openCard(card, { str: E.strength(v, pi, a, "base"), live });
   }
   function onAllyTap(pi, a) {
@@ -1788,6 +2163,190 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     }
     allyDetail(pi, a);
   }
+  /* ----- arrastrar y soltar (estilo Hearthstone): jugar, apuntar, atacar y bloquear. Pointer events: dedo y mouse; tocar sigue abriendo el detalle ----- */
+  const DND = { st: null, endAt: 0, dragged: false };
+  const dndOK = () => UI.screen === "game" && G && G.g && !G.busy && !G.view && G.g.phase !== "over";
+  let dndSvg = null, dndPred = null;
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function dndArrow(cls) {
+    if (!dndSvg) {
+      dndSvg = document.createElementNS(SVGNS, "svg"); dndSvg.setAttribute("class", "dnd-svg");
+      ["ab", "ai", "ah"].forEach(c => { const p = document.createElementNS(SVGNS, "path"); p.setAttribute("class", c); dndSvg.append(p); });
+    }
+    dndSvg.setAttribute("class", "dnd-svg " + cls); document.body.append(dndSvg); return dndSvg;
+  }
+  /* flecha curva con punta: curva cuadrática (siempre combada hacia arriba) y triángulo al final */
+  function drawArrow(sx, sy, ex, ey) {
+    const [ab, ai, ah] = dndSvg.children;
+    const dx = ex - sx, dy = ey - sy, dist = Math.hypot(dx, dy) || 1;
+    let nx = -dy / dist, ny = dx / dist; if (ny > 0) { nx = -nx; ny = -ny; }
+    const off = Math.min(90, dist * .28), cx = (sx + ex) / 2 + nx * off, cy = (sy + ey) / 2 + ny * off;
+    let tx = ex - cx, ty = ey - cy; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const bx = ex - tx * 22, by = ey - ty * 22, d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)}`;
+    ab.setAttribute("d", d); ai.setAttribute("d", d);
+    ah.setAttribute("d", `M${ex.toFixed(1)},${ey.toFixed(1)} L${(bx - ty * 15).toFixed(1)},${(by + tx * 15).toFixed(1)} L${(bx + ty * 15).toFixed(1)},${(by - tx * 15).toFixed(1)} Z`);
+  }
+  function dndDown(e) {
+    if (DND.st || !dndOK() || (e.pointerType === "mouse" && e.button > 0)) return;
+    const g = G.g, T = e.target; if (!T || !T.closest) return;
+    let st = null;
+    const hc = T.closest(".hand .hc");
+    if (hc) {
+      if (g.active !== 0 || g.phase !== "main" || G.mode === "block") return;
+      const inst = g.players[0].hand.find(x => String(x.iid) === hc.dataset.iid); if (!inst) return;
+      st = { kind: "hand", inst, src: hc };
+    } else {
+      const al = T.closest(".my-allies .card[data-iid]"); if (!al) return;
+      const a = g.players[0].allies.find(x => String(x.inst.iid) === al.dataset.iid); if (!a) return;
+      if (G.mode === "block" && g.phase === "block") st = { kind: "block", a, iid: a.inst.iid, src: al };
+      else if ((G.mode === "main" || G.mode === "attack") && g.active === 0 && g.phase === "main") st = { kind: "attack", a, iid: a.inst.iid, src: al };
+      else return;
+    }
+    Object.assign(st, { pid: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, lpx: e.clientX, vel: 0, started: false, touch: e.pointerType === "touch" });
+    DND.st = st; DND.dragged = false;
+    document.addEventListener("pointermove", dndMove, true);
+    document.addEventListener("pointerup", dndUp, true);
+    document.addEventListener("pointercancel", dndUp, true);
+  }
+  function dndMove(e) {
+    const st = DND.st; if (!st || e.pointerId !== st.pid) return;
+    st.px = e.clientX; st.py = e.clientY;
+    if (!st.started) {
+      const dx = e.clientX - st.x0, dy = e.clientY - st.y0;
+      if (Math.hypot(dx, dy) < 8) return;
+      if (st.kind === "hand" && st.touch && !(dy < 0 && -dy > Math.abs(dx) * .6)) return dndStop();     // gesto horizontal: es para desplazar la mano
+      dndStart(st); if (!st.started) return;
+    }
+    if (e.cancelable) e.preventDefault();
+    dndHover(st);
+  }
+  function dndStart(st) {
+    const g = G.g, q = id => document.querySelector(`#view .card[data-iid="${id}"]`);
+    const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    if (st.kind === "hand") {
+      st.chk = E.canPlay(g, 0, st.inst.iid);
+      if (G.mode === "target") { G.mode = "main"; G.pending = null; }
+      const r = st.src.getBoundingClientRect(), card = st.src.firstChild.cloneNode(true);
+      st.gw = r.width; st.gh = r.height;
+      st.ghost = h("div", { class: "dnd-ghost" + (st.chk.ok ? "" : " cant"), style: `width:${r.width}px;height:${r.height}px` }, card);
+      document.body.append(st.ghost);
+      st.src.classList.add("dnd-src");
+      if (st.chk.target) {       // carta con objetivo: se queda arriba de la mano y sale la flecha
+        const handTop = $("#hand").getBoundingClientRect().top;
+        st.anchor = [r.left + r.width / 2, Math.min(r.top, handTop) - 34];
+        st.sx = st.anchor[0]; st.sy = st.anchor[1];
+        dndArrow(st.chk.target === "enemy" ? "atk" : "own");
+        st.chk.targets.forEach(id => { const el = q(id); if (el) el.classList.add("dnd-tgt"); });
+      }
+    } else if (st.kind === "attack") {
+      if (!E.readyAttackers(g, 0).includes(st.iid)) {
+        shake(st.src); haptic("medium"); toast(st.a.sick ? "Está cansado: no puede atacar este turno" : "Ese aliado no puede atacar"); return dndStop();
+      }
+      [st.sx, st.sy] = center(st.src); dndArrow("atk"); st.src.classList.add("dnd-src");
+    } else {
+      [st.sx, st.sy] = center(st.src); dndArrow("blk"); st.src.classList.add("dnd-src");
+      g.attack.attackers.forEach(id => { const el = q(id), att = g.players[1].allies.find(a => a.inst.iid === id); if (el && att && !E.unblockable(att, g, 1)) el.classList.add("dnd-tgt"); });
+    }
+    st.started = true; DND.dragged = true; haptic("light"); SFX.play("draw");
+    st.zMe = $("#view .zone.me"); st.zFoe = $("#view .zone.enemy"); st.hand = $("#hand");
+    st.raf = requestAnimationFrame(dndFrame);
+  }
+  function dndHover(st) {
+    const g = G.g, el = document.elementFromPoint(st.px, st.py), c = el && el.closest && el.closest(".card[data-iid]");
+    let tgt = null;
+    if (c && c.classList.contains("dnd-tgt")) tgt = c;
+    if (tgt !== st.hover) {
+      if (st.hover) st.hover.classList.remove("dnd-hover");
+      if (tgt) { tgt.classList.add("dnd-hover"); haptic("soft"); }
+      st.hover = tgt;
+      if (dndPred) { dndPred.remove(); dndPred = null; }
+      if (tgt && st.kind === "block") {      // previsión en vivo: gana, pierde o empata
+        const att = g.players[1].allies.find(a => String(a.inst.iid) === tgt.dataset.iid);
+        if (att) {
+          const as = E.strength(g, 1, att, "atk"), bs = E.strength(g, 0, st.a, "blk"), r = bs > as ? ["win", "Gana"] : bs === as ? ["tie", "Empatan"] : ["lose", "Pierde"], b = tgt.getBoundingClientRect();
+          dndPred = h("div", { class: "dnd-pred " + r[0], style: `left:${b.left + b.width / 2}px;top:${b.top - 6}px` }, `🛡️${bs} vs ⚔️${as} · ${r[1]}`);
+          document.body.append(dndPred);
+        }
+      }
+    }
+    const inRect = (z, y) => z && y >= z.getBoundingClientRect().top && y <= z.getBoundingClientRect().bottom;
+    const handTop = st.hand ? st.hand.getBoundingClientRect().top : 1e9;
+    st.zMe && st.zMe.classList.toggle("dnd-zone", (st.kind === "hand" && !st.chk.target && st.py < handTop - 6 && st.py > (st.zFoe ? st.zFoe.getBoundingClientRect().bottom : 0)) || (st.kind === "attack" && G.sel.has(st.iid) && inRect(st.zMe, st.py)));
+    st.zFoe && st.zFoe.classList.toggle("dnd-zone", st.kind === "attack" && st.py <= st.zFoe.getBoundingClientRect().bottom + 8);
+  }
+  function dndFrame() {
+    const st = DND.st; if (!st || !st.started) return;
+    if (st.ghost) {
+      const dv = st.px - st.lpx; st.lpx = st.px; st.vel += (dv - st.vel) * .25;
+      st.ghost.style.transform = st.anchor ? `translate3d(${st.anchor[0] - st.gw / 2}px,${st.anchor[1] - st.gh / 2}px,0) scale(1.18)`
+        : `translate3d(${st.px - st.gw / 2}px,${st.py - st.gh * .55}px,0) rotate(${Math.max(-16, Math.min(16, st.vel * 1.4)).toFixed(1)}deg) scale(1.15)`;
+    }
+    if (dndSvg && dndSvg.isConnected) {
+      let ex = st.px, ey = st.py;
+      if (st.hover) { const r = st.hover.getBoundingClientRect(); ex = r.left + r.width / 2; ey = r.top + r.height / 2; }
+      drawArrow(st.sx, st.sy, ex, ey);
+    }
+    st.raf = requestAnimationFrame(dndFrame);
+  }
+  function dndStop() {
+    const st = DND.st; if (!st) return;
+    document.removeEventListener("pointermove", dndMove, true); document.removeEventListener("pointerup", dndUp, true); document.removeEventListener("pointercancel", dndUp, true);
+    cancelAnimationFrame(st.raf); DND.st = null;
+    document.querySelectorAll(".dnd-tgt,.dnd-hover,.dnd-zone,.dnd-src").forEach(el => el.classList.remove("dnd-tgt", "dnd-hover", "dnd-zone", "dnd-src"));
+    if (dndSvg) dndSvg.remove(); if (dndPred) { dndPred.remove(); dndPred = null; }
+  }
+  function dndUp(e) {
+    const st = DND.st; if (!st || e.pointerId !== st.pid) return;
+    const ok = e.type === "pointerup"; dndStop();
+    if (st.started) { DND.endAt = performance.now(); dndDrop(st, ok); }
+  }
+  function dndReturn(st) {      // la carta vuelve a su lugar en la mano
+    const gh = st.ghost; if (!gh) return;
+    if (RM || !gh.animate) return gh.remove();
+    const r = st.src.isConnected ? st.src.getBoundingClientRect() : null, cur = gh.style.transform;
+    gh.animate([{ transform: cur, opacity: 1 }, { transform: r ? `translate3d(${r.left}px,${r.top}px,0) scale(1)` : cur, opacity: r ? .7 : 0 }], { duration: 230, easing: "ease-out", fill: "forwards" }).finished.then(() => gh.remove()).catch(() => gh.remove());
+  }
+  function dndNo(st, reason) {      // "no": vibración, temblor y el motivo
+    haptic("medium"); if (reason) toast(reason);
+    const gh = st.ghost; if (!gh || RM || !gh.animate) return dndReturn(st);
+    const t = gh.style.transform;
+    gh.animate([{ transform: t }, { transform: t + " translateX(-12px)" }, { transform: t + " translateX(12px)" }, { transform: t + " translateX(-7px)" }, { transform: t }], { duration: 320 }).finished.then(() => dndReturn(st)).catch(() => dndReturn(st));
+  }
+  function dndDrop(st, ok) {
+    const g = G.g;
+    if (!ok || !dndOK()) return dndReturn(st);
+    if (st.kind === "hand") {
+      const iid = st.inst.iid;
+      if (st.chk.target) {
+        const tgt = st.hover, tid = tgt && st.chk.targets.find(t => String(t) === tgt.dataset.iid);
+        if (tid != null && st.chk.ok) { if (st.ghost) st.ghost.remove(); return doPlay(iid, tid); }
+        return dndReturn(st);
+      }
+      if (!(st.py < $("#hand").getBoundingClientRect().top - 6)) return dndReturn(st);
+      if (!st.chk.ok) return dndNo(st, st.chk.reason);
+      if (st.ghost && st.ghost.animate && !RM) st.ghost.animate([{ transform: st.ghost.style.transform, opacity: 1 }, { transform: st.ghost.style.transform + " scale(1.2)", opacity: 1, offset: .4 }, { transform: st.ghost.style.transform + " scale(.85)", opacity: 0 }], { duration: 200 }).finished.then(() => st.ghost.remove()).catch(() => st.ghost.remove());
+      else if (st.ghost) st.ghost.remove();
+      return doPlay(iid, null);
+    }
+    if (st.kind === "attack") {
+      const foe = $("#view .zone.enemy"), me = $("#view .zone.me");
+      if (foe && st.py <= foe.getBoundingClientRect().bottom + 8) {
+        if (!G.sel.has(st.iid)) { G.mode = "attack"; G.sel.add(st.iid); haptic("medium"); SFX.play("alert"); setTicker(); renderGame(); }
+      } else if (me && G.sel.has(st.iid) && st.py >= me.getBoundingClientRect().top) {
+        G.sel.delete(st.iid); haptic("light"); setTicker(); renderGame();
+      }
+      return;
+    }
+    const tgt = st.hover, aid = tgt && g.attack.attackers.find(id => String(id) === tgt.dataset.iid);
+    if (aid == null) return;
+    G.blocks[aid] = st.iid;
+    for (const k of Object.keys(G.blocks)) if (String(k) !== String(aid) && G.blocks[k] === st.iid) delete G.blocks[k];
+    haptic("medium"); SFX.play("block"); renderGame();
+  }
+  document.addEventListener("pointerdown", dndDown, true);
+  document.addEventListener("click", e => { if (DND.dragged && performance.now() - DND.endAt < 400) { e.stopPropagation(); e.preventDefault(); DND.dragged = false; } }, true);
+  document.addEventListener("dragstart", e => { if (UI.screen === "game") e.preventDefault(); });
+
   function startAttackMode() {
     const ready = E.readyAttackers(G.g, 0);
     if (!ready.length) return toast("No tienes aliados listos para atacar");
@@ -1825,17 +2384,34 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* ----- modo bloqueo ----- */
+  function blockPreview() {
+    const g = G.g, A = g.players[1], D = g.players[0];
+    const atks = g.attack.attackers.map(id => A.allies.find(a => a.inst.iid === id)).filter(Boolean);
+    const wall = 2 * D.totems.filter(t => t.card.effect === "totem_muralla").length;
+    let dmg = 0;
+    for (const att of atks) if (E.unblockable(att, g, 1) || G.blocks[att.inst.iid] == null) dmg += E.strength(g, 1, att, "atk");
+    const real = Math.max(0, dmg - wall);
+    return h("div", { class: "preview" + (real >= D.castle.length ? " danger" : ""), id: "block-preview" },
+      real ? `💥 Recibirás ${real} de daño${wall ? ` (Muralla frena ${Math.min(wall, dmg)})` : ""} · castillo ${D.castle.length} → ${Math.max(0, D.castle.length - real)}` : "✅ No recibirás daño");
+  }
   function blockSheet() {
+    if (!G.sheetFull) {      // barra compacta: la mesa queda visible para arrastrar bloqueadores
+      return h("div", { class: "sheet block compact", id: "block-sheet", style: "position:absolute;left:0;right:0;bottom:0;border-radius:22px 22px 0 0;z-index:20;padding:10px 12px calc(10px + var(--safe-b))" },
+        h("div", { class: "muted center", style: "font-size:13px;font-weight:800" }, "🛡️ Arrastra tus aliados sobre los atacantes para bloquear"),
+        blockPreview(),
+        h("div", { class: "row" }, h("button", { class: "btn ghost", id: "btn-sheet-full", onclick: () => { G.sheetFull = true; renderGame(); } }, "📋 Lista"),
+          h("button", { class: "btn gold grow", id: "btn-confirm-blocks", onclick: confirmBlocks }, "Confirmar bloqueos")));
+    }
     const g = G.g, A = g.players[1], D = g.players[0];
     const atks = g.attack.attackers.map(id => A.allies.find(a => a.inst.iid === id)).filter(Boolean);
     const sheet = h("div", { class: "sheet block", id: "block-sheet", style: "position:absolute;left:0;right:0;bottom:0;max-height:64%;border-radius:22px 22px 0 0;z-index:20;padding:12px 12px calc(12px + var(--safe-b))" });
-    sheet.append(h("h3", null, "🛡️ Elige cómo bloquear"));
+    sheet.append(h("div", { class: "row" }, h("h3", { class: "grow" }, "🛡️ Elige cómo bloquear"), h("button", { class: "btn ghost sm", id: "btn-sheet-min", onclick: () => { G.sheetFull = false; renderGame(); } }, "▾ Ver mesa")));
     const wall = 2 * D.totems.filter(t => t.card.effect === "totem_muralla").length;
     let dmg = 0;
     const usedBy = {};
     for (const [a, b] of Object.entries(G.blocks)) usedBy[b] = a;
     for (const att of atks) {
-      const aid = att.inst.iid, as = E.strength(g, 1, att, "atk"), unb = E.unblockable(att);
+      const aid = att.inst.iid, as = E.strength(g, 1, att, "atk"), unb = E.unblockable(att, g, 1);
       const row = h("div", { class: "brow", "data-atk": aid });
       row.append(h("div", { class: "atkc" }, cardEl(att.card, { compact: true, str: as, hideCredit: true, extra: "atk" }), `⚔️ ${as}`));
       const opts = h("div", { class: "opts" });
@@ -1866,6 +2442,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function grantReward() {
     if (G.rewarded) return G.rewarded;
     const won = G.g.winner === 0, list = [];
+    const xpEv = [];      // eventos de XP del pase
+    if (G.kind === "tower") { xpEv.push([won ? "tower_win" : "tower_loss", G.floor]); if (won && G.info.boss) xpEv.push(["boss_win"]); }
+    else xpEv.push([won ? "practice_win" : "practice_loss"]);
+    if (won && S.dailyWin !== today()) { S.dailyWin = today(); xpEv.push(["daily_first_win"]); }
+    ensurePass(); const xpFirst = awardXp(xpEv[0][0], xpEv[0][1]), xpAll = { ...xpFirst, items: [[xpEv[0][0], xpFirst.n]] };
+    for (const [ev, arg] of xpEv.slice(1)) { const r = awardXp(ev, arg); xpAll.n += r.n; xpAll.after = r.after; xpAll.xp1 = r.xp1; xpAll.items.push([ev, r.n]); }
     if (won) {
       if (G.kind === "tower") {
         const r = G.info.reward;
@@ -1879,8 +2461,30 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       }
       save();
     }
-    G.rewarded = { won, list };
+    G.rewarded = { won, list, xp: xpAll };
     return G.rewarded;
+  }
+  const XP_NAMES = { tower_win: "Victoria en la Torre", tower_loss: "Participación", practice_win: "Victoria en práctica", practice_loss: "Participación", boss_win: "Jefe derrotado", daily_first_win: "Primera victoria del día", pack_open: "Sobre abierto" };
+  /* "+N XP" flotando y barra que se llena; al subir de nivel: "¡Nivel X!" con confeti */
+  function xpBlock(x) {
+    if (!x || !x.n) return null;
+    const per = E.PASS_XP, pct = v => (E.passLevel({ xp: v }) >= E.PASS_LEVELS ? 100 : (v % per) / per * 100);
+    const fill = h("i", { style: `width:${pct(x.xp0)}%` }), lv = h("span", { class: "xp-lv" }, `Nivel ${x.before}`);
+    const box = h("div", { class: "xpbox", id: "xp-box" },
+      h("div", { class: "xp-gain" }, `+${x.n} XP`),
+      h("div", { class: "xp-items" }, x.items.filter(i => i[1]).map(i => h("span", null, `${XP_NAMES[i[0]] || i[0]} +${i[1]}`))),
+      h("div", { class: "xp-bar" }, fill), h("div", { class: "xp-row" }, lv, h("span", { class: "muted" }, "Pase de batalla")));
+    const lvlUp = x.after > x.before;
+    setTimeout(() => {
+      fill.style.transition = "width .9s cubic-bezier(.3,.9,.3,1)";
+      if (!lvlUp) { fill.style.width = pct(x.xp1) + "%"; return; }
+      fill.style.width = "100%";
+      setTimeout(() => {
+        fill.style.transition = "none"; fill.style.width = "0%"; void fill.offsetWidth; fill.style.transition = "width .7s ease-out"; fill.style.width = pct(x.xp1) + "%";
+        lv.textContent = `¡Nivel ${x.after}!`; lv.classList.add("up"); box.classList.add("lvup"); SFX.play("gem"); haptic("strong"); confetti(true);
+      }, 950);
+    }, 500);
+    return box;
   }
   function showEnd() {
     const g = G.g, rw = grantReward(), won = rw.won;
@@ -1890,6 +2494,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("div", { class: "big" }, won ? "🏆" : "💀"), h("h1", null, won ? "¡Victoria!" : "Derrota"),
       h("p", { class: "sub", style: "margin:0" }, g.endReason ? g.endReason.charAt(0).toUpperCase() + g.endReason.slice(1) + "." : ""),
       rw.list.length ? h("ul", null, rw.list.map(t => h("li", null, t))) : (won ? null : h("p", { class: "sub", style: "margin:12px 0" }, "No pasa nada. Ajusta tu mazo y vuelve a intentarlo.")),
+      xpBlock(rw.xp),
       h("button", { class: "btn gold", id: "btn-again", onclick: again }, won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
       h("button", { class: "btn ghost", id: "btn-leave", onclick: () => { ov.remove(); leaveGame(); } }, G.kind === "tower" ? "Volver a la Torre" : "Volver"),
       h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
@@ -1916,8 +2521,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ---------------------------------------------------------------- arranque */
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
-    deck: screenDeck, practice: screenPractice, credits: screenCredits, admin: screenAdmin };
+    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
+  new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
   window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {

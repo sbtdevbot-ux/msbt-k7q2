@@ -24,7 +24,7 @@
     sanador:      { name: "Sanador",      text: "Al entrar, devuelve 2 cartas de tu cementerio al fondo de tu castillo." },
     imbloqueable: { name: "Imbloqueable", text: "No puede ser bloqueado." },
     leyenda:      { name: "Leyenda",      text: "Al entrar, robas 1 carta." },
-    hermandad:    { name: "Hermandad",    text: "+1 de fuerza si tienes otro aliado del mismo anime, región o mundo." },
+    hermandad:    { name: "Hermandad",    text: "+1 de fuerza si tienes otro aliado del mismo anime, región o mundo; +2 si tienes dos o más." },
   };
 
   const SOURCES = {
@@ -88,6 +88,54 @@
     [123, "Estandarte de Guerra","totem",   "epico", 4, "🚩", "totem_guerra", "Tus aliados tienen +1 de fuerza al atacar."],
     [124, "Biblioteca Antigua", "totem",    "epico", 4, "📚", "totem_saber",  "Robas 1 carta extra al inicio de tu turno."],
   ];
+  // Oros especiales: cuentan como oro (no ocupan los 20 cupos), máx. 3 copias y 8 en total por mazo.
+  // [id, nombre, rareza, emoji, efecto, texto]
+  const GOLDS = [
+    [131, "Oro de Linaje: Anime",   "raro",  "🎌", "oro_anime",    "Mientras esté en tu reserva, tus aliados de anime tienen +1."],
+    [132, "Oro de Linaje: LoL",     "raro",  "🎮", "oro_lol",      "Mientras esté en tu reserva, tus aliados de LoL tienen +1."],
+    [133, "Oro de Linaje: Cosmere", "raro",  "🌌", "oro_cosmere",  "Mientras esté en tu reserva, tus aliados del Cosmere tienen +1."],
+    [134, "Oro del Clan",           "epico", "🤝", "oro_clan",     "Mientras esté en tu reserva, la Hermandad te da +1 extra."],
+    [135, "Oro Guerrero",           "comun", "⚔️", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno."],
+    [136, "Oro Muralla",            "raro",  "🛡️", "oro_muralla",  "Mientras esté en tu reserva, tus aliados tienen +1 al bloquear."],
+    [137, "Oro Sabio",              "comun", "📜", "oro_sabio",    "Al bajarlo, robas 1 carta. Ese turno no paga nada."],
+    [138, "Oro Sanador",            "comun", "💧", "oro_sanador",  "Al bajarlo, devuelve 1 carta de tu cementerio al fondo de tu castillo."],
+  ];
+  // Sinergias de franquicia (con 3 o más aliados de esa franquicia en juego)
+  const FRANCHISE = {
+    lol:     { name: "Equipo de la Grieta", text: "Con 3+ aliados de LoL en juego, tus aliados de LoL tienen +1 al atacar." },
+    anime:   { name: "Nakama",              text: "Con 3+ aliados de anime en juego, cuando uno cae, los demás de anime ganan +1 permanente." },
+    cosmere: { name: "Investidura",         text: "Con 3+ aliados del Cosmere en juego, tus talismanes cuestan 1 menos." },
+  };
+  // Identidades: se activan con 2+ aliados del mismo grupo (región de LoL o mundo del Cosmere) en juego.
+  const IDENTITIES = {
+    "lol:Demacia":            { name: "Valor de Demacia",   emoji: "🛡️", text: "Tus aliados de Demacia tienen +1 al bloquear." },
+    "lol:Noxus":              { name: "Fuerza Noxiana",     emoji: "🪓", text: "Tus aliados de Noxus tienen +1 al atacar." },
+    "lol:Jonia":              { name: "Equilibrio",         emoji: "🍃", text: "Cuando entra un aliado de Jonia, devuelve 1 carta de tu cementerio al castillo." },
+    "lol:Freljord":           { name: "Corazón de Hielo",   emoji: "❄️", text: "Tus aliados de Freljord sobreviven a los empates." },
+    "lol:Zaun":               { name: "Hextech",            emoji: "⚙️", text: "Con 2+ aliados de Zaun o Piltover, tus armas cuestan 1 menos." },
+    "lol:Piltover":           { name: "Hextech",            emoji: "⚙️", text: "Con 2+ aliados de Zaun o Piltover, tus armas cuestan 1 menos." },
+    "lol:Islas de la Sombra": { name: "Niebla Negra",       emoji: "👻", text: "Cuando cae un aliado de las Islas de la Sombra, robas 1 carta." },
+    "lol:Shurima":            { name: "Ascensión",          emoji: "☀️", text: "Tus aliados de Shurima tienen +1 por cada 5 cartas en tu cementerio (máx. +2)." },
+    "lol:Targon":             { name: "Aspecto Celestial",  emoji: "🌠", text: "Tus aliados de Targon no pueden ser bloqueados." },
+    "lol:El Vacío":           { name: "Hambre del Vacío",   emoji: "🕳️", text: "Cuando un aliado del Vacío destruye a otro en un choque, gana +1 permanente (máx. +2)." },
+    "lol:Aguas Estancadas":   { name: "Saqueo",             emoji: "🏴‍☠️", text: "Si un aliado de Aguas Estancadas hace daño directo, robas 1 carta." },
+    "lol:Ciudad de Bandle":   { name: "Travesura",          emoji: "🍄", text: "Tus aliados de Bandle de coste 2 o menos tienen +1." },
+    "lol:Ixtal":              { name: "Elementalismo",      emoji: "🌿", text: "Después de usar un talismán, tus aliados de Ixtal tienen +1 este turno." },
+    "cos:Scadrial":           { name: "Alomancia",          emoji: "🔩", text: "Tus aliados de Scadrial tienen +1 al atacar por cada talismán que usaste este turno (máx. +2)." },
+    "cos:Roshar":             { name: "Juramentos",         emoji: "⚡", text: "Cuando un aliado de Roshar sobrevive a un choque, gana +1 permanente (máx. +2)." },
+    "cos:Nalthis":            { name: "Aliento",            emoji: "🌈", text: "Cuando entra un aliado de Nalthis, devuelve 1 carta de tu cementerio al castillo." },
+  };
+  const SYNERGY_TEXT = {
+    escolta: "Escolta: con un Tanque y un Soporte en juego, tus Tanques tienen +1 al bloquear.",
+    lanza: "Punta de lanza: con un Daño y un Tanque en juego, tus Daños tienen +1 al atacar.",
+    maestro: "Maestro de armas: un aliado de Daño con arma recibe +1 extra.",
+    multiverso: "Multiverso: con al menos un aliado de anime, uno de LoL y uno del Cosmere en juego, tienes +1 oro cada turno.",
+    protagonista: "Espíritu de protagonista: un aliado de anime que choca contra uno más fuerte gana +1 en ese choque.",
+    hermandad: "Hermandad: +1 con otro aliado del mismo anime, región o mundo; +2 con dos o más.",
+    formacion: "Formación: si tienes un Daño, un Tanque y un Soporte en juego, todos tus aliados tienen +1.",
+    aura: "Aura legendaria: cada Legendario da +1 a los otros aliados de su mismo grupo.",
+  };
+
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
   const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true] };
 
@@ -98,6 +146,9 @@
   for (const [id, name, type, tier, cost, emoji, effect, text] of O) {
     OBJECTS[id] = { id, type, name, tier, cost, emoji, effect, text,
                     image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" };
+  }
+  for (const [id, name, tier, emoji, effect, text] of GOLDS) {
+    OBJECTS[id] = { id, type: "oro", special: true, name, tier, cost: 0, emoji, effect, text };
   }
   const TYPE_LABEL = { oro: "Oro", aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem" };
 
@@ -112,7 +163,7 @@
     fan: "Proyecto de fans gratuito y sin fines de lucro. No se vende ninguna carta.",
   };
 
-  const api = { RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL,
+  const api = { RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL, FRANCHISE, SYNERGY_TEXT, IDENTITIES,
                 makeAlly, hash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_CARDS = api;
