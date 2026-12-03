@@ -1,7 +1,7 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v13";
+const VERSION = "mitos-sbt-v14";
 const RUNTIME = "mitos-sbt-img-v1";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "cards.js", "catalog.js", "engine.js",

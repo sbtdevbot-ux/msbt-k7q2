@@ -458,7 +458,7 @@ input[type=text]:focus { border-color: var(--gold); }
 
 /* cartas: inclinación y holograma */
 .tilty { transition: transform .12s ease-out; will-change: transform; }
-.card .holo { position: absolute; inset: 0; overflow: hidden; border-radius: 6cqw; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5; }
+.card .holo { position: absolute; inset: 0; overflow: hidden; border-radius: 6cqw; pointer-events: none; mix-blend-mode: soft-light; opacity: .3; }
 .card .holo i { position: absolute; left: -100%; top: -100%; width: 300%; height: 300%; display: block;
   background: linear-gradient(115deg, transparent 38%, #ff3d9a55 44%, #3df0ff66 50%, #ffe83d55 56%, transparent 62%), repeating-linear-gradient(115deg, #ffffff10 0 2px, transparent 2px 9px);
   transform: translate(calc((var(--mx, var(--gx, .5)) - .5) * 34%), calc((var(--my, var(--gy, .5)) - .5) * 34%)); transition: transform .12s ease-out; }
@@ -793,3 +793,7 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .coin, .coin.sp { background-color: transparent; background-size: contain; background-repeat: no-repeat; background-position: center; border: 0; box-shadow: none; filter: drop-shadow(0 1px 1px #000a); }
 .coin.sp { width: 20px; height: 20px; } .coin.sp.t-epico { filter: drop-shadow(0 0 4px #b266ff); } .coin.sp.t-raro { filter: drop-shadow(0 0 3px #4aa8ff); }
 .coin.used { background-color: transparent; opacity: .35; filter: grayscale(1) brightness(.6); }
+
+/* v5.3: el holo de las cartas no hereda el arcoíris de los sobres (las dejaba lavadas) */
+.card .holo { background: none !important; }
+.card.t-legendario:not(.compact)::after { opacity: .25; }
