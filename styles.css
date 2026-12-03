@@ -919,3 +919,255 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .pm-pts .ico.svg { width: 1.5em; height: 1.5em; filter: drop-shadow(0 0 6px #ffd24a99); }
 .pass-track { padding-top: 16px; margin-top: -6px; }
 .ppart span { font-weight: 900; }
+
+/* ================================================================ v7 · cartas épicas */
+/* respaldo: ya no asoma el emoji detrás de la imagen; mientras carga se ve el reverso con un brillo */
+.card .art:not(.err) .fb { opacity: 0; }
+.card .art.err .fb { opacity: .55; }
+.card .art .fb .ico.svg { width: 1em; height: 1em; color: #ffffffaa; }
+.card .art:not(.ok):not(.err)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, #fff0 35%, #ffffff22 50%, #fff0 65%) 0 0 / 250% 100%, url("art/reverso.jpg") center / cover;
+  opacity: .5; animation: cshim 1.4s linear infinite; }
+@keyframes cshim { from { background-position: 130% 0, center; } to { background-position: -130% 0, center; } }
+
+.card { --fa: #e9cf8a; --fb: #5a4a6e; --fc: #221c36; --fd: #4a4262; --fe: #8a7448; --fl: #d8b56a99; }
+.card.t-comun { --fa: #f0c89a; --fb: #6a4a32; --fc: #24180f; --fd: #5a3e2a; --fe: #a0703f; --fl: #d9a36a88; }
+.card.t-raro { --fa: #eef6ff; --fb: #56698a; --fc: #161d2c; --fd: #46566e; --fe: #9cb3d0; --fl: #b0cdf099; }
+.card.t-epico { --fa: #f2d68e; --fb: #7a4fb0; --fc: #22113c; --fd: #6a3e9a; --fe: #c89a4a; --fl: #d9b0ffaa; }
+.card.t-legendario { --fa: #fff6d0; --fb: #8a6a2a; --fc: #1c1420; --fd: #b08a3e; --fe: #f0d890; --fl: #ffe39acc; }
+.cf { border: 0; background: #120d26; box-shadow: 0 3px 10px #000b; }
+.card.t-epico .cf { box-shadow: 0 0 10px #9b59b677, 0 3px 10px #000b; } .card.t-legendario .cf { box-shadow: 0 0 14px #f1c40f88, 0 3px 10px #000b; }
+/* marco de metal grabado: oscuro con reflejos del color de la rareza y un poco de dorado */
+.card .fring { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 3.4cqw; overflow: hidden;
+  background: linear-gradient(135deg, var(--fa), var(--fb) 12%, var(--fc) 34%, var(--fd) 52%, var(--fc) 72%, var(--fe) 92%, var(--fa));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.cf::after { content: ""; position: absolute; inset: 3.4cqw; z-index: 3; pointer-events: none; border-radius: 6cqw;
+  box-shadow: inset 0 0 0 .45cqw var(--fl), inset 0 0 0 1cqw #0008, inset 0 0 9cqw #0008; }
+/* épicas y legendarias: destello que recorre el borde; legendarias con facetas de diamante */
+.card.t-epico .fring::before, .card.t-legendario .fring::before { content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+  background: conic-gradient(from 0deg, #0000 0 78%, #fff8 86%, #fff 88%, #fff8 90%, #0000 98%); animation: fspin 5s linear infinite; }
+.card.t-legendario .fring { background: repeating-linear-gradient(45deg, #ffffff30 0 1.2cqw, #0000 1.2cqw 2.6cqw), repeating-linear-gradient(-45deg, #bfe9ff22 0 1.2cqw, #0000 1.2cqw 2.6cqw),
+  linear-gradient(135deg, var(--fa), var(--fb) 12%, var(--fc) 34%, var(--fd) 52%, var(--fc) 72%, var(--fe) 92%, var(--fa)); }
+.card.t-legendario .fring::before { animation-duration: 3.2s; background: conic-gradient(from 0deg, #0000 0 74%, #bfe9ff 82%, #fff 85%, #ffe39a 88%, #0000 96%); }
+@keyframes fspin { to { transform: rotate(1turn); } }
+/* gema central arriba (amatista en épicas, diamante en legendarias) y diamantes en las esquinas */
+.card .fgem { position: absolute; z-index: 5; left: 50%; top: .6cqw; width: 13cqw; height: 8.5cqw; transform: translateX(-50%); pointer-events: none;
+  clip-path: polygon(22% 0, 78% 0, 100% 45%, 50% 100%, 0 45%);
+  background: linear-gradient(180deg, #ffffffcc 0 18%, #0000 19%), conic-gradient(from 200deg at 50% 40%, #f3d6ff, #a45ee6, #5a1a9a, #c98cff, #f3d6ff);
+  filter: drop-shadow(0 0 .8cqw #d9a6ff) drop-shadow(0 .5cqw .5cqw #000c); }
+.card.t-legendario .fgem { width: 15cqw; height: 9.5cqw; background: linear-gradient(180deg, #ffffffee 0 18%, #0000 19%), conic-gradient(from 200deg at 50% 40%, #ffffff, #bfe9ff, #6aa8e8, #e8f6ff, #a8d8ff, #ffffff);
+  filter: drop-shadow(0 0 1.2cqw #bfe9ff) drop-shadow(0 .5cqw .5cqw #000c); animation: gemtw 2.6s ease-in-out infinite; }
+@keyframes gemtw { 50% { filter: drop-shadow(0 0 2.4cqw #fff) drop-shadow(0 .5cqw .5cqw #000c); } }
+.card .fdia { position: absolute; z-index: 5; width: 5.5cqw; height: 5.5cqw; transform: rotate(45deg); pointer-events: none;
+  background: linear-gradient(135deg, #fff, #bfe9ff 45%, #5a8fd0); box-shadow: 0 0 0 .4cqw #3a2a10, 0 0 1.6cqw #bfe9ffcc; }
+.card .fdia.tl { top: 1cqw; left: 1cqw; } .card .fdia.tr { top: 1cqw; right: 1cqw; } .card .fdia.bl { bottom: 1cqw; left: 1cqw; } .card .fdia.br { bottom: 1cqw; right: 1cqw; }
+/* coste: una moneda de oro, como en Mitos */
+.card .cost { top: 3.6cqw; left: 3.6cqw; width: 21cqw; height: 21cqw; z-index: 5; border: 0; color: #3a2200; text-shadow: 0 .4cqw 0 #fff5;
+  background: radial-gradient(circle, #0000 60%, #7a4f0c 61% 64%, #0000 65%), radial-gradient(circle at 35% 30%, #fff6c8, #f0c050 40%, #b07a18 75%, #6a4408);
+  box-shadow: 0 0 0 .7cqw #3a2404, 0 0 0 1.3cqw #ffe39a, 0 0 0 1.9cqw #6e4a10, 0 1cqw 2cqw #000c; }
+.card .cost b { font-family: "Cinzel", serif; font-weight: 900; font-size: 13cqw; line-height: 1; }
+.card .cost.less b { color: #0d5a2a; } .card .cost.less { box-shadow: 0 0 0 .7cqw #3a2404, 0 0 0 1.3cqw #8dffb5, 0 0 0 1.9cqw #0d5a2a, 0 0 3cqw #3ddc84, 0 1cqw 2cqw #000c; }
+.card.compact .cost { width: 26cqw; height: 26cqw; top: 3.4cqw; left: 3.4cqw; } .card.compact .cost b { font-size: 16cqw; }
+/* fuerza: gemas talladas (rubí para el ataque, zafiro con forma de escudo para la defensa) */
+.card .sn { background: none !important; border: 0; box-shadow: none !important; isolation: isolate; right: 3.4cqw; --gl: #e8c66a;
+  filter: drop-shadow(0 0 .45cqw var(--gl)) drop-shadow(0 .8cqw .8cqw #000c); }
+.card .sn::before, .card .sn::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.card .sn.atk { bottom: 3.4cqw; } .card .sn.blk { top: 3.4cqw; }
+.card .sn.atk::before { clip-path: polygon(50% 0, 95% 26%, 95% 74%, 50% 100%, 5% 74%, 5% 26%); background: conic-gradient(from 210deg at 50% 45%, #ff9a8a, #d41e30, #6a0612, #ff5a4a, #9a0a1e, #ff9a8a); }
+.card .sn.atk::after { inset: 24%; clip-path: polygon(50% 0, 95% 26%, 95% 74%, 50% 100%, 5% 74%, 5% 26%); background: radial-gradient(circle at 40% 30%, #ffc0b0aa, #c0182844 70%); }
+.card .sn.blk::before { clip-path: polygon(50% 0, 100% 14%, 94% 62%, 50% 100%, 6% 62%, 0 14%); background: conic-gradient(from 210deg at 50% 40%, #a8d0ff, #2a62e0, #0a2070, #5a9aff, #0c2a8a, #a8d0ff); }
+.card .sn.blk::after { inset: 24%; clip-path: polygon(50% 0, 100% 14%, 94% 62%, 50% 100%, 6% 62%, 0 14%); background: radial-gradient(circle at 40% 30%, #d0e6ffaa, #1a4ac044 70%); }
+.card .sn .ic { display: none; }
+.card .sn b { color: #fff; text-shadow: 0 .4cqw 0 #000, 0 0 1.5cqw #000; }
+.card .sn.up { --gl: #6dff9f; } .card .sn.down { --gl: #ff6a6a; }
+.card .sn.up:not(.pop) { animation: gemup 1.9s ease-in-out infinite; } .card .sn.down:not(.pop) { animation: gemup 1.9s ease-in-out infinite; }
+@keyframes gemup { 50% { transform: scale(1.08); filter: drop-shadow(0 0 1.6cqw var(--gl)) drop-shadow(0 .8cqw .8cqw #000c); } }
+.card.compact .sn { right: 2.6cqw; } .card.compact .sn.atk { bottom: 2.6cqw; } .card.compact .sn.blk { top: 2.6cqw; }
+/* nombre sobre una placa con filete */
+.card .info { z-index: 2; }
+.card:not(.compact) .info::before { content: ""; display: block; height: .5cqw; margin: 0 0 1.6cqw; background: linear-gradient(90deg, var(--fl), #0000); }
+.card .name { text-shadow: 0 .5cqw 0 #000, 0 0 2cqw #000; }
+.card.t-legendario .name { color: #fff3c8; } .card.t-epico .name { color: #f6eaff; }
+.card .shade { background: linear-gradient(180deg, #000a 0%, #0000 22%, #0000 46%, #000c 74%, #000f 100%); }
+.card .tlab { top: 4cqw; right: 4cqw; z-index: 5; background: #000a; border: 1px solid var(--fl); font-family: "Cinzel", serif; }
+.card .abils { z-index: 5; left: 4cqw; top: 28cqw; } .card .cnt { z-index: 5; left: 4cqw; }
+
+/* ---- oros especiales: la pintura dentro de una moneda acuñada ---- */
+.card.oro-art .art { background: radial-gradient(circle at 50% 40%, #0000 0 22%, #140c2ecc 60%),
+  repeating-conic-gradient(from 0deg at 50% 40%, #ffd56a2e 0 6deg, #0000 6deg 18deg), linear-gradient(#0009, #000a), url("art/reverso.jpg") center / cover; }
+.card.oro-art .art::before { content: ""; position: absolute; left: 50%; top: 40%; width: 74cqw; height: 74cqw; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff3c0 0 1.1cqw, #0000 1.3cqw) 0 0 / 7.4cqw 7.4cqw, linear-gradient(145deg, #fff1b8, #d39a2a 30%, #7a4f0c 55%, #f3cd6a 75%, #8a5a10);
+  box-shadow: 0 0 0 .9cqw #3a2404, 0 0 0 1.6cqw #ffe39a, 0 0 0 2.4cqw #6e4a10, 0 6cqw 12cqw #000d, 0 0 26cqw var(--og, #ffb02e66); }
+.card.oro-art.t-raro { --og: #4aa8ff77; } .card.oro-art.t-epico { --og: #b266ff99; }
+.card.oro-art .art img { inset: auto; left: 50%; top: 40%; width: 62cqw; height: 62cqw; transform: translate(-50%, -50%); border-radius: 50%; object-fit: cover;
+  box-shadow: inset 0 0 7cqw #000c, 0 0 0 1.2cqw #3a2404, 0 0 0 2cqw #ffe9a0, 0 0 0 2.6cqw #7a4f0c; filter: saturate(1.15) contrast(1.05); }
+.card.oro-art .art.ok::after { content: ""; position: absolute; left: 50%; top: 40%; width: 62cqw; height: 62cqw; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(120% 60% at 30% 10%, #ffffff55, #fff0 50%); }
+.card.oro-art .info { text-align: center; left: 6cqw; right: 6cqw; }
+.card.oro-art:not(.compact) .info::before { background: linear-gradient(90deg, #0000, #c9a55a99, #0000); margin: 0 6cqw 1.6cqw; }
+.card.oro-art .name { color: #fbf1da; }
+.card.t-oro:not(.oro-art) .art img { object-fit: contain; inset: 12%; width: 76%; height: 64%; }
+.oro-badge { display: none; }
+
+/* ---- monedas de la mesa: más grandes, separadas y se pueden tocar para leerlas ---- */
+.coins { grid-template-columns: repeat(5, 20px); gap: 3px; width: auto; }
+.coin { width: 20px; height: 20px; cursor: pointer; border-radius: 50%; }
+.coin.sp { width: 24px; height: 24px; margin: -2px; }
+.coin:active { transform: scale(1.25); }
+.card.obj.t-oro.oro-art .art { background: radial-gradient(circle at 50% 40%, #0000 0 22%, #140c2ecc 60%),
+  repeating-conic-gradient(from 0deg at 50% 40%, #ffd56a2e 0 6deg, #0000 6deg 18deg), linear-gradient(#0009, #000a), url("art/reverso.jpg") center / cover; }
+.card .info { left: 6cqw; } .card.obj .info { right: 6cqw; bottom: 5.5cqw; } .card.ally:not(.compact) .info { bottom: 5cqw; }
+.card.compact.ally .info, .card.compact.ally:has(.sv) .info { left: 5cqw; right: 5cqw; }
+/* v7b: gemas de verdad (SVG): rubí tallado en gota para el ataque y escudo esmaltado para la defensa */
+.card .sn { width: 24cqw; height: 28cqw; border-radius: 0; filter: drop-shadow(0 0 .35cqw var(--gl)) drop-shadow(0 .8cqw .9cqw #000d); }
+.card .sn::before { inset: 0; clip-path: none; background: url("art/gem_atk.svg") center / contain no-repeat !important; }
+.card .sn.blk::before { background-image: url("art/gem_def.svg") !important; }
+.card .sn::after { display: none; }
+.card .sn.atk b { margin-top: 18%; } .card .sn.blk b { margin-top: 2%; }
+.card .sn b { font-size: 13cqw; }
+.card .sn.up { --gl: #6dff9f; } .card .sn.down { --gl: #ff6a6a; } .card .sn:not(.up):not(.down) { --gl: #0000; }
+.card.compact .sn { width: 29cqw; height: 34cqw; } .card.compact .sn b { font-size: 16cqw; }
+.card .sheen { display: none !important; }
+
+/* ================================================================ v7 · mesas */
+.tickrow { flex: none; display: flex; align-items: center; gap: 0; margin: 0 4px; position: relative; z-index: 2; }
+.tickrow .ticker { flex: 1; min-width: 0; margin: 2px 4px; }
+.mprop { flex: none; width: 36px; height: 36px; border-radius: 50%; padding: 0; display: grid; place-items: center; position: relative; cursor: pointer;
+  background: radial-gradient(circle at 40% 30%, #3a3352, #120e22); box-shadow: 0 0 0 1.5px #c9a55a99, 0 0 0 3px #0008, 0 3px 8px #000c; }
+.mprop .mp-g { font-size: 19px; line-height: 1; filter: drop-shadow(0 1px 2px #000); transition: transform .2s; }
+.mprop.hit .mp-g { animation: mphit .7s cubic-bezier(.3, 1.8, .5, 1); }
+.mprop.hit { animation: mpglow .9s ease-out; }
+@keyframes mphit { 30% { transform: scale(1.55) rotate(-12deg); } 60% { transform: scale(.9) rotate(8deg); } }
+@keyframes mpglow { 0% { box-shadow: 0 0 0 1.5px #ffe39a, 0 0 22px 8px #ffd24acc; } 100% { box-shadow: 0 0 0 1.5px #c9a55a99, 0 0 0 3px #0008, 0 3px 8px #000c; } }
+.p-candle .mp-g, .p-brazier .mp-g, .p-lantern .mp-g { animation: flick 2.4s ease-in-out infinite; }
+@keyframes flick { 0%, 100% { filter: drop-shadow(0 0 4px #ffb02e) drop-shadow(0 1px 2px #000); } 45% { filter: drop-shadow(0 0 9px #ffcf5a) drop-shadow(0 1px 2px #000); } 60% { filter: drop-shadow(0 0 3px #ff9a2e) drop-shadow(0 1px 2px #000); } }
+.p-hourglass.hit .mp-g, .p-dice.hit .mp-g { animation: mpspin .8s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes mpspin { to { transform: rotate(360deg); } }
+.p-lantern .mp-g, .p-bell .mp-g { transform-origin: 50% 0; animation: swing 3.2s ease-in-out infinite; }
+@keyframes swing { 50% { transform: rotate(8deg); } 0%, 100% { transform: rotate(-8deg); } }
+.p-sphere .mp-g { animation: sph 2.2s ease-in-out infinite; }
+@keyframes sph { 50% { filter: drop-shadow(0 0 10px #8ff3ff) drop-shadow(0 1px 2px #000); } }
+.p-eye .mp-g { animation: eye 5s ease-in-out infinite; }
+@keyframes eye { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.mspark { position: fixed; z-index: 90; pointer-events: none; font-size: 16px; transform: translate(-50%, -50%); animation: mspark 1.1s ease-out forwards; }
+@keyframes mspark { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(.4); opacity: 0; } }
+.mesa-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.game.mfx-flash::after { animation: mflash .9s ease-out; }
+@keyframes mflash { 0%, 30% { background: #ffffffaa; } 12% { background: #fff3; } 100% { background: radial-gradient(120% 90% at 50% 50%, transparent 40%, #000d 100%); } }
+.game.mfx-flash-blue::after { animation: mflashb 1s ease-out; }
+@keyframes mflashb { 0% { background: #8ff3ff66; } 100% { background: radial-gradient(120% 90% at 50% 50%, transparent 40%, #000d 100%); } }
+.game.mfx-sparks .zone { animation: zheat 1.1s ease-out; } .game.mfx-eye-open .zone.enemy { animation: zeye 1.2s ease-out; }
+@keyframes zheat { 0% { filter: brightness(1.6) saturate(1.4); } }
+@keyframes zeye { 0% { box-shadow: inset 0 0 60px #ff6a1aee, 0 0 30px #ff4a1a; } }
+
+/* --- Tapete Real (gratis): terciopelo con bordado dorado --- */
+.game.mesa-clasico .zone { background: radial-gradient(90% 80% at 50% 45%, #ffffff10, #0000 60%), repeating-radial-gradient(circle at 50% 50%, #ffffff06 0 2px, #0000 2px 9px), radial-gradient(120% 100% at 50% 50%, var(--felt1), var(--felt2)); }
+.game.mesa-clasico .zone::before, .game.mesa-taberna .zone::before { content: ""; position: absolute; inset: 5px; border-radius: 13px; border: 1.5px dashed #e0c07a66; pointer-events: none; }
+.game.mesa-clasico .zone::after { content: ""; position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  border: 1px solid #e0c07a22; box-shadow: 0 0 0 10px #0000, 0 0 0 11px #e0c07a18, inset 0 0 0 18px #0000, inset 0 0 0 19px #e0c07a14; }
+.game.mesa-clasico .zone.me { --felt1: #1f3a80ee; --felt2: #0b1638ee; } .game.mesa-clasico .zone.enemy { --felt1: #6e1f30ee; --felt2: #2a0912ee; }
+/* --- Taberna del Gato: madera, cuero y farol --- */
+.game.mesa-taberna::before { background: repeating-linear-gradient(90deg, #0000 0 46px, #0006 46px 48px), repeating-linear-gradient(90deg, #4a2c16 0 13px, #3e2412 13px 31px, #4f3019 31px 48px),
+  linear-gradient(180deg, #2a1708, #3a2210 50%, #1e1006); filter: none; }
+.game.mesa-taberna::after { background: radial-gradient(60% 45% at 50% 42%, #ffb35a33, #0000 70%), radial-gradient(120% 90% at 50% 50%, transparent 40%, #000c 100%); }
+.game.mesa-taberna .zone { background: radial-gradient(100% 90% at 50% 40%, #ffffff0c, #0000 70%), radial-gradient(120% 100% at 50% 50%, var(--felt1), var(--felt2));
+  box-shadow: inset 0 0 0 2px #2a1608, inset 0 0 0 3px #c8955a55, inset 0 8px 22px #000a, 0 6px 16px #000b; }
+.game.mesa-taberna .zone.me { --felt1: #6a4426; --felt2: #3a2312; } .game.mesa-taberna .zone.enemy { --felt1: #5a2a1a; --felt2: #2e140b; }
+.game.mesa-taberna .zone::before { border-color: #e8c08a55; }
+/* --- Altar de Piedra: mármol negro con oro --- */
+.game.mesa-altar::before { background: linear-gradient(115deg, #0000 0 38%, #ffffff12 38.4%, #0000 39%), linear-gradient(32deg, #0000 0 61%, #ffffff10 61.3%, #0000 62%), linear-gradient(160deg, #0000 0 70%, #ffffff0d 70.3%, #0000 71%),
+  radial-gradient(120% 90% at 30% 20%, #2a2a36, #0c0c12 70%); filter: none; }
+.game.mesa-altar .zone { background: linear-gradient(140deg, #0000 0 47%, #ffffff0a 47.5%, #0000 48.5%), radial-gradient(120% 100% at 50% 40%, var(--felt1), var(--felt2));
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #b08a3e88, inset 0 0 0 5px #0009, inset 0 0 0 6px #d9b56a44, inset 0 10px 26px #000c, 0 6px 18px #000b; }
+.game.mesa-altar .zone.me { --felt1: #262a3a; --felt2: #0e1018; } .game.mesa-altar .zone.enemy { --felt1: #2e2028; --felt2: #120a0e; }
+.game.mesa-altar.turn-me::after { box-shadow: inset 0 -90px 110px -70px #4ac0ff66, inset 0 0 40px #4ac0ff22; }
+/* --- Jardín de Sakura (pase): el templo y pétalos que caen --- */
+.game.mesa-sakura::before { filter: blur(1.5px) brightness(.55) saturate(1.2); }
+.game.mesa-sakura .zone { background: radial-gradient(120% 100% at 50% 50%, var(--felt1), var(--felt2)); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  box-shadow: inset 0 0 0 1.5px #ffb3d266, inset 0 0 0 4px #0006, inset 0 10px 26px #0009, 0 6px 18px #0009; }
+.game.mesa-sakura .zone.me { --felt1: #2a1c50bb; --felt2: #120a2ccc; } .game.mesa-sakura .zone.enemy { --felt1: #4a1838bb; --felt2: #1e0a1acc; }
+.mesa-sakura .mesa-fx i { position: absolute; top: -20px; left: var(--x); width: 10px; height: 8px; border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #ffd6e8, #ff8fbf);
+  opacity: .8; transform: scale(var(--s)); animation: petal var(--d) linear var(--dl) infinite; }
+@keyframes petal { 0% { transform: translate(0, 0) rotate(0) scale(var(--s)); } 50% { transform: translate(-40px, 52vh) rotate(200deg) scale(var(--s)); } 100% { transform: translate(20px, 105vh) rotate(420deg) scale(var(--s)); } }
+/* --- Tormenta Eterna (legendaria): lluvia, rayos y luz tormentosa --- */
+.game.mesa-tormenta::before { background: radial-gradient(80% 50% at 50% 0%, #4a6aa055, #0000 70%), linear-gradient(180deg, #0c1428, #060a16 60%, #0a1222); filter: none; }
+.game.mesa-tormenta .zone { background: linear-gradient(180deg, #ffffff08, #0000 40%), radial-gradient(120% 100% at 50% 50%, var(--felt1), var(--felt2));
+  box-shadow: inset 0 0 0 1.5px #8ff3ff55, inset 0 0 18px #4ad0ff33, inset 0 0 0 4px #0008, inset 0 10px 26px #000b, 0 0 18px #4ad0ff22, 0 6px 18px #000b; animation: storml 6s ease-in-out infinite; }
+@keyframes storml { 50% { box-shadow: inset 0 0 0 1.5px #bff8ffaa, inset 0 0 28px #4ad0ff55, inset 0 0 0 4px #0008, inset 0 10px 26px #000b, 0 0 26px #4ad0ff44, 0 6px 18px #000b; } }
+.game.mesa-tormenta .zone.me { --felt1: #1a2a44; --felt2: #0a1222; } .game.mesa-tormenta .zone.enemy { --felt1: #2a2238; --felt2: #100c1a; }
+.mesa-tormenta .mesa-fx i { position: absolute; top: -40px; left: var(--x); width: 1.5px; height: 34px; background: linear-gradient(180deg, #0000, #bfe6ffaa); opacity: .45;
+  transform: rotate(12deg); animation: rain var(--d) linear var(--dl) infinite; }
+@keyframes rain { to { transform: translate(-30vh, 110vh) rotate(12deg); } }
+.mesa-tormenta .mesa-fx .bolt { position: absolute; inset: 0; background: radial-gradient(60% 40% at 30% 10%, #e8f8ff, #0000 70%); opacity: 0; animation: bolt 9s linear infinite; }
+@keyframes bolt { 0%, 58%, 61%, 63%, 100% { opacity: 0; } 59% { opacity: .7; } 62% { opacity: .45; } }
+/* --- Forja del Dragón (legendaria, pase premium): lava, brasas y el ojo --- */
+.game.mesa-forja::before { background: radial-gradient(60% 30% at 50% 100%, #ff5a1a44, #0000 70%), radial-gradient(120% 90% at 50% 30%, #2a1410, #0c0606 70%); filter: none; }
+.game.mesa-forja .zone { background: radial-gradient(circle at 10px 10px, #6a4a3a 0 2px, #0000 3px) 0 0 / calc(100% - 20px) calc(100% - 20px) no-repeat, radial-gradient(circle at calc(100% - 10px) 10px, #6a4a3a 0 2px, #0000 3px),
+  radial-gradient(circle at 10px calc(100% - 10px), #6a4a3a 0 2px, #0000 3px), radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #6a4a3a 0 2px, #0000 3px),
+  linear-gradient(180deg, #ffffff06, #0000 40%), radial-gradient(120% 100% at 50% 50%, var(--felt1), var(--felt2));
+  box-shadow: inset 0 0 0 1.5px #ff7a2a88, inset 0 0 22px #ff5a1a44, inset 0 0 0 4px #0009, inset 0 10px 26px #000c, 0 0 20px #ff5a1a33, 0 6px 18px #000c; animation: lavab 3.4s ease-in-out infinite; }
+@keyframes lavab { 50% { box-shadow: inset 0 0 0 1.5px #ffb02ecc, inset 0 0 32px #ff6a1a77, inset 0 0 0 4px #0009, inset 0 10px 26px #000c, 0 0 30px #ff5a1a55, 0 6px 18px #000c; } }
+.game.mesa-forja .zone.me { --felt1: #2a1a16; --felt2: #100806; } .game.mesa-forja .zone.enemy { --felt1: #34140e; --felt2: #140604; }
+.mesa-forja .mesa-fx .lava { position: absolute; inset: 0; opacity: .5; animation: lavaf 3.4s ease-in-out infinite;
+  background: linear-gradient(103deg, #0000 0 30%, #ff6a1a 30.3%, #ffb02e 30.6%, #0000 31.2%), linear-gradient(77deg, #0000 0 62%, #ff6a1a 62.3%, #0000 63%), linear-gradient(170deg, #0000 0 48%, #ff4a1a 48.3%, #0000 49%);
+  -webkit-mask: linear-gradient(180deg, #0000 0 44%, #000 46% 54%, #0000 56%); mask: linear-gradient(180deg, #0000 0 44%, #000 46% 54%, #0000 56%); }
+@keyframes lavaf { 50% { opacity: .9; filter: drop-shadow(0 0 6px #ff6a1a); } }
+.mesa-forja .mesa-fx i { position: absolute; bottom: -10px; left: var(--x); width: 4px; height: 4px; border-radius: 50%; background: #ffb02e; box-shadow: 0 0 6px 2px #ff6a1a;
+  transform: scale(var(--s)); animation: ember var(--d) ease-in var(--dl) infinite; }
+@keyframes ember { 0% { transform: translate(0, 0) scale(var(--s)); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(30px, -100vh) scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mesa-fx i, .mesa-fx .bolt, .mesa-fx .lava, .game .zone { animation: none !important; } }
+
+/* ---- pantalla Mesas ---- */
+.mesas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mesa-card { border-radius: 16px; padding: 8px; background: var(--panel); border: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.mesa-card.on { border-color: var(--gold); box-shadow: 0 0 0 2px #ffd24a55, 0 0 16px #ffd24a44; }
+.mesa-card.t-legendario { border-color: #e0b04a; } .mesa-card.t-epico { border-color: #9b59b6; }
+.mesa-card .btn { min-height: 38px; }
+.mesa-prev.game { height: 118px !important; padding: 6px 0 !important; border-radius: 12px; overflow: hidden; gap: 4px; }
+.mesa-prev .zone { flex: 1; margin: 0 6px; }
+.mesa-prev .mp-mid { flex: none; display: flex; justify-content: space-between; padding: 0 8px; position: relative; z-index: 2; }
+.mesa-prev .mprop.sm { width: 24px; height: 24px; } .mesa-prev .mprop.sm .mp-g { font-size: 13px; }
+.mesa-card.locked .mesa-prev { filter: saturate(.75) brightness(.8); }
+.mc-info { display: flex; flex-direction: column; gap: 2px; } .mc-info b { font-family: "Cinzel", serif; font-size: 14px; } .mc-info small { font-size: 12px; color: var(--dim); line-height: 1.25; } .mc-info .mc-tier { color: var(--gold); font-weight: 800; }
+.pm-mesa { background: linear-gradient(180deg, #6e1f30, #1f3a80); border-color: #ffd24a; }
+.pm-mesa.mesa-sakura { background: url("art/fondo.jpg") center / cover; } .pm-mesa.mesa-forja { background: radial-gradient(circle at 50% 70%, #ff6a1a, #2a1410 70%); }
+/* oro básico con el mismo estilo oscuro que los especiales */
+.card.obj.t-oro .art { background: radial-gradient(circle at 50% 40%, #0000 0 22%, #140c2ecc 60%),
+  repeating-conic-gradient(from 0deg at 50% 40%, #ffd56a2e 0 6deg, #0000 6deg 18deg), linear-gradient(#0009, #000a), url("art/reverso.jpg") center / cover; }
+.card.t-oro:not(.oro-art) .art img { inset: auto; left: 50%; top: 40%; width: 66cqw; height: 66cqw; transform: translate(-50%, -50%); object-fit: contain; filter: drop-shadow(0 4cqw 6cqw #000c) drop-shadow(0 0 10cqw #ffb02e66); }
+.card.t-oro .info { text-align: center; }
+/* forja: grietas de lava en el fondo (detrás del tablero) */
+.mesa-forja .mesa-fx .lava { display: none; }
+.game.mesa-forja::before { background: linear-gradient(103deg, #0000 0 30%, #ff6a1a88 30.3%, #ffb02eaa 30.5%, #0000 31%), linear-gradient(77deg, #0000 0 64%, #ff6a1a77 64.3%, #0000 64.8%),
+  linear-gradient(170deg, #0000 0 46%, #ff4a1a66 46.2%, #0000 46.7%), radial-gradient(60% 30% at 50% 100%, #ff5a1a55, #0000 70%), radial-gradient(120% 90% at 50% 30%, #2a1410, #0c0606 70%);
+  animation: lavaf 3.4s ease-in-out infinite; }
+/* v7c: adornos con etapas (se cargan con cada toque) y efectos grandes */
+.mprop .mp-ch { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#ffd56a calc(var(--p, 0) * 1turn), #0000 0); -webkit-mask: radial-gradient(circle, #0000 62%, #000 64%); mask: radial-gradient(circle, #0000 62%, #000 64%); transition: background .3s; }
+.mprop.full { animation: mpfull .9s ease-out; }
+@keyframes mpfull { 0% { box-shadow: 0 0 0 2px #fff, 0 0 30px 12px #ffe39a; transform: scale(1.3); } 100% { transform: scale(1); } }
+.mprop.off .mp-g { filter: grayscale(1) brightness(.6); animation: none; }
+.game.mfx-dark .zone { filter: brightness(.6); transition: filter .4s; } .game .zone { transition: filter .4s; }
+.game.mfx-shake { animation: mshake .5s; }
+@keyframes mshake { 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -3px); } 60% { transform: translate(-3px, -2px); } 80% { transform: translate(2px, 3px); } }
+.game.mfx-blue-fire .zone { box-shadow: inset 0 0 40px #4ac0ffaa, 0 0 22px #4ac0ff88 !important; transition: box-shadow .3s; }
+.ticker.mprop-say { color: var(--gold); border-color: var(--gold); animation: tick .35s; }
+.mfx { position: fixed; z-index: 60; pointer-events: none; border-radius: 18px; }
+.mbolt { background: linear-gradient(180deg, #e8f8ffcc, #4ad0ff44 40%, #0000 80%); animation: mfade 1.2s ease-out forwards; }
+.mbolt::before { content: ""; position: absolute; left: 45%; top: -40vh; width: 14%; height: calc(40vh + 70%); background: #fff;
+  clip-path: polygon(40% 0, 70% 0, 52% 38%, 78% 38%, 30% 100%, 44% 52%, 20% 52%); filter: drop-shadow(0 0 10px #8ff3ff) drop-shadow(0 0 22px #4ad0ff); animation: mfade .5s steps(2) 3; }
+.mbreath { background: radial-gradient(80% 120% at 0% 100%, #ffe08add, #ff6a1aaa 35%, #ff2a0a55 60%, #0000 80%); animation: mbreath 1.3s ease-out forwards; transform-origin: 0 100%; }
+@keyframes mbreath { 0% { transform: scaleX(.1); opacity: 0; } 30% { transform: scaleX(1); opacity: 1; } 100% { opacity: 0; } }
+.msword::before { content: "🗡️"; position: absolute; left: 50%; top: 50%; font-size: 64px; transform: translate(-50%, -50%) rotate(-45deg); filter: drop-shadow(0 0 14px #ffb02e) drop-shadow(0 0 4px #fff); animation: msword 1.6s cubic-bezier(.3, 1.4, .5, 1) forwards; }
+@keyframes msword { 0% { transform: translate(-50%, 40%) rotate(-45deg) scale(.3); opacity: 0; } 35% { transform: translate(-50%, -50%) rotate(-45deg) scale(1.2); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -80%) rotate(-45deg) scale(1); opacity: 0; } }
+.mlight { background: radial-gradient(circle at 50% 50%, #ffffffdd, #8ff3ff99 30%, #4ad0ff33 60%, #0000 80%); animation: mfade 1.4s ease-out forwards; }
+.mripple { border: 3px solid #ffe39a; box-shadow: 0 0 20px #ffd24a, inset 0 0 20px #ffd24a; animation: mripple 1.1s ease-out forwards; }
+@keyframes mripple { 0% { transform: scale(.4); opacity: 1; border-radius: 50%; } 100% { transform: scale(1.05); opacity: 0; border-radius: 18px; } }
+@keyframes mfade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+.mpetal { position: fixed; top: -20px; z-index: 60; width: 12px; height: 9px; border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #ffd6e8, #ff8fbf); pointer-events: none;
+  animation: mpetal var(--d) ease-in var(--dl) forwards; }
+@keyframes mpetal { to { transform: translate(-60px, 105vh) rotate(540deg); } }
+.mpaw { position: fixed; z-index: 61; font-size: 22px; pointer-events: none; transform: translate(-50%, -50%) rotate(90deg); animation: mpaw 2.2s ease-out forwards; }
+@keyframes mpaw { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(90deg) scale(.4); } 15% { opacity: 1; transform: translate(-50%, -50%) rotate(90deg) scale(1); } 100% { opacity: 0; } }
+.mozzy { position: fixed; z-index: 62; left: 50%; bottom: 0; width: 180px; transform: translate(-50%, 100%); pointer-events: none; filter: drop-shadow(0 0 20px #b266ff); animation: mozzy 3.2s ease-in-out forwards; }
+@keyframes mozzy { 25%, 75% { transform: translate(-50%, 18%); } 100% { transform: translate(-50%, 100%); } }
+@media (prefers-reduced-motion: reduce) { .mfx, .mpetal, .mpaw, .mozzy { animation-duration: .01s !important; } }

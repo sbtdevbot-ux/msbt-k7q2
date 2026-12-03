@@ -153,10 +153,10 @@
   }
 
   /* ---------------------------------------------------------------- componente carta */
-  function imgFor(card) {
-    const img = h("img", { alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
-    img.addEventListener("load", () => img.classList.add("ok"));
-    img.addEventListener("error", () => img.remove());       // queda el fondo de color con el emoji
+  function imgFor(card, lazy) {      // v7: el respaldo solo se ve si la imagen falla (antes asomaba el emoji mientras cargaba)
+    const img = h("img", { alt: "", loading: lazy ? "lazy" : "eager", decoding: "async", referrerpolicy: "no-referrer" });
+    img.addEventListener("load", () => { img.classList.add("ok"); const p = img.parentNode; if (p && p.classList) p.classList.add("ok"); });
+    img.addEventListener("error", () => { const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err"); });
     img.src = card.image;
     return img;
   }
@@ -170,21 +170,19 @@
     if (cause === "linaje") return "#ffa030";
     return null;
   }
+  const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
   function cardEl(card, opts = {}) {
     const isAlly = card.type === "aliado";
-    const cls = ["card", "t-" + card.tier, isAlly ? "ally src-" + card.source : "obj t-" + card.type, opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
+    const cls = ["card", "t-" + card.tier, isAlly ? "ally src-" + card.source : "obj t-" + card.type, card.type === "oro" && GOLD_ART[card.id] ? "oro-art" : "", opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
     const el = h("div", { class: cls.join(" ") });
     const frame = h("div", { class: "cf" });
     const art = h("div", { class: "art" });
-    if (isAlly) {
-      art.append(h("span", { class: "fb" }, (C.SOURCES[card.source] || {}).emoji || "🃏"));
-      if (card.image) art.append(imgFor(card));
-    } else {
-      art.append(h("span", { class: "fb" }, card.emoji));
-      if (card.image) art.append(imgFor(card));
-    }
+    if (isAlly) art.append(h("span", { class: "fb" }, ICON_FILES.has("g_" + card.source) ? icon("g_" + card.source) : "🃏"));
+    else art.append(h("span", { class: "fb" }, card.emoji));
+    const pic = card.type === "oro" && GOLD_ART[card.id] ? GOLD_ART[card.id] : card.image;
+    if (pic) art.append(imgFor({ image: pic }, opts.lazy)); else art.classList.add("err");
     frame.append(art, h("div", { class: "shade" }));
-    if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, cn)); }
+    if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, h("b", null, cn))); }
     const info = h("div", { class: "info" }, h("div", { class: "name" }, card.name));
     if (isAlly) {
       frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, icon(ABIL_ICON[a])))));
@@ -203,9 +201,12 @@
     } else {
       frame.append(h("div", { class: "tlab" }, C.TYPE_LABEL[card.type]));
       info.append(h("div", { class: "race" }, C.TYPE_LABEL[card.type]), h("div", { class: "otext" }, card.text));
-      if (card.credit && !opts.hideCredit) info.append(h("div", { class: "credit" }, card.credit));
+      const cr = card.credit || (card.type === "oro" && GOLD_ART[card.id] ? "Arte: J. W. Bjerk · CC-BY 3.0" : null);
+      if (cr && !opts.hideCredit) info.append(h("div", { class: "credit" }, cr));
     }
-    frame.append(info, h("div", { class: "sheen" }));
+    frame.append(info, h("div", { class: "sheen" }), h("i", { class: "fring" }));
+    if (card.tier === "epico" || card.tier === "legendario") frame.append(h("i", { class: "fgem" }));
+    if (card.tier === "legendario") frame.append(...["tl", "tr", "bl", "br"].map(k => h("i", { class: "fdia " + k })));
     if (!opts.compact && (card.tier === "epico" || card.tier === "legendario")) frame.append(h("div", { class: "holo" }, h("i")));
     if (opts.count > 1) frame.append(h("div", { class: "cnt" }, "×" + opts.count));
     el.append(frame);
@@ -322,7 +323,7 @@
   function render() {
     const view = $("#view");
     if (UI.screen !== "pass") document.querySelectorAll(".ptip").forEach(x => x.remove());
-    if (S.welcomed) ensurePass();
+    if (S.welcomed) { ensurePass(); ensureMesas(); }
     view.classList.toggle("game-view", UI.screen === "game");
     renderNav();
     const dust = $("#dust"); if (dust) dust.style.display = UI.screen === "game" ? "none" : "";
@@ -458,6 +459,7 @@
           h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`)))),
       S.admin ? h("button", { class: "btn ghost block sm", style: "margin-top:12px", id: "btn-admin-home", onclick: () => go("admin") }, "🛠️ Modo pruebas") : null,
       h("div", { class: "row", style: "margin-top:16px" },
+        h("button", { class: "btn ghost grow sm", id: "btn-mesas", onclick: () => go("mesas") }, "🎨 Mesas"),
         h("button", { class: "btn ghost grow sm", onclick: () => go("credits") }, "📖 Cómo se juega y créditos"),
         UI.installEv ? h("button", { class: "btn gold grow sm", onclick: installApp }, "📲 Instalar") : null));
     return v;
@@ -1002,7 +1004,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       bar.querySelector("#coll-clear").style.visibility = active ? "visible" : "hidden";
       body.replaceChildren(
         list.length ? h("div", { class: "grid" }, list.slice(0, limit).map(x => {
-          const el = cardEl(x.card, { count: x.count }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
+          const el = cardEl(x.card, { count: x.count, lazy: true }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
         })) : h("div", { class: "empty" }, total ? "No hay cartas con esos filtros." : "Todavía no tienes cartas. ¡Abre un sobre!"),
         list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, `Ver más (${list.length - limit})`) : "");
     }
@@ -1035,7 +1037,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return wrap;
   }
   function deckTile(card, mode, count) {
-    const el = cardEl(card, { compact: true, count });
+    const el = cardEl(card, { compact: true, count, lazy: true });
     const key = card.type === "aliado" ? aKey(card.id) : oKey(card.id);
     el.append(h("button", { class: "infobtn", "aria-label": "Ver carta", onclick: e => { e.stopPropagation(); openCard(card); } }, "i"));
     el.addEventListener("click", () => {
@@ -1070,6 +1072,142 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn gold block", id: "btn-practice", style: "margin-top:14px;min-height:56px;font-size:18px", onclick: () => startGame("practice", UI.practiceFloor) }, "🎯 Jugar práctica"));
   }
 
+  /* ---------------------------------------------------------------- Mesas (v7) */
+  // Se compran con SBT points o se ganan en el pase. Cada una tiene dos adornos que reaccionan al tocarlos.
+  const MESAS = {
+    clasico:  { name: "Tapete Real",       tier: "comun",      desc: "Terciopelo con bordado de hilo dorado.", props: ["candle", "hourglass"] },
+    taberna:  { name: "Taberna del Gato",  tier: "raro",       price: 1500, desc: "Madera gastada, cuero y luz de farol.", props: ["mug", "dice"] },
+    altar:    { name: "Altar de Piedra",   tier: "epico",      price: 3000, desc: "Mármol negro con incrustaciones de oro.", props: ["brazier", "gong"] },
+    sakura:   { name: "Jardín de Sakura",  tier: "epico",      pass: ["free", 20], desc: "Pétalos que caen sobre el templo.", props: ["lantern", "bell"] },
+    tormenta: { name: "Tormenta Eterna",   tier: "legendario", price: 8000, desc: "Lluvia, rayos y esferas de luz tormentosa.", props: ["sphere", "rod"] },
+    forja:    { name: "Forja del Dragón",  tier: "legendario", pass: ["premium", 40], desc: "Grietas de lava, brasas y el ojo del dragón.", props: ["anvil", "eye"] },
+  };
+  const PASS_MESAS = {};
+  for (const [id, m] of Object.entries(MESAS)) if (m.pass) PASS_MESAS[m.pass[0] + ":" + m.pass[1]] = id;
+  function passRew(l, t) { const r = Object.assign({}, E.passReward(l, t)); const m = PASS_MESAS[t + ":" + l]; if (m) r.mesa = m; return r; }
+  function ensureMesas() {
+    if (!Array.isArray(S.mesas)) S.mesas = ["clasico"];
+    if (!S.mesas.includes("clasico")) S.mesas.unshift("clasico");
+    if (!MESAS[S.mesa]) S.mesa = "clasico";
+    const P = S.pass;            // premios de mesa de niveles ya reclamados antes de esta versión
+    if (P && P.claimed) for (const [k, id] of Object.entries(PASS_MESAS)) { const [t, l] = k.split(":"); if (P.claimed[t] && P.claimed[t].includes(+l) && !S.mesas.includes(id)) S.mesas.push(id); }
+  }
+  function mesaHow(id) {
+    const m = MESAS[id];
+    if (S.mesas.includes(id)) return S.mesa === id ? "Equipada" : "Tuya";
+    if (m.pass) return `Pase ${m.pass[0] === "premium" ? "Premium" : "gratis"} · nivel ${m.pass[1]}`;
+    return "⭐ " + fmt(m.price);
+  }
+  const PROP_GLYPH = { candle: "🕯️", hourglass: "⏳", mug: "🍺", dice: "🎲", brazier: "🔥", gong: "🔔", lantern: "🏮", bell: "🎐", sphere: "💎", rod: "⚡", anvil: "⚒️", eye: "👁️" };
+  const PROP_FX = {    // [partícula, sonido, clase de la mesa que se enciende]
+    candle: ["✨", "fire"], hourglass: ["⏳", "gem"], mug: ["🫧", "coin"], dice: ["🎲", "play"], brazier: ["🔥", "fire"], gong: ["〰️", "block"],
+    lantern: ["🌸", "gem"], bell: ["🌸", "gem"], sphere: ["✦", "gem"], rod: ["⚡", "metal", "flash-blue"], anvil: ["✦", "metal", "sparks"], eye: ["🔥", "thud", "eye-open"],
+  };
+  /* Adornos con etapas, como en Hearthstone: cada toque los carga y al completar sueltan un efecto grande.
+     Secreto: tocar izquierda, izquierda, derecha, izquierda trae a Ozzy. */
+  const PROPST = { n: {}, seq: [] };
+  const PROP_STEPS = { candle: 2, hourglass: 1, mug: 3, dice: 1, brazier: 3, gong: 3, lantern: 1, bell: 3, sphere: 4, rod: 3, anvil: 3, eye: 5 };
+  const PROP_LINE = {
+    mug: "¡Salud! 🍺", brazier: "¡Llama azul!", gong: "¡GONG!", bell: "Tormenta de pétalos", sphere: "¡Luz tormentosa liberada!", rod: "¡El rayo cae sobre el rival!",
+    anvil: "¡Una espada recién forjada!", eye: "¡El dragón despierta!",
+  };
+  function zoneRect(which) { const z = document.querySelector(".game .zone." + which); return z ? z.getBoundingClientRect() : null; }
+  function fxNode(cls, r, extra) {
+    if (!r) return null;
+    const n = h("div", { class: "mfx " + cls, "data-noicon": "", style: `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;` + (extra || "") });
+    document.body.append(n); setTimeout(() => n.remove(), 1800); return n;
+  }
+  function burst(glyph, n, x, y, spread) {
+    if (RM) return;
+    for (let i = 0; i < n; i++) {
+      const s = h("div", { class: "mspark", "data-noicon": "", style: `left:${x}px;top:${y}px;--dx:${(Math.random() - .5) * spread}px;--dy:${-20 - Math.random() * spread}px;--r:${(Math.random() - .5) * 300}deg` }, glyph);
+      document.body.append(s); setTimeout(() => s.remove(), 1100);
+    }
+  }
+  function gameFlash(game, k, ms = 1200) { if (!game) return; game.classList.remove("mfx-" + k); void game.offsetWidth; game.classList.add("mfx-" + k); setTimeout(() => game.classList.remove("mfx-" + k), ms); }
+  function propBig(id, b, game) {
+    const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, ez = zoneRect("enemy");
+    haptic("strong");
+    if (PROP_LINE[id]) tickerFlash(PROP_LINE[id]);
+    if (id === "rod") { SFX.play("castle"); gameFlash(game, "flash"); gameFlash(game, "shake", 600); fxNode("mbolt", ez); }
+    else if (id === "eye") { SFX.play("heavy"); SFX.play("fire"); gameFlash(game, "shake", 700); fxNode("mbreath", ez); }
+    else if (id === "anvil") { SFX.play("unsheathe"); fxNode("msword", ez); burst("✦", 16, cx, cy, 200); }
+    else if (id === "sphere") { SFX.play("gemdeep"); gameFlash(game, "flash-blue"); fxNode("mlight", ez); }
+    else if (id === "gong") { SFX.play("block"); fxNode("mripple", zoneRect("me")); fxNode("mripple", ez); }
+    else if (id === "bell") { SFX.play("gem"); if (!RM) for (let i = 0; i < 40; i++) { const p = h("i", { class: "mpetal", style: `left:${Math.random() * innerWidth}px;--d:${1.6 + Math.random() * 1.6}s;--dl:${Math.random() * .6}s` }); document.body.append(p); setTimeout(() => p.remove(), 4000); } }
+    else if (id === "brazier") { SFX.play("fire"); gameFlash(game, "blue-fire", 1600); burst("🔥", 12, cx, cy, 160); }
+    else if (id === "mug") { SFX.play("coin"); burst("🫧", 18, cx, cy, 150); }
+  }
+  function tickerFlash(t) { const el = document.querySelector("#ticker"); if (!el) return; const old = el.textContent; el.textContent = t; el.classList.add("mprop-say"); setTimeout(() => { if (el.isConnected) { el.textContent = G && G.ticker ? G.ticker : old; el.classList.remove("mprop-say"); } }, 1600); }
+  function ozzySecret(game) {
+    SFX.play("reveal", "legendario"); haptic("strong"); tickerFlash("🐾 ¡Miau! Ozzy vino a mirar tu partida");
+    if (RM) return;
+    const z = document.querySelector(".game .zone.me"); if (!z) return;
+    const r = z.getBoundingClientRect();
+    for (let i = 0; i < 9; i++) setTimeout(() => {
+      const p = h("div", { class: "mpaw", "data-noicon": "", style: `left:${r.left + 20 + i * (r.width - 40) / 8}px;top:${r.top + r.height / 2 + (i % 2 ? -14 : 14)}px` }, "🐾");
+      document.body.append(p); setTimeout(() => p.remove(), 2200);
+    }, i * 160);
+    const oz = h("img", { class: "mozzy", src: "art/logo.webp", alt: "" }); document.body.append(oz); setTimeout(() => oz.remove(), 3200);
+  }
+  function mesaProp(id, side) {
+    const steps = PROP_STEPS[id] || 1;
+    const b = h("button", { class: `mprop p-${id} ${side}`, "aria-label": "Adorno de la mesa", "data-noicon": "" }, h("span", { class: "mp-g" }, PROP_GLYPH[id] || "✨"),
+      steps > 1 ? h("i", { class: "mp-ch", style: `--p:${((PROPST.n[id] || 0) % steps) / steps}` }) : null);
+    if (id === "candle" && PROPST.n.candle % 2 === 1) { b.classList.add("off"); requestAnimationFrame(() => { const g = b.closest(".game"); if (g) g.classList.add("mfx-dark"); }); }
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      const game = b.closest(".game");
+      const fx = PROP_FX[id] || ["✨", "click"];
+      PROPST.seq = PROPST.seq.concat(side).slice(-4);
+      if (PROPST.seq.join("") === "llrl") { PROPST.seq = []; ozzySecret(game); return; }
+      const n = PROPST.n[id] = (PROPST.n[id] || 0) + 1;
+      b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+      haptic("soft");
+      const r = b.getBoundingClientRect();
+      if (id === "candle") { const off = n % 2 === 1; b.classList.toggle("off", off); game && game.classList.toggle("mfx-dark", off); SFX.play(off ? "click" : "fire"); if (!off) burst("✨", 8, r.left + r.width / 2, r.top, 90); return; }
+      if (id === "dice") { const v = 1 + Math.floor(Math.random() * 6); SFX.play("play"); setTimeout(() => { tickerFlash(v === 6 ? "🎲 ¡Seis! La suerte está contigo" : `🎲 Sacaste ${v}`); if (v === 6) burst("⭐", 14, r.left + r.width / 2, r.top, 160); }, 450); return; }
+      const ch = b.querySelector(".mp-ch"); if (ch) ch.style.setProperty("--p", (n % steps) / steps);
+      if (n % steps === 0) { b.classList.add("full"); setTimeout(() => b.classList.remove("full"), 900); return propBig(id, b, game); }
+      SFX.play(fx[1]);
+      if (fx[2] && game) gameFlash(game, fx[2]);
+      burst(fx[0], 6 + 3 * (n % steps), r.left + r.width / 2, r.top + r.height / 2, 110);
+    });
+    return b;
+  }
+  function mesaFx(id) {      // capa animada de las mesas épicas y legendarias (sin interacción)
+    const fx = h("div", { class: "mesa-fx", "aria-hidden": "true", "data-noicon": "" });
+    const n = id === "sakura" ? 14 : id === "forja" ? 18 : id === "tormenta" ? 26 : 0;
+    for (let i = 0; i < n; i++) fx.append(h("i", { style: `--x:${Math.random() * 100}%;--d:${(id === "tormenta" ? .5 : 4) + Math.random() * (id === "tormenta" ? .6 : 5)}s;--dl:-${Math.random() * 8}s;--s:${.6 + Math.random() * .9}` }));
+    if (id === "tormenta") fx.append(h("b", { class: "bolt" }));
+    if (id === "forja") fx.append(h("b", { class: "lava" }));
+    return fx;
+  }
+  function mesaPreview(id) {
+    const m = MESAS[id];
+    return h("div", { class: `mesa-prev game mesa-${id}`, "data-noicon": "" }, mesaFx(id),
+      h("div", { class: "zone enemy" }), h("div", { class: "mp-mid" }, h("span", { class: "mprop sm" }, h("span", { class: "mp-g" }, PROP_GLYPH[m.props[0]])), h("span", { class: "mprop sm" }, h("span", { class: "mp-g" }, PROP_GLYPH[m.props[1]]))),
+      h("div", { class: "zone me" }));
+  }
+  function screenMesas() {
+    ensureMesas();
+    const wrap = h("div", null, h("h1", { class: "title" }, "🎨 Mesas"), h("p", { class: "sub" }, `Elige dónde se juegan tus partidas. Tienes ⭐ ${fmt(S.points)} SBT points. En la partida, toca los adornos de los costados.`));
+    const grid = h("div", { class: "mesas" });
+    for (const [id, m] of Object.entries(MESAS)) {
+      const own = S.mesas.includes(id), on = S.mesa === id;
+      const btn = own ? h("button", { class: "btn sm " + (on ? "ghost" : "gold"), disabled: on, onclick: () => { S.mesa = id; save(); SFX.play("gem"); toast(`Mesa: ${m.name}`); render(); } }, on ? "✓ Equipada" : "Equipar")
+        : m.pass ? h("button", { class: "btn sm ghost", onclick: () => go("pass") }, "Ver pase")
+        : h("button", { class: "btn sm gold", onclick: () => confirmBox("Comprar mesa", `${m.name} por ⭐${fmt(m.price)} SBT points.`, "Comprar", () => {
+            if (S.points < m.price) return toast("Te faltan puntos");
+            S.points -= m.price; S.mesas.push(id); S.mesa = id; save(); SFX.play("gem"); haptic("strong"); if (m.tier === "legendario") confetti(true); toast(`¡${m.name} es tuya!`); render();
+          }) }, "⭐ " + fmt(m.price));
+      grid.append(h("div", { class: `mesa-card t-${m.tier}${on ? " on" : ""}${own ? "" : " locked"}` }, mesaPreview(id),
+        h("div", { class: "mc-info" }, h("b", null, m.name), h("small", { class: "mc-tier" }, C.RARITIES[m.tier].emoji + " " + C.RARITIES[m.tier].name + (own ? "" : " · " + mesaHow(id))), h("small", null, m.desc)), btn));
+    }
+    wrap.append(grid);
+    return wrap;
+  }
+
   /* ---------------------------------------------------------------- Pase de batalla */
   function rewardParts(r) {      // [{k, label, node}] miniaturas del premio
     const out = [];
@@ -1077,6 +1215,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const [k, n] of Object.entries(r.packs || {})) out.push({ k: "pack", label: "×" + n, node: h("div", { class: "pm pm-pack pk-" + k, style: `background-image:url("${PACK_ART[k === "epico" ? "epic" : k === "legendario" ? "legend" : "normal"]}")` }, null) });
     if (r.gold) { const g = C.OBJECTS[r.gold]; out.push({ k: "gold", label: g.name.replace("Oro de Linaje: ", "Linaje ").replace("Oro ", ""), node: h("div", { class: "pm pm-gold t-" + g.tier, title: g.name }, g.emoji) }); }
     if (r.title) out.push({ k: "title", label: r.title, node: h("div", { class: "pm pm-title" }, icon("crown")) });
+    if (r.mesa) out.push({ k: "mesa", label: "Mesa", node: h("div", { class: `pm pm-mesa mesa-${r.mesa}` }) });
     return out;
   }
   function rewardDetail(r) {      // líneas de texto para el tooltip
@@ -1086,11 +1225,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const [k, n] of Object.entries(r.packs || {})) out.push({ t: `🎁 ${n} ${(PN[k] || ["Sobre", "Sobres"])[n > 1 ? 1 : 0]}` });
     if (r.gold) { const g = C.OBJECTS[r.gold]; out.push({ t: `🪙 ${g.name} (${C.RARITIES[g.tier].name})`, d: g.text }); }
     if (r.title) out.push({ t: `👑 Título «${r.title}»`, d: "Se muestra bajo tu nombre en Inicio." });
+    if (r.mesa) out.push({ t: `🎨 Mesa «${MESAS[r.mesa].name}» (${C.RARITIES[MESAS[r.mesa].tier].name})`, d: MESAS[r.mesa].desc });
     return out;
   }
   function passTip(el, t, l, state) {
     document.querySelectorAll(".ptip").forEach(x => x.remove());
-    const r = E.passReward(l, t);
+    const r = passRew(l, t);
     const tip = h("div", { class: "ptip " + t, role: "tooltip" },
       h("div", { class: "ptip-h" }, `Nivel ${l} · ${t === "premium" ? "Premium" : "Gratis"}`),
       rewardDetail(r).map(x => h("div", { class: "ptip-r" }, h("b", null, x.t), x.d ? h("small", null, x.d) : null)),
@@ -1118,6 +1258,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const [k, n] of Object.entries(r.packs || {})) S.packs[k] = (S.packs[k] || 0) + n;
     if (r.gold) S.objects[r.gold] = (S.objects[r.gold] || 0) + 1;
     if (r.title) { if (!S.titles.includes(r.title)) S.titles.push(r.title); if (!S.title) S.title = r.title; }
+    if (r.mesa) { ensureMesas(); if (!S.mesas.includes(r.mesa)) S.mesas.push(r.mesa); toast(`¡Nueva mesa: ${MESAS[r.mesa].name}! Equípala en Inicio › Mesas`); }
   }
   function flyToNav(fromEl, tab, glyph, delay = 0) {
     const to = document.querySelector(`#nav button[data-tab="${tab}"]`) || document.querySelector("#nav");
@@ -1141,7 +1282,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function claimOne(track, lvl, el) {
     if (!passClaimable(track, lvl)) return false;
-    const r = E.passReward(lvl, track);
+    const r = passRew(lvl, track);
     S.pass.claimed[track].push(lvl); applyReward(r); save();
     SFX.play(r.points && !r.packs && !r.gold && !r.title ? "gold" : "gem"); haptic("medium");
     if (el) { el.classList.remove("can"); el.classList.add("jump", "done"); }
@@ -1180,7 +1321,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     // pista horizontal: gratis arriba, premium abajo
     const track = h("div", { class: "pass-track", id: "pass-track" });
     const tile = (t, l) => {
-      const r = E.passReward(l, t), parts = rewardParts(r), claimed = P.claimed[t].includes(l), can = passClaimable(t, l), reached = l <= lvl;
+      const r = passRew(l, t), parts = rewardParts(r), claimed = P.claimed[t].includes(l), can = passClaimable(t, l), reached = l <= lvl;
       const el = h("div", { class: `ptile ${t}${claimed ? " done" : can ? " can" : reached ? "" : " wait"}${t === "premium" && !P.premium ? " lockd" : ""}`, "data-t": t, "data-l": l,
         onclick: () => {
           if (can && !el.classList.contains("done")) {
@@ -1253,7 +1394,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -1759,6 +1900,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ----- partida ----- */
   function startGame(kind, floor) {
+    PROPST.n = {}; PROPST.seq = [];
     const chk = deckCheck();
     if (!chk.ok) { toast("Tu mazo no está listo: " + chk.errors[0]); return go("deck"); }
     const td = E.towerDeck(floor, K.offlineAlly, kind === "practice" ? Math.floor(Math.random() * 1e9) : undefined);
@@ -2224,8 +2366,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const strip = pi => {
       const p = v.players[pi], gl = E.gold(v, pi), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
       const coinEls = p.reserve.map((inst, i) => { const sp = inst.card.special;
-        return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", style: `background-image:url("${inst.card.coin || "art/coinm_0.svg"}")`, title: sp ? inst.card.name : "Oro", onclick: sp ? () => openCard(inst.card) : null }, null); });
-      for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), style: 'background-image:url("art/coinm_0.svg")' }));
+        return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", style: `background-image:url("${inst.card.coin || "art/coinm_0.svg"}")`, title: sp ? inst.card.name : "Oro", role: "button", onclick: () => openCard(sp ? inst.card : C.ORO) }, null); });
+      for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), role: "button", onclick: () => openCard(C.ORO), style: 'background-image:url("art/coinm_0.svg")' }));
       const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
       if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
       const pct = Math.max(0, Math.min(100, p.castle.length / 30 * 100));
@@ -2307,9 +2449,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         h("button", { class: "btn gold", id: "btn-end", disabled: !myTurn || G.mode !== "main", onclick: endMyTurn }, "Terminar turno"));
     }
 
-    const game = h("div", { class: "game " + (v.active === 0 ? "turn-me" : "turn-foe") }, top, histStrip(),
+    ensureMesas();
+    const mesa = MESAS[S.mesa] || MESAS.clasico;
+    const game = h("div", { class: "game mesa-" + S.mesa + " " + (v.active === 0 ? "turn-me" : "turn-foe") }, mesaFx(S.mesa), top, histStrip(),
       h("div", { class: "zone enemy" }, strip(1), synRow(1), board(1)),
-      ticker, sanct(),
+      h("div", { class: "tickrow" }, mesaProp(mesa.props[0], "l"), ticker, mesaProp(mesa.props[1], "r")), sanct(),
       h("div", { class: "zone me" }, synRow(0), board(0), strip(0)),
       hand, actions);
     if (G.mode === "block" && live) { const bs = blockSheet(); if (G.sheetShown) bs.style.animation = "none"; G.sheetShown = true; game.append(bs); }
@@ -2830,7 +2974,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ---------------------------------------------------------------- arranque */
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
-    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin };
+    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin, mesas: screenMesas };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
