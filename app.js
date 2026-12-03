@@ -1443,7 +1443,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     function resume() {
       const c = ensure(); if (!c) return;
       unlock(c);
-      if (c.state === "running") return;
+      if (c.state === "running") {
+        /* iOS a veces deja el contexto "running" pero mudo (tras una interrupción o volver de segundo plano):
+           si el reloj de audio no avanza mientras el tiempo real sí, se rehace el contexto */
+        const now = performance.now();
+        if (c._wt && now - c._wt > 600 && c.currentTime - c._ct < 0.05) { c._wt = 0; return remake(); }
+        c._wt = now; c._ct = c.currentTime; return;
+      }
       let p; try { p = c.resume(); } catch (e) { return remake(); }
       if (p && p.then) p.then(() => { if (ctx === c && c.state !== "running") setTimeout(() => { if (ctx === c && c.state !== "running") remake(); }, 350); }).catch(remake);
     }
@@ -1529,7 +1535,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       return true;
     }
     return {
-      resume, ensure, _ctx: () => ctx, _files: files,
+      resume, remake, ensure, _ctx: () => ctx, _files: files,
       play(name, arg) {
         if (!on() || (G && G.skip)) return;
         try {
@@ -1571,7 +1577,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     };
   })();
   ["touchstart", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => SFX.resume(), { capture: true, passive: true }));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) SFX.resume(); });
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 1500) SFX.remake(); else SFX.resume();   // otra app (WhatsApp, reels) le quita el audio: al volver se rehace
+    hiddenAt = 0;
+  });
   window.addEventListener("pageshow", () => SFX.resume());
   window.addEventListener("focus", () => SFX.resume());
   document.addEventListener("pointerdown", e => {
