@@ -135,10 +135,21 @@
       const left = n - (inDeck[oKey(id)] || 0);
       if (left > 0 || (!excludeDeck && n > 0)) list.push({ card: c, count: excludeDeck ? left : n });
     }
-    return list.filter(x => (!f.src || (x.card.type === "aliado" && x.card.source === f.src)) &&
-      (!f.tier || x.card.tier === f.tier) && (!f.type || x.card.type === f.type))
-      .sort((a, b) => (C.RARITIES[b.card.tier].order - C.RARITIES[a.card.tier].order) ||
-        ((a.card.type === "aliado" ? 0 : 1) - (b.card.type === "aliado" ? 0 : 1)) || a.card.name.localeCompare(b.card.name, "es"));
+    const q = (f.q || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const out = list.filter(x => (!f.src || (x.card.type === "aliado" && x.card.source === f.src)) &&
+      (!f.tier || x.card.tier === f.tier) && (!f.type || x.card.type === f.type) &&
+      (!f.role || (x.card.type === "aliado" && x.card.role === f.role)) &&
+      (!f.dup || x.count > 1) && (!q || norm(x.card.name).includes(q)));
+    const tierOrd = x => C.RARITIES[x.card.tier].order, isA = x => x.card.type === "aliado" ? 0 : 1;
+    const byName = (a, b) => a.card.name.localeCompare(b.card.name, "es");
+    const SORTS = {
+      rareza: (a, b) => (tierOrd(b) - tierOrd(a)) || (isA(a) - isA(b)) || byName(a, b),
+      nombre: byName,
+      fuerza: (a, b) => ((b.card.str || 0) - (a.card.str || 0)) || (tierOrd(b) - tierOrd(a)) || byName(a, b),
+      coste: (a, b) => ((a.card.cost || 0) - (b.card.cost || 0)) || (tierOrd(b) - tierOrd(a)) || byName(a, b),
+    };
+    return out.sort(SORTS[f.sort] || SORTS.rareza);
   }
 
   /* ---------------------------------------------------------------- componente carta */
@@ -310,6 +321,7 @@
   function passClaimCount() { ensurePass(); let n = 0; for (let l = 1; l <= E.PASS_LEVELS; l++) for (const t of ["free", "premium"]) if (passClaimable(t, l)) n++; return n; }
   function render() {
     const view = $("#view");
+    if (UI.screen !== "pass") document.querySelectorAll(".ptip").forEach(x => x.remove());
     if (S.welcomed) ensurePass();
     view.classList.toggle("game-view", UI.screen === "game");
     renderNav();
@@ -390,6 +402,35 @@
       h("div", { class: "grow" }, h("div", { class: "pc-t" }, `Pase · ${info.name}`, n ? h("span", { class: "pc-n" }, n + " por reclamar") : null),
         h("div", { class: "xp-bar" }, h("i", { style: `width:${into}%` })), h("div", { class: "xp-row" }, h("span", null, `Nivel ${lv} / ${E.PASS_LEVELS}`), h("span", { class: "muted" }, lv >= E.PASS_LEVELS ? "Máximo" : `${P.xp % E.PASS_XP}/${E.PASS_XP} XP`))));
   }
+  function homePlaques(chk, packs) {     // botones de Inicio como placas de juego
+    const deck = deckCards().filter(c => c.type === "aliado");
+    const pool = deck.length ? deck : Object.values(S.allies);
+    const star = pool.slice().sort((a, b) => (C.RARITIES[b.tier].order - C.RARITIES[a.tier].order) || ((b.value || 0) - (a.value || 0)))[0];
+    const frame = () => [h("i", { class: "pl-frame" }), h("i", { class: "pl-c tl" }), h("i", { class: "pl-c tr" }), h("i", { class: "pl-c bl" }), h("i", { class: "pl-c br" })];
+    const txt = (t, sub) => h("span", { class: "pl-txt" }, h("b", { class: "pl-t" }, t), h("small", null, sub));
+    const ti = E.towerInfo ? E.towerInfo(S.floor) : null;
+    return h("div", { class: "plaques" },
+      h("button", { class: "plaque pl-tower", id: "home-tower", onclick: () => go("tower") },
+        h("span", { class: "pl-art", style: 'background-image:url("art/fondo.jpg")' }), h("span", { class: "pl-shade" }),
+        h("span", { class: "pl-emb" }, icon("tower")),
+        txt("La Torre", `Piso ${S.floor}${ti && ti.zone ? " · " + ti.zone.name : ""}${ti && ti.boss ? " · Jefe" : ""}`),
+        h("span", { class: "pl-go" }, "Subir ›"), ...frame()),
+      h("button", { class: "plaque pl-packs", id: "home-packs", onclick: () => go("packs") },
+        h("span", { class: "pl-art pl-packbg" }),
+        h("img", { class: "pl-pk pk2", src: PACK_ART.epic, alt: "", draggable: "false" }),
+        h("img", { class: "pl-pk pk1", src: PACK_ART.normal, alt: "", draggable: "false" }),
+        h("span", { class: "pl-shade" }), txt("Sobres", "Abrir y comprar"),
+        packs ? h("span", { class: "badge" }, packs) : null, ...frame()),
+      h("button", { class: "plaque pl-deck", id: "home-deck", onclick: () => go("deck") },
+        h("span", { class: "pl-art pl-deckbg" }),
+        h("span", { class: "pl-fan" }, [0, 1, 2].map(i => h("span", { class: "pl-back b" + i, style: 'background-image:url("art/reverso.jpg")' }))),
+        h("span", { class: "pl-shade" }), txt("Mazo", chk.ok ? "Listo ✓" : "Por arreglar"),
+        chk.ok ? null : h("span", { class: "badge warn" }, "!"), ...frame()),
+      h("button", { class: "plaque pl-prac", id: "home-practice", onclick: () => go("practice") },
+        h("span", { class: "pl-art pl-pracbg" }),
+        h("span", { class: "pl-mine t-" + (star ? star.tier : "comun"), style: 'background-image:url("art/reverso.jpg")' }, star ? imgFor(star) : null),
+        h("span", { class: "pl-shade" }), txt("Práctica", "Sin presión"), ...frame()));
+  }
   function screenHome() {
     const chk = deckCheck();
     const packs = totalPacks();
@@ -403,11 +444,7 @@
       chk.ok ? null : h("div", { class: "panel", style: "margin-bottom:12px;border-color:var(--bad)" },
         h("div", { class: "err" }, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
         h("button", { class: "btn sm gold", onclick: () => go("deck") }, "Arreglar mazo")),
-      h("div", { class: "bigbtns" },
-        h("button", { class: "bigbtn b1", id: "home-tower", onclick: () => go("tower") }, h("span", { class: "ic" }, icon("tower")), "Torre", h("small", null, "Piso " + S.floor)),
-        h("button", { class: "bigbtn b2", onclick: () => go("packs") }, h("span", { class: "ic" }, icon("pack")), "Sobres", h("small", null, "Abrir y comprar"), packs ? h("span", { class: "badge" }, packs) : null),
-        h("button", { class: "bigbtn b3", onclick: () => go("deck") }, h("span", { class: "ic" }, icon("tools")), "Mazo", h("small", null, chk.ok ? "Listo ✓" : "Por arreglar")),
-        h("button", { class: "bigbtn b4", onclick: () => go("practice") }, h("span", { class: "ic" }, icon("practice")), "Práctica", h("small", null, "Sin presión"))),
+      homePlaques(chk, packs),
       h("div", { class: "panel settings", style: "margin-top:14px" },
         h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate"),
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
@@ -929,19 +966,48 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       withType ? h("div", { class: "chips" }, ...Object.entries({ aliado: "Aliados", talisman: "Talismanes", arma: "Armas", totem: "Tótems", oro: "Oros" }).map(([t, l]) => mk(l, "type", t))) : null);
   }
   function screenCollection() {
-    const wrap = h("div", null), body = h("div");
+    const f = UI.f, wrap = h("div", { class: "coll" }), body = h("div");
     let limit = 60;
+    const total = ownedList({}, false).length;
+    const count = h("span", { class: "cf-count", id: "coll-count" });
+    const chipSets = [];
+    const mk = (label, key, val, cls = "") => {
+      const b = h("button", { class: `chip sm ${cls}`, "data-k": key, onclick: () => { f[key] = f[key] === val ? null : val; sync(); limit = 60; draw(); } }, label);
+      chipSets.push({ b, key, val }); return b;
+    };
+    const sync = () => chipSets.forEach(x => x.b.classList.toggle("on", f[x.key] === x.val));
+    const search = h("input", { class: "cf-q", id: "coll-q", type: "search", placeholder: "Buscar por nombre…", value: f.q || "", autocomplete: "off", enterkeyhint: "search" });
+    let tq; search.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { f.q = search.value; limit = 60; draw(); }, 140); });
+    const sortSel = h("select", { class: "cf-sort", id: "coll-sort", "aria-label": "Ordenar" },
+      [["rareza", "Rareza"], ["nombre", "Nombre"], ["fuerza", "Fuerza"], ["coste", "Coste"]].map(([k, l]) => h("option", { value: k }, "Orden: " + l)));
+    sortSel.value = f.sort || "rareza";
+    sortSel.addEventListener("change", () => { f.sort = sortSel.value; draw(); });
+    const SRC_SHORT = { anime: "Anime", lol: "LoL", cosmere: "Cosmere" };
+    const sep = () => h("i", { class: "cf-sep" });
+    const bar = h("div", { class: "cfbar", id: "coll-bar" },
+      h("div", { class: "cf-row" }, search, sortSel),
+      h("div", { class: "chips cf-chips" },
+        mk("♻️ Solo repetidas", "dup", true, "dupc"), sep(),
+        ...C.TIERS.map(t => mk(`${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`, "tier", t, "t-" + t)), sep(),
+        ...Object.entries(C.ROLES).map(([k, r]) => mk(`${r.emoji} ${r.name}`, "role", k))),
+      h("div", { class: "chips cf-chips" },
+        ...Object.entries(C.SOURCES).map(([k, x]) => mk(`${x.emoji} ${SRC_SHORT[k] || x.name}`, "src", k)), sep(),
+        ...Object.entries({ aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem", oro: "Oro" }).map(([t, l]) => mk(l, "type", t))),
+      h("div", { class: "cf-foot" }, count,
+        h("button", { class: "cf-clear", id: "coll-clear", onclick: () => { for (const k of ["q", "src", "tier", "type", "role", "dup"]) f[k] = null; search.value = ""; sync(); limit = 60; draw(); } }, "Limpiar filtros")));
     function draw() {
-      const list = ownedList(UI.f, false);
-      const nAll = Object.keys(S.allies).length, nObj = Object.values(S.objects).reduce((a, b) => a + b, 0);
+      const list = ownedList(f, false);
+      const active = ["q", "src", "tier", "type", "role", "dup"].some(k => f[k]);
+      count.replaceChildren(h("b", null, fmt(list.length)), ` de ${fmt(total)} cartas`);
+      bar.querySelector("#coll-clear").style.visibility = active ? "visible" : "hidden";
       body.replaceChildren(
-        h("p", { class: "sub" }, `${nAll} aliados · ${nObj} objetos · mostrando ${Math.min(list.length, limit)} de ${list.length}`),
         list.length ? h("div", { class: "grid" }, list.slice(0, limit).map(x => {
           const el = cardEl(x.card, { count: x.count }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
-        })) : h("div", { class: "empty" }, "No hay cartas con esos filtros."),
-        list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, "Ver más") : "");
+        })) : h("div", { class: "empty" }, total ? "No hay cartas con esos filtros." : "Todavía no tienes cartas. ¡Abre un sobre!"),
+        list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, `Ver más (${list.length - limit})`) : "");
     }
-    wrap.append(h("h1", { class: "title" }, "🃏 Colección"), filterBar(UI.f, () => { render(); }), body);
+    sync();
+    wrap.append(h("h1", { class: "title" }, "🃏 Colección"), bar, body);
     draw();
     return wrap;
   }
@@ -1005,7 +1071,6 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* ---------------------------------------------------------------- Pase de batalla */
-  const PASS_TILE = 78;
   function rewardParts(r) {      // [{k, label, node}] miniaturas del premio
     const out = [];
     if (r.points) out.push({ k: "points", label: "⭐ " + fmt(r.points), node: h("div", { class: "pm pm-pts" }, icon("star")) });
@@ -1013,6 +1078,35 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (r.gold) { const g = C.OBJECTS[r.gold]; out.push({ k: "gold", label: g.name.replace("Oro de Linaje: ", "Linaje ").replace("Oro ", ""), node: h("div", { class: "pm pm-gold t-" + g.tier, title: g.name }, g.emoji) }); }
     if (r.title) out.push({ k: "title", label: r.title, node: h("div", { class: "pm pm-title" }, icon("crown")) });
     return out;
+  }
+  function rewardDetail(r) {      // líneas de texto para el tooltip
+    const out = [];
+    const PN = { normal: ["Sobre", "Sobres"], epico: ["Sobre Épico", "Sobres Épicos"], legendario: ["Sobre Legendario", "Sobres Legendarios"] };
+    if (r.points) out.push({ t: `⭐ ${fmt(r.points)} SBT points` });
+    for (const [k, n] of Object.entries(r.packs || {})) out.push({ t: `🎁 ${n} ${(PN[k] || ["Sobre", "Sobres"])[n > 1 ? 1 : 0]}` });
+    if (r.gold) { const g = C.OBJECTS[r.gold]; out.push({ t: `🪙 ${g.name} (${C.RARITIES[g.tier].name})`, d: g.text }); }
+    if (r.title) out.push({ t: `👑 Título «${r.title}»`, d: "Se muestra bajo tu nombre en Inicio." });
+    return out;
+  }
+  function passTip(el, t, l, state) {
+    document.querySelectorAll(".ptip").forEach(x => x.remove());
+    const r = E.passReward(l, t);
+    const tip = h("div", { class: "ptip " + t, role: "tooltip" },
+      h("div", { class: "ptip-h" }, `Nivel ${l} · ${t === "premium" ? "Premium" : "Gratis"}`),
+      rewardDetail(r).map(x => h("div", { class: "ptip-r" }, h("b", null, x.t), x.d ? h("small", null, x.d) : null)),
+      h("div", { class: "ptip-s " + state.cls }, state.txt));
+    document.body.append(tip);
+    const a = el.getBoundingClientRect(), w = Math.min(260, innerWidth - 20);
+    tip.style.width = w + "px";
+    tip.style.left = Math.max(10, Math.min(innerWidth - w - 10, a.left + a.width / 2 - w / 2)) + "px";
+    const th = tip.offsetHeight, above = a.top - th - 10 > 60;
+    tip.style.top = (above ? a.top - th - 10 : a.bottom + 10) + "px";
+    tip.classList.add(above ? "up" : "down");
+    tip.style.setProperty("--ax", (a.left + a.width / 2 - parseFloat(tip.style.left)) + "px");
+    const close = e => { if (e && el.contains(e.target)) return; tip.classList.add("out"); setTimeout(() => tip.remove(), 180); document.removeEventListener("pointerdown", close, true); clearTimeout(tip._t); };
+    setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+    tip._t = setTimeout(close, 4500);
+    const tr = $("#pass-track"); if (tr) tr.addEventListener("scroll", () => close(), { once: true, passive: true });
   }
   function passClaimable(track, lvl) {
     const P = ensurePass();
@@ -1025,19 +1119,33 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (r.gold) S.objects[r.gold] = (S.objects[r.gold] || 0) + 1;
     if (r.title) { if (!S.titles.includes(r.title)) S.titles.push(r.title); if (!S.title) S.title = r.title; }
   }
-  function flyToNav(fromEl, tab, glyph) {
+  function flyToNav(fromEl, tab, glyph, delay = 0) {
     const to = document.querySelector(`#nav button[data-tab="${tab}"]`) || document.querySelector("#nav");
     if (RM || !fromEl || !to || !fromEl.animate) return;
-    const a = fromEl.getBoundingClientRect(), b = to.getBoundingClientRect();
-    const g = h("div", { class: "pfly" }, glyph); g.style.left = a.left + a.width / 2 - 16 + "px"; g.style.top = a.top + a.height / 2 - 16 + "px"; document.body.append(g);
-    g.animate([{ transform: "translate(0,0) scale(1.3)", opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top - a.top}px) scale(.4)`, opacity: .2 }], { duration: 650, easing: "cubic-bezier(.5,0,.8,.4)" }).finished.then(() => g.remove()).catch(() => g.remove());
+    const src = fromEl.querySelector && fromEl.querySelector(".pm");
+    const a = (src || fromEl).getBoundingClientRect(), b = to.getBoundingClientRect();
+    const g = src ? src.cloneNode(true) : h("div", null, glyph);
+    g.classList.add("pfly");
+    g.style.left = a.left + "px"; g.style.top = a.top + "px"; g.style.width = a.width + "px"; g.style.height = a.height + "px"; g.style.margin = "0";
+    document.body.append(g);
+    const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + 10 - a.top - a.height / 2;
+    g.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: "translate(0,-46px) scale(1.45) rotate(-8deg)", opacity: 1, offset: .3, easing: "cubic-bezier(.3,0,.7,1)" },
+      { transform: `translate(${dx * .55}px,${Math.min(-60, dy * .25)}px) scale(1.1) rotate(10deg)`, opacity: 1, offset: .62 },
+      { transform: `translate(${dx}px,${dy}px) scale(.3) rotate(0)`, opacity: .3 }],
+      { duration: 900, delay, easing: "ease-in", fill: "backwards" }).finished.then(() => {
+        g.remove(); to.animate && to.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+        const ic = to.querySelector(".ic"); if (ic) { ic.classList.remove("got"); void ic.offsetWidth; ic.classList.add("got"); }
+      }).catch(() => g.remove());
   }
   function claimOne(track, lvl, el) {
     if (!passClaimable(track, lvl)) return false;
     const r = E.passReward(lvl, track);
     S.pass.claimed[track].push(lvl); applyReward(r); save();
     SFX.play(r.points && !r.packs && !r.gold && !r.title ? "gold" : "gem"); haptic("medium");
-    flyToNav(el, r.packs || r.gold ? "packs" : "home", r.points ? "⭐" : r.packs ? "🎁" : r.gold ? "🪙" : "👑");
+    if (el) { el.classList.remove("can"); el.classList.add("jump", "done"); }
+    flyToNav(el, r.packs ? "packs" : r.gold ? "collection" : "home", r.points ? "⭐" : r.packs ? "🎁" : r.gold ? "🪙" : "👑");
     return r;
   }
   function screenPass() {
@@ -1062,7 +1170,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           S.points -= E.PASS_PREMIUM_PRICE; P.premium = true; save(); SFX.play("gem"); haptic("strong"); confetti(true); toast("¡Premium desbloqueado!"); render();
         }) }, `Desbloquear Premium · ⭐${fmt(E.PASS_PREMIUM_PRICE)}`),
       h("button", { class: "btn ghost", id: "btn-claim-all", disabled: !claimables.length, onclick: () => {
-        claimables.forEach(([t, l], i) => setTimeout(() => { const el = document.querySelector(`.ptile[data-t="${t}"][data-l="${l}"]`); claimOne(t, l, el); if (i === claimables.length - 1) setTimeout(render, 300); }, i * 120));
+        const trk = $("#pass-track"); if (trk) UI.passScroll = trk.scrollLeft;
+        claimables.forEach(([t, l], i) => setTimeout(() => { const el = document.querySelector(`.ptile[data-t="${t}"][data-l="${l}"]`); claimOne(t, l, el); if (i === claimables.length - 1) setTimeout(() => { const tr = $("#pass-track"); if (tr) UI.passScroll = tr.scrollLeft; render(); }, 1000); }, i * 140));
         toast(`Reclamaste ${claimables.length} premio${claimables.length > 1 ? "s" : ""}`);
       } }, `Reclamar todo${claimables.length ? " (" + claimables.length + ")" : ""}`)));
     if (S.titles.length) wrap.append(h("div", { class: "pass-titles" }, h("small", null, "Título que se muestra"),
@@ -1073,17 +1182,34 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const tile = (t, l) => {
       const r = E.passReward(l, t), parts = rewardParts(r), claimed = P.claimed[t].includes(l), can = passClaimable(t, l), reached = l <= lvl;
       const el = h("div", { class: `ptile ${t}${claimed ? " done" : can ? " can" : reached ? "" : " wait"}${t === "premium" && !P.premium ? " lockd" : ""}`, "data-t": t, "data-l": l,
-        onclick: () => { if (can) { const r2 = claimOne(t, l, el); if (r2) { el.classList.remove("can"); el.classList.add("done"); setTimeout(render, 450); } } else toast(claimed ? "Ya reclamado" : t === "premium" && !P.premium ? "Desbloquea el Premium" : `Llega al nivel ${l}`); } },
-        h("div", { class: "pparts" }, parts.map(x => h("div", { class: "ppart" }, x.node, h("span", null, x.label)))));
+        onclick: () => {
+          if (can && !el.classList.contains("done")) {
+            const r2 = claimOne(t, l, el);
+            if (r2) { passTip(el, t, l, { cls: "ok", txt: "¡Reclamado!" }); setTimeout(() => { const tr = $("#pass-track"); if (tr) UI.passScroll = tr.scrollLeft; if (UI.screen === "pass") render(); }, 1000); }
+            return;
+          }
+          passTip(el, t, l, claimed || el.classList.contains("done") ? { cls: "ok", txt: "✓ Ya reclamado" } : t === "premium" && !P.premium ? { cls: "lock", txt: "🔒 Desbloquea el Premium para reclamarlo" }
+            : { cls: "wait", txt: `Llega al nivel ${l} (te faltan ${fmt(Math.max(0, l * E.PASS_XP - P.xp))} XP)` });
+        } },
+        can ? h("div", { class: "pshine" }) : null,
+        h("div", { class: "pparts" + (parts.length > 1 ? " multi" : "") }, parts.map(x => h("div", { class: "ppart" }, x.node, h("span", null, x.label)))));
       if (claimed) el.append(h("div", { class: "pcheck" }, ic("check")));
       if (t === "premium" && !P.premium) el.append(h("div", { class: "plock" }, icon("lock")));
       return el;
     };
     for (let l = 1; l <= E.PASS_LEVELS; l++) {
-      track.append(h("div", { class: "pcol" + (l === lvl + 1 ? " next" : "") + (l <= lvl ? " reached" : "") }, tile("free", l), h("div", { class: "plv" }, l), tile("premium", l)));
+      track.append(h("div", { class: "pcol" + (l === lvl + 1 ? " next" : "") + (l <= lvl ? " reached" : "") + (l === Math.max(1, lvl) ? " cur" : ""), "data-l": l }, tile("free", l), h("div", { class: "plv" }, l), tile("premium", l)));
     }
     wrap.append(h("div", { class: "pass-lane-labels" }, h("span", null, "Gratis"), h("span", { class: "gold" }, "Premium")), track);
-    setTimeout(() => { const tr = $("#pass-track"); if (!tr) return; const f = claimables[0] ? claimables[0][1] : Math.max(1, lvl); tr.scrollLeft = Math.max(0, (f - 2) * (PASS_TILE + 6)); }, 30);
+    const keep = UI.passScroll; UI.passScroll = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => {   // se desplaza sola hasta tu nivel actual
+      const tr = $("#pass-track"); if (!tr) return;
+      if (keep != null) { tr.style.scrollBehavior = "auto"; tr.scrollLeft = keep; tr.style.scrollBehavior = ""; return; }
+      const col = tr.querySelector(`.pcol[data-l="${Math.max(1, lvl)}"]`); if (!col) return;
+      const x = Math.max(0, col.offsetLeft - tr.offsetLeft - (tr.clientWidth - col.offsetWidth) / 2);
+      tr.style.scrollBehavior = "auto"; tr.scrollLeft = 0; tr.style.scrollBehavior = "";
+      setTimeout(() => { if (RM) tr.scrollLeft = x; else tr.scrollTo({ left: x, behavior: "smooth" }); }, 250);
+    }));
     return wrap;
   }
   function seasonSign() {
@@ -1589,7 +1715,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     SFX.resume();
     const t = e.target.closest && e.target.closest("button");
     if (t && !t.closest(".hc")) SFX.play("click");
-    const rb = e.target.closest && e.target.closest(".btn, .bigbtn, .chip, #nav button");
+    const rb = e.target.closest && e.target.closest(".btn, .bigbtn, .plaque, .chip, #nav button");
     if (rb && !RM) {
       const r = rb.getBoundingClientRect(), d = Math.max(r.width, r.height) * 1.6;
       const rp = h("span", { class: "ripple", style: `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px` });
@@ -2003,8 +2129,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       else if ((m = t.match(/^💥 .* bota (\d+)/)) && x.who === 0) dmg += +m[1];
       else if (SPECIAL_LOG.test(t)) specs.push(t);
     }
+    // solo avisamos si pasó algo importante: daño al castillo, una carta destruida o una sinergia
+    if (!dmg && !dead.size && !specs.length) return null;
     const acts = [];
-    if (gold) acts.push(`bajó ${gold} oro${gold > 1 ? "s" : ""}`);
     if (summ.length) acts.push(`invocó a ${summ.join(", ")}`);
     if (uses.length) acts.push(`usó ${uses.join(", ")}`);
     if (eq.length) acts.push(`equipó ${eq.join(", ")}`);
