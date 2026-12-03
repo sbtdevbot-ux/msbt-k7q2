@@ -2013,10 +2013,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function showSummary(txt) {
     const old = $("#summary"); if (old) old.remove();
     const el = h("div", { class: "summary", id: "summary", role: "button" },
-      h("div", { class: "sm-t" }, "📋 Turno del rival"), h("div", { class: "sm-x" }, txt), h("div", { class: "sm-h" }, "Toca para cerrar"));
+      h("div", { class: "rs-t" }, "📋 Turno del rival"), h("div", { class: "rs-x" }, txt), h("div", { class: "rs-h" }, "Toca para cerrar"));
     const close = () => { clearTimeout(el._t); el.classList.add("out"); setTimeout(() => el.remove(), 250); };
     el.addEventListener("click", close);
-    el._t = setTimeout(close, 20000);
+    el._t = setTimeout(close, 9000);
     $("#app").append(el);
   }
 
