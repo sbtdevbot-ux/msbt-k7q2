@@ -373,7 +373,7 @@
   }
   async function doWelcome(name) {
     S.player = name || "Jugador";
-    const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, "Preparando tu sobre…")));
+    const ov = spinLoader("Preparando tu sobre…");
     ov.dataset.sticky = "1";
     const tiers = [];
     for (const [t, n] of Object.entries(E.STARTER_ALLIES)) for (let i = 0; i < n; i++) tiers.push(t);
@@ -430,7 +430,18 @@
       h("button", { class: "plaque pl-prac", id: "home-practice", onclick: () => go("practice") },
         h("span", { class: "pl-art pl-pracbg" }),
         h("span", { class: "pl-mine t-" + (star ? star.tier : "comun"), style: 'background-image:url("art/reverso.jpg")' }, star ? imgFor(star) : null),
-        h("span", { class: "pl-shade" }), txt("Práctica", "Sin presión"), ...frame()));
+        h("span", { class: "pl-shade" }), txt("Práctica", "Sin presión"), ...frame()),
+      homeMesaPlaque(frame, txt));
+  }
+  function homeMesaPlaque(frame, txt) {
+    ensureMesas();
+    const m = MESAS[S.mesa] || MESAS.clasico, own = S.mesas.length, all = Object.keys(MESAS).length;
+    const canBuy = Object.entries(MESAS).some(([id, x]) => !S.mesas.includes(id) && x.price && S.points >= x.price);
+    return h("button", { class: "plaque pl-mesas", id: "home-mesas", onclick: () => go("mesas") },
+      h("span", { class: "pl-art pl-mesabg" }, mesaPreview(S.mesa)), h("span", { class: "pl-shade" }),
+      h("span", { class: "pl-mesa-props", "data-noicon": "" }, PROP_GLYPH[m.props[0]], PROP_GLYPH[m.props[1]]),
+      txt("Mesas", `${m.name} · ${own} de ${all} desbloqueadas`),
+      h("span", { class: "pl-go" }, canBuy ? "¡Nueva! ›" : "Ver ›"), canBuy ? h("span", { class: "badge" }, "!") : null, ...frame());
   }
   function screenHome() {
     const chk = deckCheck();
@@ -447,7 +458,10 @@
         h("button", { class: "btn sm gold", onclick: () => go("deck") }, "Arreglar mazo")),
       homePlaques(chk, packs),
       h("div", { class: "panel settings", style: "margin-top:14px" },
-        h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate"),
+        h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate")),
+        h("div", { class: "chips", style: "padding:6px 0 4px" }, Object.keys(SPEED_NAME).map(k =>
+          h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`))),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Sonido", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Efectos de cartas y combate")),
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Música", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Orquestal de Scott Buckley")),
           h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
@@ -455,11 +469,9 @@
           h("button", { class: "chip" + (S.timer === false ? "" : " on"), id: "home-timer", onclick: () => { S.timer = S.timer === false; save(); render(); } }, S.timer === false ? "Sin mecha" : [icon("clock"), " Mecha"])),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
           h("button", { class: "chip" + (S.vib === false ? "" : " on"), id: "home-vib", onclick: () => { S.vib = S.vib === false; save(); render(); haptic("medium"); } }, S.vib === false ? "Sin vibración" : "📳 Vibración")),
-        h("div", { class: "chips", style: "padding:8px 0 0" }, Object.keys(SPEED_NAME).map(k =>
-          h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`)))),
+      ),
       S.admin ? h("button", { class: "btn ghost block sm", style: "margin-top:12px", id: "btn-admin-home", onclick: () => go("admin") }, "🛠️ Modo pruebas") : null,
       h("div", { class: "row", style: "margin-top:16px" },
-        h("button", { class: "btn ghost grow sm", id: "btn-mesas", onclick: () => go("mesas") }, "🎨 Mesas"),
         h("button", { class: "btn ghost grow sm", onclick: () => go("credits") }, "📖 Cómo se juega y créditos"),
         UI.installEv ? h("button", { class: "btn gold grow sm", onclick: installApp }, "📲 Instalar") : null));
     return v;
@@ -541,7 +553,7 @@
   async function openPack(kind, count = 1) {
     count = Math.min(count, S.packs[kind]);
     if (count < 1) return;
-    const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, count > 1 ? `Abriendo ${count} sobres…` : "Abriendo sobre…")));
+    const ov = spinLoader(count > 1 ? `Abriendo ${count} sobres…` : "Abriendo sobre…");
     ov.dataset.sticky = "1";
     const slots = [];
     for (let i = 0; i < count; i++) slots.push(...E.packSlots(kind));
@@ -1072,6 +1084,40 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn gold block", id: "btn-practice", style: "margin-top:14px;min-height:56px;font-size:18px", onclick: () => startGame("practice", UI.practiceFloor) }, "🎯 Jugar práctica"));
   }
 
+
+  /* ---------------------------------------------------------------- pantallas de carga (v7) */
+  // Giratoria: Ozzy en su emblema gira como moneda sobre el portal. Se usa cuando hay que esperar (sobres, AniList).
+  function spinLoader(text) {
+    const el = h("div", { class: "loader spin", role: "status", "aria-live": "polite", "data-noicon": "" },
+      h("div", { class: "ld-sky" }),
+      h("div", { class: "ld-stage" },
+        h("div", { class: "ld-portal" }, h("img", { src: "art/carga_portal.webp", alt: "" })),
+        h("div", { class: "ld-beam" }),
+        h("div", { class: "ld-coin" }, h("img", { class: "f", src: "art/carga_emblema.webp", alt: "" }), h("img", { class: "b", src: "art/carga_emblema.webp", alt: "" })),
+        h("div", { class: "ld-orbit" }, [0, 1, 2, 3, 4, 5].map(i => h("i", { style: `--i:${i}` })))),
+      h("div", { class: "ld-txt" }, String(text).replace(/…$/, ""), h("span", { class: "ld-dots" }, h("i", null, "."), h("i", null, "."), h("i", null, "."))));
+    document.body.append(el);
+    const t0 = performance.now(), rm = Element.prototype.remove.bind(el);
+    el.remove = () => {
+      const wait = Math.max(0, 650 - (performance.now() - t0));
+      setTimeout(() => { el.classList.add("out"); setTimeout(rm, 320); }, wait);
+    };
+    return el;
+  }
+  // Barra: se ve al abrir la app mientras se cargan las imágenes principales.
+  function bootFinish() {
+    const boot = document.getElementById("boot"); if (!boot) return;
+    const fill = boot.querySelector(".ld-fill"), knob = boot.querySelector(".ld-knob");
+    const set = p => { const v = Math.round(18 + p * 82); if (fill) fill.style.width = v + "%"; if (knob) knob.style.left = v + "%"; };
+    const list = ["art/logo.webp", "art/fondo.jpg", "art/reverso.jpg", "art/sobre_normal.webp", "art/sobre_epico.webp", "art/gem_atk.svg", "art/gem_def.svg", "art/carga_emblema.webp", "art/carga_portal.webp"];
+    let done = 0; const t0 = performance.now();
+    const one = src => new Promise(res => { const i = new Image(); i.onload = i.onerror = () => { done++; set(done / list.length); res(); }; i.src = src; });
+    const fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(() => { }) : Promise.resolve();
+    Promise.race([Promise.all(list.map(one).concat(fonts)), new Promise(r => setTimeout(r, 6000))]).then(() => {
+      set(1);
+      setTimeout(() => { boot.classList.add("out"); setTimeout(() => boot.remove(), 450); }, Math.max(350, 1300 - (performance.now() - t0)));
+    });
+  }
   /* ---------------------------------------------------------------- Mesas (v7) */
   // Se compran con SBT points o se ganan en el pase. Cada una tiene dos adornos que reaccionan al tocarlos.
   const MESAS = {
@@ -1479,7 +1525,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       box("Torre", h("div", { class: "row" }, floorI, b("Ir al piso", () => { const n = Math.max(1, num(floorI)); S.floor = n; save(); say(`Ahora estás en el piso ${n}`); }, "gold"))),
       box("Agregar cartas", q, res,
         h("div", { class: "row", style: "margin-top:10px" }, tierSel, b("20 aliados al azar", async () => {
-          const ov = openOverlay(h("div", { class: "sheet center", style: "max-width:300px" }, h("div", { class: "spinner" }, ""), h("p", null, "Buscando aliados…")));
+          const ov = spinLoader("Buscando aliados…");
           ov.dataset.sticky = "1";
           const cards = await resolveAllies(Array(20).fill(tierSel.value)); let nuevos = 0;
           for (const c of cards) { if (!S.allies[c.id]) nuevos++; S.allies[c.id] = c; }
@@ -3006,6 +3052,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   if (!S.welcomed) UI.screen = "welcome";
   if (S.welcomed && !S.deck.length && Object.keys(S.allies).length) autoBuild();
   render();
+  bootFinish();
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* sin SW: igual funciona */ }));
   }
