@@ -153,10 +153,12 @@
   }
 
   /* ---------------------------------------------------------------- componente carta */
-  function imgFor(card, lazy) {      // v7: el respaldo solo se ve si la imagen falla (antes asomaba el emoji mientras cargaba)
-    const img = h("img", { alt: "", loading: lazy ? "lazy" : "eager", decoding: "async", referrerpolicy: "no-referrer" });
-    img.addEventListener("load", () => { img.classList.add("ok"); const p = img.parentNode; if (p && p.classList) p.classList.add("ok"); });
-    img.addEventListener("error", () => { const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err"); });
+  const IMG_OK = new Set(), IMG_BAD = new Set();     // v7: imágenes que ya cargaron (o fallaron) en esta sesión
+  function imgFor(card, lazy) {      // el respaldo solo se ve si la imagen falla; si ya cargó antes, aparece al tiro (sin parpadeo)
+    const src = card.image, known = IMG_OK.has(src);
+    const img = h("img", { alt: "", loading: lazy && !known ? "lazy" : "eager", decoding: known ? "sync" : "async", referrerpolicy: "no-referrer", class: known ? "ok inst" : null });
+    img.addEventListener("load", () => { IMG_OK.add(src); img.classList.add("ok"); const p = img.parentNode; if (p && p.classList) p.classList.add("ok"); });
+    img.addEventListener("error", () => { if (IMG_OK.has(src)) return; IMG_BAD.add(src); const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err"); });
     img.src = card.image;
     return img;
   }
@@ -180,7 +182,7 @@
     if (isAlly) art.append(h("span", { class: "fb" }, ICON_FILES.has("g_" + card.source) ? icon("g_" + card.source) : "🃏"));
     else art.append(h("span", { class: "fb" }, card.emoji));
     const pic = card.type === "oro" && GOLD_ART[card.id] ? GOLD_ART[card.id] : card.image;
-    if (pic) art.append(imgFor({ image: pic }, opts.lazy)); else art.classList.add("err");
+    if (pic && !IMG_BAD.has(pic)) { art.append(imgFor({ image: pic }, opts.lazy)); if (IMG_OK.has(pic)) art.classList.add("ok"); } else art.classList.add("err");
     frame.append(art, h("div", { class: "shade" }));
     if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, h("b", null, cn))); }
     const info = h("div", { class: "info" }, h("div", { class: "name" }, card.name));

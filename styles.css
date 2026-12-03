@@ -1239,3 +1239,5 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 @media (prefers-reduced-motion: reduce) { .ld-coin, .ld-portal img, .ld-orbit i, .ld-beam, .ld-fill::after { animation: none; } }
 .loader.spin { background: radial-gradient(60% 45% at 50% 45%, #3a1a6a, #0b0718 75%); }
 .loader.spin .ld-sky { opacity: .28; }
+/* imágenes ya cargadas: sin fundido ni brillo de carga al redibujar */
+.card .art img.inst, .sm-art img.inst, .pl-mine img.inst { transition: none; }
