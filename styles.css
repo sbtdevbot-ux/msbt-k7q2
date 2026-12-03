@@ -736,3 +736,60 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .card .abils i .ico.svg { width: 1em; height: 1em; }
 .pile.grave .ico.svg { color: #9a98c8; }
 .btn.gold .ico.svg, .btn.red .ico.svg { color: inherit; filter: none; }
+
+/* ===== v5: números estilo Hearthstone (ataque abajo-derecha, defensa arriba-derecha) ===== */
+.card .sv { position: static; display: block; }
+.card .sn { position: absolute; right: 1.8cqw; width: 22cqw; height: 22cqw; padding: 0; gap: 0; flex: none; border-radius: 50%; display: grid; place-items: center; z-index: 4;
+  font-weight: 900; font-size: 13.5cqw; color: #fff; border: 1.5cqw solid #e8c66a; overflow: visible;
+  box-shadow: 0 2px 5px #000c, inset 0 0 0 .7cqw #0008, inset 0 2px 3px #fff5; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.card .sn.atk { bottom: 1.8cqw; background: radial-gradient(circle at 35% 28%, #d4574a, #7d1d1d 62%, #3d0c10); }
+.card .sn.blk { top: 1.8cqw; background: radial-gradient(circle at 35% 28%, #5d8fe0, #1f3f87 62%, #0e1c45); }
+.card .sn .ic { position: absolute; inset: 14%; display: grid; place-items: center; font-size: 15cqw; opacity: .25; pointer-events: none; filter: none; }
+.card .sn .ic .ico.svg { color: #fff; filter: none; width: 100%; height: 100%; }
+.card .sn b { position: relative; margin: 0; font-family: "Cinzel", serif; font-weight: 900; text-shadow: 0 1px 2px #000, 0 0 4px #000a; line-height: 1; }
+.card .sn.up { border-color: #7dffa9; box-shadow: 0 0 7px #22e06acc, 0 2px 5px #000c, inset 0 0 0 .7cqw #0008; }
+.card .sn.up b { color: #9bffbf; }
+.card .sn.down { border-color: #ff7a7a; box-shadow: 0 0 7px #ff3b3baa, 0 2px 5px #000c, inset 0 0 0 .7cqw #0008; }
+.card .sn.down b { color: #ff9b9b; }
+.card .sn.up:not(.pop) { animation: snglowg 1.9s ease-in-out infinite; }
+.card .sn.down:not(.pop) { animation: snglowr 1.9s ease-in-out infinite; }
+@keyframes snglowg { 50% { box-shadow: 0 0 13px #3dff8a, 0 2px 5px #000c; transform: scale(1.07); } }
+@keyframes snglowr { 50% { box-shadow: 0 0 13px #ff4d4d, 0 2px 5px #000c; transform: scale(1.07); } }
+.card .sn .plus { right: -3cqw; top: -6cqw; font-size: 12cqw; }
+.card.compact .sn { width: 27cqw; height: 27cqw; font-size: 16.5cqw; right: 1.2cqw; border-width: 1.3cqw; }
+.card.compact .sn.atk { bottom: 1.2cqw; } .card.compact .sn.blk { top: 1.2cqw; }
+.card.ally .info { right: 25cqw; }
+.card.compact.ally .info, .card.compact.ally:has(.sv) .info { left: 3cqw; right: 3cqw; bottom: 29cqw; }
+.card.compact.ally .name { font-size: 10cqw; }
+.card .abils { top: 27cqw; left: 3cqw; right: auto; }
+.card.compact .abils { display: none; }
+.card .cnt { right: auto; left: 3cqw; bottom: auto; top: 25cqw; }
+.card .bro-plus { right: 26cqw; bottom: 3cqw; }
+.card.compact .bro-plus { right: 30cqw; bottom: 3cqw; }
+
+/* ===== v5: mecha de turno ===== */
+#fuse { position: fixed; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .45s; filter: drop-shadow(0 0 6px #ff9a2e99); }
+#fuse.urgent { filter: drop-shadow(0 0 10px #ff4a1acc); }
+
+/* ===== v5: resumen de muchos sobres ===== */
+.sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; padding: 4px 2px 12px; }
+.sm-t { perspective: 500px; aspect-ratio: 5 / 7; cursor: pointer; contain: layout paint; }
+.sm-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .35s ease-out; }
+.sm-t.on .sm-in { transform: rotateY(180deg); }
+.sm-face { position: absolute; inset: 0; border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+.sm-f { border: 1.5px solid #ffd24a; background: repeating-linear-gradient(45deg, #2a1f78, #2a1f78 6px, #3a2b9a 6px, #3a2b9a 12px); display: grid; place-items: center; font: 900 11px Cinzel, serif; color: #ffd24a; }
+.sm-b { transform: rotateY(180deg); border: 2px solid var(--tc); background: linear-gradient(180deg, #2b2a58, #0d0c24); }
+.sm-art { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; }
+.sm-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; } .sm-art img.ok { opacity: 1; }
+.sm-n { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 2px 2px; font: 800 8px/1.05 "Cinzel", serif; text-align: center; color: #fff; background: linear-gradient(180deg, #0000, #000d); text-shadow: 0 1px 2px #000; overflow: hidden; max-height: 34%; }
+.sm-c { position: absolute; right: 2px; top: 2px; background: #000b; border: 1px solid #ffd24a; color: #ffd24a; border-radius: 8px; padding: 0 4px; font: 900 10px Cinzel, serif; }
+.sm-new { position: absolute; left: 2px; top: 2px; background: #22c55e; color: #032; border-radius: 4px; padding: 0 3px; font: 900 7px "Alegreya Sans", sans-serif; }
+.sm-t.on.t-raro .sm-b { box-shadow: 0 0 8px 1px #3aa0ff; } .sm-t.on.t-epico .sm-b { box-shadow: 0 0 10px 2px #b45cff; } .sm-t.on.t-legendario .sm-b { box-shadow: 0 0 14px 3px #ffd24a; }
+.sm-t.shine .sm-in { animation: smshine .9s ease-out; }
+@keyframes smshine { 40% { filter: brightness(1.8) saturate(1.3); } }
+.sm-grid.inst .sm-in { transition: none; }
+
+/* ===== v5: monedas en la reserva ===== */
+.coin, .coin.sp { background-color: transparent; background-size: contain; background-repeat: no-repeat; background-position: center; border: 0; box-shadow: none; filter: drop-shadow(0 1px 1px #000a); }
+.coin.sp { width: 20px; height: 20px; } .coin.sp.t-epico { filter: drop-shadow(0 0 4px #b266ff); } .coin.sp.t-raro { filter: drop-shadow(0 0 3px #4aa8ff); }
+.coin.used { background-color: transparent; opacity: .35; filter: grayscale(1) brightness(.6); }

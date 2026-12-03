@@ -139,7 +139,7 @@
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
   const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true] };
 
-  const ORO = { id: 0, type: "oro", name: "Oro", tier: "comun", cost: 0, emoji: "🪙",
+  const ORO = { id: 0, type: "oro", name: "Oro", tier: "comun", cost: 0, emoji: "🪙", image: "art/coin_0.svg", coin: "art/coinm_0.svg",
                 text: "Bájalo a tu reserva (1 por turno). Cada oro de la reserva paga 1 de coste por turno." };
 
   const OBJECTS = {};
@@ -148,7 +148,7 @@
                     image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" };
   }
   for (const [id, name, tier, emoji, effect, text] of GOLDS) {
-    OBJECTS[id] = { id, type: "oro", special: true, name, tier, cost: 0, emoji, effect, text };
+    OBJECTS[id] = { id, type: "oro", special: true, name, tier, cost: 0, emoji, effect, text, image: "art/coin_" + id + ".svg", coin: "art/coinm_" + id + ".svg" };
   }
   const TYPE_LABEL = { oro: "Oro", aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem" };
 

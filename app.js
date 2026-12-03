@@ -14,7 +14,7 @@
   const ICONS = { sword: "⚔️", shield: "🛡️", gold: "🪙", star: "⭐", castle: "🏰", grave: "🪦", tower: "🗼", pack: "🎁", home: "🏠", cards: "🃏", tools: "🛠️",
     practice: "🎯", crown: "👑", gem: "💎", lock: "🔒", check: "✓", spell: "📜", totem: "🚩", weapon: "🗡️", clock: "⏳", trophy: "🏆", skull: "💀", fire: "🔥", sparkle: "✨", pass: "🎖️", book: "📖",
     heal: "💚", ghost: "👻", hands: "🤝", sleep: "💤", sound: "🔊", mute: "🔇", clash: "💥", magic: "🔮", laurel: "🌿", rank: "🥇", random: "🎲" };
-  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
+  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
   function icon(name, cls) {
     if (ICON_FILES.has(name)) return h("span", { class: "ico svg " + (cls || ""), "data-ic": name, style: `-webkit-mask-image:url(icons/ui/${name}.svg);mask-image:url(icons/ui/${name}.svg)` });
     return h("span", { class: "ico " + (cls || "") }, ICONS[name] || name);
@@ -180,14 +180,14 @@
       info.append(h("div", { class: "race" }, C.ROLES[card.role].emoji + " " + card.raceLabel));
       if (card.credit && !opts.hideCredit) info.append(h("div", { class: "credit" }, card.credit));
       const s = opts.str != null ? opts.str : card.str;
-      if (opts.dual) {      // en la mesa: ataque y bloqueo siempre visibles
-        const mk = (k, iname, val) => {
-          const rel = val > card.str ? " up" : val < card.str ? " down" : "", pp = opts.pops && opts.pops[k];
-          return h("div", { class: "sn " + k + rel + (pp ? " pop " + pp.dir : ""), "data-k": k, "data-v": val, style: pp ? `animation-delay:-${pp.el}ms` + (pp.color ? `;--fl:${pp.color}` : "") : null },
-            h("span", { class: "ic" }, icon(iname)), h("b", null, val), val > card.str ? h("i", { class: "plus" }, "+") : null);
-        };
-        frame.append(h("div", { class: "sv" }, mk("atk", "sword", opts.dual.atk), mk("blk", "shield", opts.dual.blk)));
-      } else frame.append(h("div", { class: "str" + (s > card.str ? " up" : s < card.str ? " down" : "") }, s));
+      /* v5: ataque (círculo abajo a la derecha) y defensa/bloqueo (arriba a la derecha), como en Hearthstone */
+      const dv = opts.dual || { atk: s, blk: s };
+      const mk = (k, iname, val) => {
+        const rel = val > card.str ? " up" : val < card.str ? " down" : "", pp = opts.pops && opts.pops[k];
+        return h("div", { class: "sn " + k + rel + (pp ? " pop " + pp.dir : ""), "data-k": k, "data-v": val, style: pp ? `animation-delay:-${pp.el}ms` + (pp.color ? `;--fl:${pp.color}` : "") : null },
+          h("span", { class: "ic" }, icon(iname)), h("b", null, val), val > card.str ? h("i", { class: "plus" }, "+") : null);
+      };
+      frame.append(h("div", { class: "sv" + (opts.dual ? " dual" : "") }, mk("blk", "shield", dv.blk), mk("atk", "sword", dv.atk)));
       if (opts.broPlus > 0) frame.append(h("div", { class: "bro-plus", title: "Bonus de sinergia al entrar" }, "+" + opts.broPlus));
     } else {
       frame.append(h("div", { class: "tlab" }, C.TYPE_LABEL[card.type]));
@@ -232,6 +232,7 @@
   function closeModal(all) { const m = modalRoot(); if (all) m.replaceChildren(); else if (m.lastChild) m.lastChild.remove(); }
   function openOverlay(content, cls = "") {
     const ov = h("div", { class: "overlay " + cls }, content);
+    if (!(G && G.busy)) SFX.play("open");
     ov.addEventListener("click", e => { if (e.target === ov && !ov.dataset.sticky) ov.remove(); });
     modalRoot().append(ov);
     return ov;
@@ -412,6 +413,8 @@
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Música", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Orquestal de Scott Buckley")),
           h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Mecha de turno", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "75 s por turno; arde en los últimos 20 s")),
+          h("button", { class: "chip" + (S.timer === false ? "" : " on"), id: "home-timer", onclick: () => { S.timer = S.timer === false; save(); render(); } }, S.timer === false ? "Sin mecha" : [icon("clock"), " Mecha"])),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
           h("button", { class: "chip" + (S.vib === false ? "" : " on"), id: "home-vib", onclick: () => { S.vib = S.vib === false; save(); render(); haptic("medium"); } }, S.vib === false ? "Sin vibración" : "📳 Vibración")),
         h("div", { class: "chips", style: "padding:8px 0 0" }, Object.keys(SPEED_NAME).map(k =>
@@ -620,7 +623,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         ov.style.background = "radial-gradient(90% 55% at 50% 42%, #4a3406, #050309 75%)";
         const stg = root.querySelector(".stage-pack"); stg.classList.add("legend");
         stg.prepend(h("div", { class: "pk-rays" }), h("div", { class: "pk-aura" }));
-        SFX.play("gemdeep"); setTimeout(() => SFX.play("rumble", 1.2), 250);
+        SFX.play("gemdeep");
       }
       // el sobre se escala al ancho disponible (coordenadas internas fijas 220 x PK_H)
       const fit = () => { const s = Math.max(.7, Math.min(1.35, innerWidth * .66 / 220, (innerHeight - 330) / PK_H)); sc.style.transform = `scale(${s})`; pk.style.width = 220 * s + "px"; pk.style.height = PK_H * s + "px"; };
@@ -700,7 +703,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
       async function complete() {
         if (done) return; done = true; p = 1; L = 0; R = 1; showCut(); tg.on = false; hint.style.opacity = 0;
-        SFX.play("rip"); haptic("strong"); if (legend) { SFX.play("gemdeep"); SFX.play("thump"); }
+        SFX.play("rip"); haptic("strong"); if (legend) SFX.play("gemdeep");
         const burst = h("div", { class: "pk-burst" }); tilt.append(burst);
         anim2(burst, [{ opacity: 0, transform: "scaleY(.2)" }, { opacity: 1, transform: "scaleY(1)", offset: .3 }, { opacity: 0, transform: "scaleY(1.8)" }], 650);
         hole.remove(); zone.remove();
@@ -710,7 +713,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         anim2(body, [{ transform: "translateY(0) rotate(0)", opacity: 1 }, { transform: "translateY(480px) rotate(5deg)", opacity: 0 }], 520, "cubic-bezier(.5,0,.9,.4)");
         anim2(peek, [{ opacity: 1 }, { opacity: 0 }], 420);
         await fx(430); burst.remove(); closeUp();
-        stage2();
+        if (opts.stack > 10) summary(); else stage2();
       }
       /* la franja sale volando con rotación y gravedad simulada */
       function flyStrips() {
@@ -732,6 +735,59 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       }
       function anim2(el, kf, dur, easing = "ease-out") { if (RM || !el.animate) return Promise.resolve(); return el.animate(kf, { duration: dur, easing, fill: "forwards" }).finished.catch(() => { }); }
 
+      /* ---------- vista resumen (más de 10 sobres): grilla de miniaturas que se revelan en cascada, sin bloquear la interfaz ---------- */
+      function summary() {
+        const TCOL = { comun: "#9aa0b4", raro: "#3aa0ff", epico: "#b45cff", legendario: "#ffd24a" };
+        const tiles = items.map((it, i) => {
+          const c = it.card, ally = c.type === "aliado";
+          const art = h("div", { class: "sm-art" }, h("span", { class: "sm-fb" }, ally ? ((C.SOURCES[c.source] || {}).emoji || "🃏") : c.emoji));
+          if (c.image) { const im = imgFor(c); art.append(im); }
+          const front = h("div", { class: "sm-f sm-face" }, h("span", null, "SBT"));
+          const back = h("div", { class: "sm-b sm-face" }, art, h("div", { class: "sm-n" }, c.name),
+            it.count > 1 ? h("div", { class: "sm-c" }, "×" + it.count) : null, it.isNew && ally ? h("div", { class: "sm-new" }, "NUEVA") : null);
+          const t = h("div", { class: "sm-t t-" + c.tier, style: `--tc:${TCOL[c.tier] || "#9aa0b4"}` }, h("div", { class: "sm-in" }, front, back));
+          t.addEventListener("click", () => { if (t.classList.contains("on")) openCard(c); });
+          return { t, it, tier: c.tier, on: false };
+        });
+        const rare = items.filter(i => i.card.tier !== "comun").length, nuevas = items.filter(i => i.isNew && i.card.type === "aliado").length;
+        const counter = h("div", { class: "pk-count" }, `0 / ${items.length}`);
+        const dupLine = opts.dupInfo && opts.dupInfo.n ? h("div", { class: "dup-line" }, `♻️ Repetidas (${opts.dupInfo.n}) → +${opts.dupInfo.pts} SBT points`) : null;
+        const grid = h("div", { class: "sm-grid", id: "sum-grid" }, tiles.map(x => x.t));
+        const foot = h("div", { class: "foot" });
+        const btnSkip = h("button", { class: "btn ghost", id: "btn-skip-reveal", onclick: () => finishAll() }, "⏩ Saltar");
+        foot.append(btnSkip);
+        root.replaceChildren(h("h2", null, title), counter,
+          h("p", { class: "sub center", style: "margin:0 0 4px;font-size:12px" }, `${nuevas} aliado${nuevas === 1 ? "" : "s"} nuevo${nuevas === 1 ? "" : "s"} · ${rare} raras o mejores`), h("div", { class: "cards-stage" }, dupLine, grid), foot);
+        let next = 0, nextAt = 0, done = false, doneN = 0, startedTs = [], raf = 0;
+        const finish = () => {
+          if (done) return; done = true; cancelAnimationFrame(raf); counter.textContent = `${items.length} / ${items.length}`;
+          foot.replaceChildren(h("div", { style: "width:100%" },
+            ptsGain ? h("p", { class: "okmsg center", style: "margin:2px 0 8px" }, `Repetidas → +${ptsGain} SBT points`) : null,
+            h("button", { class: "btn gold block", id: "btn-pack-done", onclick: () => { ov.remove(); resolve(); } }, "¡Listo!")));
+        };
+        function flip(x, inst) {
+          if (x.on) return; x.on = true; x.t.classList.add("on"); doneN++;
+          if (inst) return;
+          if (x.tier !== "comun") { x.t.classList.add("shine"); SFX.play("reveal", x.tier); if (x.tier === "legendario" || x.tier === "epico") haptic("light"); }
+          else if (doneN % 3 === 0) SFX.play("flip");
+        }
+        function finishAll() { grid.classList.add("inst"); while (next < tiles.length) flip(tiles[next++], true); SFX.play("reveal", "epico"); finish(); }
+        function pump(now) {
+          if (done) return;
+          if (!ov.isConnected) return;
+          startedTs = startedTs.filter(ts => now - ts < 450);
+          let guard = 0;
+          while (next < tiles.length && now >= nextAt && startedTs.length < 12 && guard++ < 4) {      // tope de ~12 animaciones a la vez
+            const x = tiles[next++]; flip(x); startedTs.push(now);
+            nextAt = now + (x.tier === "comun" ? 28 : x.tier === "raro" ? 90 : 160);
+          }
+          counter.textContent = `${doneN} / ${items.length}`;
+          if (next >= tiles.length) return setTimeout(finish, 480);
+          raf = requestAnimationFrame(pump);
+        }
+        SFX.play("fan");
+        setTimeout(() => { if (!done) raf = requestAnimationFrame(pump); }, 450);
+      }
       /* ---------- cartas ---------- */
       function stage2() {
         const fan = items.length <= 8 && !opts.stack;
@@ -782,7 +838,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           if (skipAll) { /* sin anticipación */ }
           else if (tier === "legendario") { await legendary(r, auto); }
           else if (tier === "epico") {
-            SFX.play("thump"); SFX.play("rumble", .7);
+            SFX.play("gem");
             await anim2(r.slot, [{ transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.06)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-5px) scale(1.1)` }, { transform: `rotate(${r.angle || 0}deg) translateX(5px) scale(1.12)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-3px) scale(1.14)` }, { transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.1)` }], 800);
           } else if (tier === "raro") await fx(opts.stack ? 200 : 380);
           else await fx(opts.stack ? 30 : 90);
@@ -803,7 +859,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           const sp = h("div", { class: "spot" }, dark, rays, sc, flash, nm, hint2);
           ov.append(sp);
           anim2(dark, [{ opacity: 0 }, { opacity: .92 }], 500); anim2(rays, [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)" }], 1400);
-          SFX.play("thump"); await fx(550); SFX.play("thump"); SFX.play("rumble", 1.3);
+          SFX.play("gemdeep"); await fx(550);
           if (!RM) {
             sc.animate([{ transform: "translate(0,0) scale(1)" }, { transform: "translate(-3px,2px) scale(1.02)" }, { transform: "translate(4px,-3px) scale(1.04)" }, { transform: "translate(-6px,4px) scale(1.06)" },
               { transform: "translate(7px,-5px) scale(1.08)" }, { transform: "translate(-9px,6px) scale(1.1)" }, { transform: "translate(0,0) scale(1.12)" }], { duration: 1300, easing: "ease-in", fill: "forwards" });
@@ -828,7 +884,28 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         }
         async function revealAll() {
           btnAll.disabled = true; btnSkip.style.display = opts.stack ? "" : "none";
-          for (const r of slots) { if (!r.on) { r.slot.scrollIntoView({ block: "nearest", behavior: "auto" }); await reveal(r, true); if (!skipAll) await fx(opts.stack && r.it.card.tier === "comun" ? 90 : 260); } }
+          const queue = slots.filter(r => !r.on && !r.busy);
+          await new Promise(res => {
+            let active = 0, ceremony = false, lastStart = 0, tries = 0;
+            const gap = opts.stack ? 45 : 240;
+            const pump = now => {
+              if (!queue.length && active === 0) return res();
+              if (!ov.isConnected) return res();
+              if (skipAll) { while (queue.length) reveal(queue.shift(), true); }
+              else {
+                let guard = 0;
+                while (queue.length && !ceremony && active < 12 && now - lastStart >= gap && guard++ < 3) {
+                  const r = queue[0], t = r.it.card.tier, big = t === "epico" || t === "legendario";
+                  if (big && active > 0) break;                  // las ceremonias van solas
+                  queue.shift(); lastStart = now; active++; if (big) ceremony = true;
+                  const el = r.slot; if (guard === 1 && el.scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "auto" });
+                  reveal(r, true).finally(() => { active--; if (big) ceremony = false; });
+                }
+              }
+              requestAnimationFrame(pump);
+            };
+            requestAnimationFrame(pump);
+          });
           btnSkip.style.display = "none";
         }
       }
@@ -862,7 +939,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         list.length ? h("div", { class: "grid" }, list.slice(0, limit).map(x => {
           const el = cardEl(x.card, { count: x.count }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
         })) : h("div", { class: "empty" }, "No hay cartas con esos filtros."),
-        list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, "Ver más") : null);
+        list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, "Ver más") : "");
     }
     wrap.append(h("h1", { class: "title" }, "🃏 Colección"), filterBar(UI.f, () => { render(); }), body);
     draw();
@@ -1050,7 +1127,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas y tótems", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -1301,15 +1378,17 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     clang: [1, 2, 3, 4].map(i => "clang_" + i), alert: ["alert_1"], turn: ["turn_1"],
     swing: [1, 2, 3].map(i => "swing_" + i), blade: [1, 2, 3].map(i => "blade_" + i), metal: [1, 2, 3].map(i => "metal_" + i), stones: [1, 2, 3, 4].map(i => "stones_" + i),
     crack: [1, 2, 3].map(i => "crack_" + i), coins: [1, 2, 3, 4].map(i => "coins_" + i), unsheathe: [1, 2, 3].map(i => "unsheathe_" + i), spell: [1, 2, 3].map(i => "spell_" + i),
-    fire: ["fire_1"], gem: [1, 2, 3].map(i => "gem_" + i), ui: [1, 2, 3, 4].map(i => "ui_" + i) };
-  const FILEMAP = { draw: "card_slide", play: "card_place", gold: "coins", rip: "pack_open", takeout: "pack_takeout", shuffle: "shuffle", flip: "card_shove", fan: "card_fan",
-    castle: "stones", destroy: "crack", thud: "thud", block: "clang", hit: "hit", alert: "alert", turn: "turn",
-    swing: "swing", blade: "blade", metal: "metal", unsheathe: "unsheathe", talisman: "spell", fire: "fire", gem: "gem", click: "ui", coin: "coins" };
-  const FILEVOL = { click: .5, gold: .8, castle: .9, destroy: .85, swing: .7, blade: .85, metal: .85, stones: .9, spell: .8, gem: .85, unsheathe: .8, fire: .9 };
+    fire: ["fire_1"], fuse_start: ["fuse_start"], fuse_loop: ["fuse"], fuse_end: ["fuse_end"], drop: [1, 2, 3].map(i => "drop_" + i), heavy: [1, 2, 3].map(i => "heavy_" + i), castle: [1, 2, 3].map(i => "castle_" + i),
+    win: ["win_1"], win2: ["win_2"], lose: ["lose_1"], legend: ["legend_1"], open: ["open_1"], gem: [1, 2, 3].map(i => "gem_" + i), ui: [1, 2, 3, 4].map(i => "ui_" + i) };
+  const FILEMAP = { draw: "card_slide", gold: "coins", rip: "pack_open", takeout: "pack_takeout", shuffle: "shuffle", flip: "card_shove", fan: "card_fan",
+    castle: ["castle", "stones"], play: ["drop", "card_place"], heavy: "heavy", win: ["win", "win2"], lose: "lose", open: "open", destroy: "crack", thud: "thud", block: "clang", hit: "hit", alert: "alert", turn: "turn",
+    swing: "swing", blade: "blade", metal: "metal", unsheathe: "unsheathe", talisman: "spell", fire: "fire", fuse_start: "fuse_start", fuse_end: "fuse_end", gem: "gem", click: "ui", coin: "coins" };
+  const FILEVOL = { click: .5, gold: .8, castle: .9, destroy: .85, swing: .7, blade: .85, metal: .85, stones: .9, spell: .8, gem: .85, unsheathe: .8, fire: .9, fuse_start: .8, fuse_end: .9, heavy: .8, win: 1, lose: .95, open: .6, castle: .95 };
   const SFX = (() => {
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* Safari 17+ suena aunque esté en silencio */ }
     let ctx = null, master = null, verbIn = null, pink = null;
     const files = {};
+    let lastRevSnd = 0;
     const on = () => S.sound !== false;
     const rnd = (a, b) => a + Math.random() * (b - a);
     const curves = {};
@@ -1432,7 +1511,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       win: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * .14, .12, 1)); bell(1568, .6, .1, 1); grains(12, 1.2, { t: 0, type: "highpass", f: 6000, f2: 10000, v: .06, q: .5, wet: .5 }); drum(0, .3); },
       lose: () => { drum(0, .4); drum(.35, .35); nz({ dur: 1.1, type: "lowpass", f: 900, f2: 110, v: .22, a: .1, wet: .3 }); bell(311, .3, .06, 1); bell(262, .6, .06, 1); },
     };
-    const pickFile = grp => { const l = (SOUND_GROUPS[grp] || []).filter(n => files[n]); return l.length ? files[l[Math.floor(Math.random() * l.length)]] : null; };
+    const pickFile = grp => { if (Array.isArray(grp)) { for (const g of grp) { const b = pickFile(g); if (b) return b; } return null; } const l = (SOUND_GROUPS[grp] || []).filter(n => files[n]); return l.length ? files[l[Math.floor(Math.random() * l.length)]] : null; };
     function playBuf(b, o = {}) {
       const s = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime, v = (o.vol == null ? .9 : o.vol);
       s.buffer = b; s.playbackRate.value = o.rate || 1;
@@ -1456,18 +1535,37 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         try {
           if (!ensure()) return;
           if (ctx.state !== "running") resume();
-          if (name === "tearGrain" && grain(arg)) return;
-          if (name === "pop") { lib.pop(); return; }
-          if (name === "rip") { lib.pop(); const b = pickFile("pack_open"); if (b) return playBuf(b, { vol: .95 }); }
-          else if (name === "reveal" && (arg === "comun" || arg === "raro" || arg === "epico")) {
-            const b = pickFile(arg === "comun" ? "card_shove" : "gem");
-            if (b) { playBuf(b, { vol: .8 }); if (arg === "epico") { bell(880, .08, .09); bell(1175, .16, .07); } return; }
-            if (arg !== "epico") { if (arg === "raro") bell(1319, .05, .08); return; }
+          if ((name === "reveal" && arg !== "legendario") || name === "flip") { const nw = performance.now(); if (nw - lastRevSnd < 70) return; lastRevSnd = nw; }      // tope: 1 cada 70 ms
+          if (name === "tearGrain") { grain(arg); return; }                 // sin archivo, silencio (nada de síntesis)
+          if (name === "pop" || name === "thump" || name === "rumble") return;      // antes sintetizados: ahora solo archivos
+          if (name === "rip") { const b = pickFile("pack_open"); if (b) playBuf(b, { vol: .95 }); return; }
+          if (name === "reveal") {
+            const b = arg === "legendario" ? pickFile(["legend", "gem"]) : arg === "comun" ? pickFile(["card_slide", "card_place"]) : pickFile("gem");
+            if (b) playBuf(b, { vol: arg === "comun" ? .7 : .85 });
+            return;
           }
-          else if (name === "gemdeep") { const b = pickFile("gem"); if (b) return playBuf(b, { vol: 1, rate: .62, wet: .5 }); }
-          else if (FILEMAP[name] && name !== "rip") { const b = pickFile(FILEMAP[name]); if (b) return playBuf(b, { vol: FILEVOL[name] || .9, rate: name === "gold" || name === "click" ? rnd(.95, 1.08) : rnd(.97, 1.03) }); }
+          if (name === "flip") { const b = pickFile(["card_slide", "card_place"]); if (b) playBuf(b, { vol: .7 }); return; }
+          if (name === "gemdeep") { const b = pickFile(["legend", "gem"]); if (b) playBuf(b, { vol: 1, rate: .9, wet: .4 }); return; }
+          if (FILEMAP[name]) {
+            const b = pickFile(FILEMAP[name]);
+            if (b) { playBuf(b, { vol: FILEVOL[name] || .9, rate: name === "gold" || name === "click" ? rnd(.95, 1.08) : rnd(.97, 1.03) }); if (name === "block") { const hv = pickFile("heavy"); if (hv) playBuf(hv, { vol: .6 }); } return; }
+          }
           if (lib[name]) lib[name](arg);
         } catch (e) { /* sin audio */ }
+      },
+      /* sonido en bucle (la mecha): devuelve un "stop"; sin archivo no suena nada (nunca síntesis) */
+      loop(name) {
+        const noop = () => { };
+        try {
+          if (!on() || !ensure()) return noop;
+          const b = pickFile(name === "fuse" ? "fuse_loop" : name); if (!b) return noop;
+          if (ctx.state !== "running") resume();
+          const src = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime;
+          src.buffer = b; src.loop = true; g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(.55, T + .15);
+          src.connect(g); g.connect(master); src.start(T);
+          let stopped = false;
+          return () => { if (stopped) return; stopped = true; try { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + .12); src.stop(t + .15); } catch (e) { /* nada */ } };
+        } catch (e) { return noop; }
       },
       vibrate: haptic,
     };
@@ -1532,6 +1630,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
     SFX.play("shuffle");
+    Fuse.start();
     UI.screen = "game"; closeModal(true); render();
     $("#fx") && $("#fx").replaceChildren();
     renderGame();
@@ -1621,7 +1720,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .58 }, { transform: "translate(0,0) scale(1)" }], { duration: 750, easing: "ease-in-out" });
       await wait(340); if (G !== GG || G.skip) return;
       const mx = B ? (ar.cx + tr.cx) / 2 : tr.cx, my = B ? (ar.cy + tr.cy) / 2 : tr.cy;
-      if (B) { SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); shake(B); sparksAt(mx, my, "✨"); }
+      if (B) { SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); SFX.play("heavy"); shake(B); sparksAt(mx, my, "✨"); }
       else { SFX.play("castle"); haptic(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
       await pl;
     } else await wait(400);
@@ -1987,8 +2086,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const strip = pi => {
       const p = v.players[pi], gl = E.gold(v, pi), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
       const coinEls = p.reserve.map((inst, i) => { const sp = inst.card.special;
-        return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", title: sp ? inst.card.name : "Oro", onclick: sp ? () => openCard(inst.card) : null }, sp ? inst.card.emoji : null); });
-      for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used") }));
+        return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", style: `background-image:url("${inst.card.coin || "art/coinm_0.svg"}")`, title: sp ? inst.card.name : "Oro", onclick: sp ? () => openCard(inst.card) : null }, null); });
+      for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), style: 'background-image:url("art/coinm_0.svg")' }));
       const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
       if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
       const pct = Math.max(0, Math.min(100, p.castle.length / 30 * 100));
@@ -2362,6 +2461,78 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       return r;
     });
   }
+  /* ----- mecha de turno (estilo la cuerda de Hearthstone): 75 s por turno, se ve en los últimos 20 s ----- */
+  const TURN_MS = 75000, FUSE_MS = 20000;
+  const Fuse = (() => {
+    let raf = 0, last = 0, left = TURN_MS, key = "", cv = null, cx = null, parts = [], stopLoop = null, started = false, ended = false;
+    const counting = () => !!(G && S.timer !== false && G.g.active === 0 && G.g.phase !== "over" && !G.busy && !G.view && !document.hidden && !modalRoot().firstChild);
+    function ensureCv() {
+      if (cv) return;
+      cv = h("canvas", { id: "fuse", "aria-hidden": "true" }); document.body.append(cv); cx = cv.getContext("2d");
+    }
+    function hide() { if (cv) cv.style.opacity = 0; if (stopLoop) { stopLoop(); stopLoop = null; } }
+    function stopAll() { hide(); started = false; parts = []; cancelAnimationFrame(raf); raf = 0; if (cv) { cv.remove(); cv = null; cx = null; } }
+    function draw(rect, t) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(rect.width - 24), H = 56;
+      const w = Math.round(W * dpr), hh = Math.round(H * dpr);
+      if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+      cv.style.width = W + "px"; cv.style.height = H + "px"; cv.style.left = (rect.left + 12) + "px"; cv.style.top = (rect.top + rect.height / 2 - H / 2) + "px";
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+      const x0 = 8, x1 = W - 8, frac = Math.max(0, Math.min(1, left / FUSE_MS)), tip = x0 + (x1 - x0) * frac, y = H / 2;
+      // cuerda: base oscura, trenzado claro, brasa cerca de la punta
+      cx.lineCap = "round";
+      cx.strokeStyle = "#1a0f06"; cx.lineWidth = 7; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(tip, y); cx.stroke();
+      const gr = cx.createLinearGradient(x0, 0, tip, 0); gr.addColorStop(0, "#8a6a3a"); gr.addColorStop(Math.max(0, 1 - 26 / Math.max(30, tip - x0)), "#c9a566"); gr.addColorStop(1, "#ff9a2e");
+      cx.strokeStyle = gr; cx.lineWidth = 4.6; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(tip, y); cx.stroke();
+      cx.strokeStyle = "#2b1a0a99"; cx.lineWidth = 4.6; cx.setLineDash([2.2, 5]); cx.lineDashOffset = 0; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(tip, y); cx.stroke(); cx.setLineDash([]);
+      // chispa
+      const fl = 1 + Math.sin(t / 45) * .18 + Math.random() * .18, R = 15 * fl;
+      const g1 = cx.createRadialGradient(tip, y, 0, tip, y, R * 1.8); g1.addColorStop(0, "#fffbe0ff"); g1.addColorStop(.25, "#ffd24aee"); g1.addColorStop(.6, "#ff7a1a66"); g1.addColorStop(1, "#ff3b0000");
+      cx.fillStyle = g1; cx.beginPath(); cx.arc(tip, y, R * 1.8, 0, 7); cx.fill();
+      cx.save(); cx.translate(tip, y); cx.rotate(t / 260); cx.strokeStyle = "#fff6c8"; cx.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) { cx.rotate(Math.PI / 3); cx.beginPath(); cx.moveTo(3, 0); cx.lineTo(R * (i % 2 ? .85 : 1.25), 0); cx.stroke(); }
+      cx.restore();
+      cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(tip, y, 3.4, 0, 7); cx.fill();
+      // partículas
+      if (frac > 0 && !RM) for (let i = 0; i < 2; i++) parts.push({ x: tip, y, vx: (Math.random() - .3) * 70 + 10, vy: -Math.random() * 70 - 10, l: 1, d: .7 + Math.random() * .8, r: 1 + Math.random() * 1.6 });
+      for (const p of parts) {
+        p.l -= p.d * dtS; p.x += p.vx * dtS; p.y += p.vy * dtS; p.vy += 140 * dtS;
+        cx.globalAlpha = Math.max(0, p.l); cx.fillStyle = p.l > .55 ? "#ffe28a" : "#ff8a2a"; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill();
+      }
+      cx.globalAlpha = 1; parts = parts.filter(p => p.l > 0 && p.y < H + 6).slice(-60);
+    }
+    let dtS = .016;
+    function expire() {
+      ended = true; if (stopLoop) { stopLoop(); stopLoop = null; }
+      SFX.play("fuse_end"); haptic("medium");
+      dndStop(); G.mode = "main"; G.sel.clear(); G.pending = null;
+      toast("Se acabó el tiempo");
+      endMyTurn();
+    }
+    function frame(now) {
+      raf = 0;
+      if (!(UI.screen === "game" && G)) return stopAll();
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(250, now - (last || now)); last = now; dtS = dt / 1000;
+      const g = G.g;
+      if (g.active !== 0 || g.phase === "over") { key = ""; ended = false; left = TURN_MS; started = false; return hide(); }
+      const k = G.g.turn + ":" + G.g.active;
+      if (k !== key) { key = k; left = TURN_MS; started = false; ended = false; hide(); }
+      if (S.timer === false || ended) return hide();
+      if (counting()) {
+        left -= dt;
+        if (left <= 0) { left = 0; return expire(); }
+      } else if (stopLoop) { stopLoop(); stopLoop = null; }
+      if (left > FUSE_MS) return hide();
+      const sc = document.querySelector(".sanct"); if (!sc) return hide();
+      ensureCv();
+      if (!started) { started = true; SFX.play("fuse_start"); haptic("soft"); }
+      if (counting() && !stopLoop) stopLoop = SFX.loop("fuse");
+      cv.style.opacity = 1; cv.classList.toggle("urgent", left < 6000);
+      draw(sc.getBoundingClientRect(), now);
+    }
+    return { start() { last = 0; if (!raf) raf = requestAnimationFrame(frame); }, stop: stopAll, left: () => left, force(ms) { left = ms; } };
+  })();
   function endMyTurn() {
     const g = G.g;
     G.rivalStart = g.log.length;
@@ -2526,7 +2697,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {
     const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });

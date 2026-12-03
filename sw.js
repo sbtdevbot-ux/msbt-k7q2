@@ -1,13 +1,14 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v10";
+const VERSION = "mitos-sbt-v11";
 const RUNTIME = "mitos-sbt-img-v1";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "cards.js", "catalog.js", "engine.js",
   "data/cards_data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
   "art/logo.webp", "art/sobre_normal.webp", "art/sobre_epico.webp", "art/sobre_legendario.webp", "art/reverso.jpg", "art/fondo.jpg",
   "icons/ui/book.svg", "icons/ui/cards.svg", "icons/ui/castle.svg", "icons/ui/check.svg", "icons/ui/clash.svg", "icons/ui/clock.svg", "icons/ui/crown.svg", "icons/ui/fire.svg", "icons/ui/gem.svg", "icons/ui/ghost.svg", "icons/ui/gold.svg", "icons/ui/grave.svg", "icons/ui/hands.svg", "icons/ui/heal.svg", "icons/ui/home.svg", "icons/ui/laurel.svg", "icons/ui/lock.svg", "icons/ui/magic.svg", "icons/ui/mute.svg", "icons/ui/pack.svg", "icons/ui/pass.svg", "icons/ui/practice.svg", "icons/ui/random.svg", "icons/ui/rank.svg", "icons/ui/shield.svg", "icons/ui/skull.svg", "icons/ui/sleep.svg", "icons/ui/sound.svg", "icons/ui/sparkle.svg", "icons/ui/spell.svg", "icons/ui/star.svg", "icons/ui/sword.svg", "icons/ui/tools.svg", "icons/ui/totem.svg", "icons/ui/tower.svg", "icons/ui/trophy.svg", "icons/ui/weapon.svg",
+  "icons/ui/g_anime.svg", "icons/ui/g_clan.svg", "icons/ui/g_cosmere.svg", "icons/ui/g_guerrero.svg", "icons/ui/g_lol.svg", "icons/ui/g_muralla.svg", "icons/ui/g_sabio.svg", "icons/ui/g_sanador.svg", "art/coin_0.svg", "art/coin_131.svg", "art/coin_132.svg", "art/coin_133.svg", "art/coin_134.svg", "art/coin_135.svg", "art/coin_136.svg", "art/coin_137.svg", "art/coin_138.svg", "art/coinm_0.svg", "art/coinm_131.svg", "art/coinm_132.svg", "art/coinm_133.svg", "art/coinm_134.svg", "art/coinm_135.svg", "art/coinm_136.svg", "art/coinm_137.svg", "art/coinm_138.svg", "sounds/drop_1.m4a", "sounds/drop_2.m4a", "sounds/drop_3.m4a", "sounds/heavy_1.m4a", "sounds/heavy_2.m4a", "sounds/heavy_3.m4a", "sounds/castle_1.m4a", "sounds/castle_2.m4a", "sounds/castle_3.m4a", "sounds/win_1.m4a", "sounds/win_2.m4a", "sounds/lose_1.m4a", "sounds/legend_1.m4a", "sounds/fuse_start.m4a", "sounds/fuse.m4a", "sounds/open_1.m4a", "sounds/ui_1.m4a", "sounds/ui_2.m4a", "sounds/ui_3.m4a", "sounds/ui_4.m4a",
   "fonts/Cinzel-Bold.woff", "fonts/Cinzel-Black.woff", "fonts/AlegreyaSans-Regular.woff", "fonts/AlegreyaSans-Medium.woff", "fonts/AlegreyaSans-Bold.woff", "fonts/AlegreyaSans-Italic.woff",
 ];
 
