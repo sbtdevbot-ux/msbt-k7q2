@@ -125,6 +125,56 @@
     "cos:Roshar":             { name: "Juramentos",         emoji: "⚡", text: "Cuando un aliado de Roshar sobrevive a un choque, gana +1 permanente (máx. +2)." },
     "cos:Nalthis":            { name: "Aliento",            emoji: "🌈", text: "Cuando entra un aliado de Nalthis, devuelve 1 carta de tu cementerio al castillo." },
   };
+  /* Arquetipos: tipos que cruzan las tres franquicias (como las razas de Mitos y Leyendas: Dragón, Sombra…).
+     Se reconocen por el nombre, la skin, el campeón, la serie o el mundo. Una carta puede tener más de uno. */
+  const ARCHETYPES = {
+    sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: con 2 o más Sombra en juego, cada vez que cae uno de tus aliados Sombra el rival bota 1 carta.",
+      kw: /\b(shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
+    relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: con 2 o más Relámpago en juego, tus aliados Relámpago entran listos para atacar.",
+      kw: /\b(storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
+    dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: con 2 o más Dragón en juego, tus aliados Dragón tienen +1 al atacar. La Convocatoria también cuenta a los Dragón.",
+      kw: /\b(dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
+    hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: con 2 o más Hielo en juego, tus aliados Hielo tienen +1 al bloquear.",
+      kw: /\b(ice|frost\w*|snow\w*|winter|glacial|cryo\w*|freez\w*|frozen|todoroki|esdeath|fullbuster|rukia|hitsugaya|aokiji|kuzan|lissandra|anivia|ashe|sejuani|nunu|braum|trundle)\b/i },
+    estelar:   { name: "Estelar",    emoji: "✨", text: "Constelación: con 2 o más Estelar en juego, al bajar un aliado Estelar robas 1 carta (una vez por turno).",
+      kw: /\b(star\w*|cosmic|celestial|dawnbringer|arcana|astral|galax\w*|sunlight|zoe|taric|leona|diana|pantheon|soraka|sailor moon|usagi|stardust|hoid|frieren|gurren lagann)\b/i },
+    mecha:     { name: "Mecha",      emoji: "🤖", text: "Sobrecarga: con 2 o más Mecha en juego, tus armas cuestan 1 menos y tus aliados Mecha con arma tienen +1.",
+      kw: /\b(mecha|mech|project|pulsefire|battlecast|arcade|cyber\w*|robot\w*|android|program|gundam|evangelion|shinji|asuka|ayanami|elric|genos|alphonse|wax|wayne|marasi|hextech|fullmetal alchemist|code geass)\b/i },
+    academia:  { name: "Academia",   emoji: "🎓", text: "Compañeros de clase: tus aliados Academia tienen +1 por cada otro aliado Academia en juego (hasta +2).",
+      kw: /\b(academy|academia|school|student|classroom|haikyu\w*|midoriya|bakugo|all might|koro|nagisa|kageyama|kuroko)\b/i },
+  };
+  /* Alomancia (Scadrial): cada alomante quema un metal con su propio efecto. Los Nacidos de la Bruma queman todos. */
+  const METALS = {
+    acero:    { name: "Acero",    emoji: "🔩", who: "Lanzamonedas", text: "+1 al atacar." },
+    peltre:   { name: "Peltre",   emoji: "💪", who: "Violento",     text: "+1 al atacar y al bloquear." },
+    estano:   { name: "Estaño",   emoji: "👁️", who: "Ojo de estaño", text: "+1 al bloquear." },
+    laton:    { name: "Latón",    emoji: "😌", who: "Aplacador",    text: "Si tienes otro alomante en juego, los aliados rivales tienen -1 al atacar." },
+    bronce:   { name: "Bronce",   emoji: "🔔", who: "Buscador",     text: "Al entrar, robas 1 carta." },
+    bendaleo: { name: "Bendaleo", emoji: "⏩", who: "Deslizador",   text: "Entra listo para atacar." },
+    cadmio:   { name: "Cadmio",   emoji: "⏳", who: "Pulsador",     text: "Al entrar, el rival bota 1 carta." },
+    nacido:   { name: "Todos los metales", emoji: "🌫️", who: "Nacido de la Bruma",
+                text: "Quema todos los metales: entra listo, +1 al atacar y al bloquear, y +1 más por cada otro alomante tuyo en juego (hasta +2)." },
+  };
+  const ALLOMANCY = {   // id de la carta del Cosmere → metal (nunca cambiar los ids)
+    5000001: "nacido", 5000003: "nacido", 5000004: "nacido", 5000005: "nacido", 5000008: "nacido", 5000009: "nacido",
+    5000010: "nacido", 5000013: "nacido", 5000011: "estano", 5000012: "bronce", 5000014: "laton", 5000015: "peltre",
+    5000018: "acero", 5000019: "acero", 5000020: "bendaleo", 5000021: "cadmio",
+  };
+  const metalOf = card => (card && ALLOMANCY[card.id]) || null;
+  /* Feruquimia (Sazed, el Lord Legislador, Wax): cada turno que no ataca guarda 1 de fuerza (máx. 3) y la libera toda en su próximo choque. */
+  const FERUCHEMY = { 5000006: 1, 5000007: 1, 5000008: 1, 5000009: 1, 5000018: 1, 5000019: 1 };
+  const FERU_TEXT = "Feruquimia: cada turno en que no ataca guarda 1 de fuerza (hasta 3) y la libera toda en su próximo choque.";
+
+  const _arch = new Map();
+  function archetypesOf(card) {
+    if (!card || card.type !== "aliado") return [];
+    const key = card.id + "|" + card.name;
+    if (_arch.has(key)) return _arch.get(key);
+    const txt = [card.name, card.extra, card.raceLabel].filter(Boolean).join(" ");
+    const out = Object.keys(ARCHETYPES).filter(k => ARCHETYPES[k].kw.test(txt));
+    _arch.set(key, out); return out;
+  }
+
   const SYNERGY_TEXT = {
     escolta: "Escolta: con un Tanque y un Soporte en juego, tus Tanques tienen +1 al bloquear.",
     lanza: "Punta de lanza: con un Daño y un Tanque en juego, tus Daños tienen +1 al atacar.",
@@ -134,6 +184,9 @@
     hermandad: "Hermandad: +1 con otro aliado del mismo anime, región o mundo; +2 con dos o más.",
     formacion: "Formación: si tienes un Daño, un Tanque y un Soporte en juego, todos tus aliados tienen +1.",
     aura: "Aura legendaria: cada Legendario da +1 a los otros aliados de su mismo grupo.",
+    convocatoria: "Convocatoria: un aliado Épico o Legendario cuesta 1 menos por cada aliado de su mismo anime, región, mundo o arquetipo que tengas en juego (hasta -2, mínimo 1).",
+    estampida: "Estampida: el segundo aliado (o más) del mismo anime, región o mundo que bajas en un turno entra listo para atacar.",
+    llamado: "Llamado: al entrar un Legendario, busca en tu castillo un aliado de su mismo anime, región, mundo o arquetipo y lo pone en tu mano.",
   };
 
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
@@ -164,7 +217,7 @@
   };
 
   const api = { RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL, FRANCHISE, SYNERGY_TEXT, IDENTITIES,
-                makeAlly, hash };
+                ARCHETYPES, archetypesOf, METALS, ALLOMANCY, metalOf, FERUCHEMY, FERU_TEXT, makeAlly, hash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_CARDS = api;
 })(typeof window !== "undefined" ? window : globalThis);

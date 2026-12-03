@@ -103,7 +103,7 @@
   /* suma XP por un evento ("tower_win", "pack_open"...) y devuelve {n, before, after} para mostrar la barra */
   function awardXp(ev, arg) {
     ensurePass();
-    const f = E.PASS_XP_GAIN[ev]; if (!f) return { n: 0, before: E.passLevel(S.pass), after: E.passLevel(S.pass), xp0: S.pass.xp, xp1: S.pass.xp };
+    const f = ev === "mission" ? (n => n) : E.PASS_XP_GAIN[ev]; if (!f) return { n: 0, before: E.passLevel(S.pass), after: E.passLevel(S.pass), xp0: S.pass.xp, xp1: S.pass.xp };
     const n = f(arg), xp0 = S.pass.xp, before = E.passLevel(S.pass);
     S.pass = E.passAddXp(S.pass, n); save();
     return { n: S.pass.xp - xp0, before, after: E.passLevel(S.pass), xp0, xp1: S.pass.xp };
@@ -140,6 +140,7 @@
     const out = list.filter(x => (!f.src || (x.card.type === "aliado" && x.card.source === f.src)) &&
       (!f.tier || x.card.tier === f.tier) && (!f.type || x.card.type === f.type) &&
       (!f.role || (x.card.type === "aliado" && x.card.role === f.role)) &&
+      (!f.arch || C.archetypesOf(x.card).includes(f.arch)) &&
       (!f.dup || x.count > 1) && (!q || norm(x.card.name).includes(q)));
     const tierOrd = x => C.RARITIES[x.card.tier].order, isA = x => x.card.type === "aliado" ? 0 : 1;
     const byName = (a, b) => a.card.name.localeCompare(b.card.name, "es");
@@ -185,9 +186,16 @@
     if (pic && !IMG_BAD.has(pic)) { art.append(imgFor({ image: pic }, opts.lazy)); if (IMG_OK.has(pic)) art.classList.add("ok"); } else art.classList.add("err");
     frame.append(art, h("div", { class: "shade" }));
     if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, h("b", null, cn))); }
-    const info = h("div", { class: "info" }, h("div", { class: "name" }, card.name));
+    // Nombres largos: el paréntesis pasa a una segunda línea chica y la letra se achica para que no se salga de la carta
+    const nm = /^(.*?)\s*\((.+)\)\s*$/.exec(card.name), main = nm ? nm[1] : card.name;
+    const longest = Math.max(...main.split(/\s+/).map(w => w.length));
+    const nmCls = "name" + (main.length > 22 || longest > 12 ? " nm-xl" : main.length > 14 || longest > 9 ? " nm-l" : "");
+    const info = h("div", { class: "info" }, h("div", { class: nmCls, title: card.name }, main, nm ? h("small", { class: "nm-sub" }, nm[2]) : null));
     if (isAlly) {
-      frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, icon(ABIL_ICON[a])))));
+      frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, icon(ABIL_ICON[a]))),
+        C.archetypesOf(card).map(k => h("i", { class: "arch", title: C.ARCHETYPES[k].name, "data-noicon": "" }, C.ARCHETYPES[k].emoji)),
+        C.FERUCHEMY[card.id] ? h("i", { class: "arch metal", title: "Feruquimista", "data-noicon": "" }, "🧠") : null,
+        C.metalOf(card) ? h("i", { class: "arch metal", title: C.METALS[C.metalOf(card)].who, "data-noicon": "" }, C.METALS[C.metalOf(card)].emoji) : null));
       info.append(h("div", { class: "race" }, C.ROLES[card.role].emoji + " " + card.raceLabel));
       if (card.credit && !opts.hideCredit) info.append(h("div", { class: "credit" }, card.credit));
       const s = opts.str != null ? opts.str : card.str;
@@ -267,6 +275,13 @@
       d.append(h("div", { class: "muted" }, `Coste ${card.cost} · Fuerza ${card.str} · ${card.raceLabel}`));
       if (card.extra) d.append(h("div", { class: "muted" }, card.extra));
       for (const a of card.abil) d.append(h("div", { class: "ab" }, icon(ABIL_ICON[a]), " ", h("b", null, C.ABILITIES[a].name), ": ", C.ABILITIES[a].text));
+      if (C.FERUCHEMY[card.id]) { const [n, ...r] = C.FERU_TEXT.split(":"); d.append(h("div", { class: "ab" }, "🧠 ", h("b", null, n), ": ", r.join(":").trim())); }
+      if (C.metalOf(card)) { const M = C.METALS[C.metalOf(card)]; d.append(h("div", { class: "ab" }, M.emoji + " ", h("b", null, `Alomancia · ${M.who} (${M.name})`), ": ", M.text)); }
+      for (const k of C.archetypesOf(card)) { const A = C.ARCHETYPES[k], [n, ...r] = A.text.split(":"); d.append(h("div", { class: "ab" }, A.emoji + " ", h("b", null, `Arquetipo ${A.name} · ${n}`), ": ", r.join(":").trim())); }
+      const inv = (e, k) => { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); d.append(h("div", { class: "ab" }, e + " ", h("b", null, n), ": ", r.join(":").trim())); };
+      if (card.tier === "epico" || card.tier === "legendario") inv("🐉", "convocatoria");
+      if (card.tier === "legendario") inv("📯", "llamado");
+      inv("🐎", "estampida");
       d.append(h("div", { class: "ab" }, "🤝 ", h("b", null, "Hermandad"), `: ${C.ABILITIES.hermandad.text}`));
       if (o.live) for (const l of o.live) d.append(h("div", { class: "ab" }, l));
       d.append(h("div", { class: "cr" }, "🖼️ " + (card.credit || "Sin crédito")));
@@ -459,6 +474,7 @@
         h("div", { class: "err" }, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
         h("button", { class: "btn sm gold", onclick: () => go("deck") }, "Arreglar mazo")),
       homePlaques(chk, packs),
+      missionsPanel(),
       h("div", { class: "panel settings", style: "margin-top:14px" },
         h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate")),
         h("div", { class: "chips", style: "padding:6px 0 4px" }, Object.keys(SPEED_NAME).map(k =>
@@ -493,6 +509,7 @@
       h("div", { class: "zone" }, `${info.zone.emoji} ${info.zone.name}`),
       h("h2", null, info.boss ? `👹 Piso ${S.floor} · Jefe` : `Piso ${S.floor}`),
       h("div", { class: "muted" }, info.boss ? td.name.replace(/^.*Jefe: /, "Jefe: ") : "Rival de la zona"),
+      info.theme ? h("div", { class: "muted", "data-noicon": "" }, `Mazo ${themeName(info.theme)}${info.boss ? "" : " (en parte)"} · ${info.theme === "alomancia" ? "🌫️" : C.ARCHETYPES[info.theme].emoji}`) : null,
       h("div", { class: "muted", style: "font-size:12px" }, info.aiLevel >= 2 ? "🔥 Rival agresivo" : "Rival tranquilo"),
       h("div", { style: "margin-top:8px;font-size:13px;font-weight:700" }, "Premio al ganar:"), rewardChips(info),
       h("button", { class: "btn gold block", id: "btn-fight", style: "min-height:56px;font-size:18px", onclick: () => startGame("tower", S.floor) }, "⚔️ Combatir"),
@@ -555,6 +572,7 @@
   async function openPack(kind, count = 1) {
     count = Math.min(count, S.packs[kind]);
     if (count < 1) return;
+    missionAdd("packs3", count);
     const ov = spinLoader(count > 1 ? `Abriendo ${count} sobres…` : "Abriendo sobre…");
     ov.dataset.sticky = "1";
     const slots = [];
@@ -1009,11 +1027,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("div", { class: "chips cf-chips" },
         ...Object.entries(C.SOURCES).map(([k, x]) => mk(`${x.emoji} ${SRC_SHORT[k] || x.name}`, "src", k)), sep(),
         ...Object.entries({ aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem", oro: "Oro" }).map(([t, l]) => mk(l, "type", t))),
+      h("div", { class: "chips cf-chips", "data-noicon": "" }, ...Object.entries(C.ARCHETYPES).map(([k, A]) => mk(`${A.emoji} ${A.name}`, "arch", k))),
       h("div", { class: "cf-foot" }, count,
-        h("button", { class: "cf-clear", id: "coll-clear", onclick: () => { for (const k of ["q", "src", "tier", "type", "role", "dup"]) f[k] = null; search.value = ""; sync(); limit = 60; draw(); } }, "Limpiar filtros")));
+        h("button", { class: "cf-clear", id: "coll-clear", onclick: () => { for (const k of ["q", "src", "tier", "type", "role", "dup", "arch"]) f[k] = null; search.value = ""; sync(); limit = 60; draw(); } }, "Limpiar filtros")));
     function draw() {
       const list = ownedList(f, false);
-      const active = ["q", "src", "tier", "type", "role", "dup"].some(k => f[k]);
+      const active = ["q", "src", "tier", "type", "role", "dup", "arch"].some(k => f[k]);
       count.replaceChildren(h("b", null, fmt(list.length)), ` de ${fmt(total)} cartas`);
       bar.querySelector("#coll-clear").style.visibility = active ? "visible" : "hidden";
       body.replaceChildren(
@@ -1029,13 +1048,52 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* ---------------------------------------------------------------- Mazo */
+  function deckCurve(cards, golds) {      // curva de costes: ayuda a que el mazo no quede caro
+    const play = cards.filter(c => c.type !== "oro"), bins = [0, 0, 0, 0, 0], lab = ["0-1", "2", "3", "4", "5+"];
+    for (const c of play) bins[Math.min(4, Math.max(0, (c.cost || 0) - 1))]++;
+    const avg = play.length ? play.reduce((t, c) => t + (c.cost || 0), 0) / play.length : 0, mx = Math.max(1, ...bins);
+    const tip = !play.length ? "" : avg > 3.2 ? "Tu mazo es caro: suma cartas de coste 1-2 para jugar desde el principio." :
+      avg < 1.6 ? "Mazo muy barato: aguanta poco al final; mete algún épico o legendario." : "Buena curva ✓";
+    return h("div", { class: "curve" },
+      h("div", { class: "cv-bars" }, bins.map((n, i) => h("div", { class: "cv-col" }, h("small", null, n || ""), h("i", { style: `height:${Math.round(100 * n / mx)}%` }), h("span", null, lab[i])))),
+      h("div", { class: "cv-info" }, h("b", null, `Coste promedio ${avg.toFixed(1)}`), h("small", null, `${golds} oros en el mazo · partes con 1 oro en reserva`), h("small", { class: avg > 3.2 ? "bad" : "" }, tip)));
+  }
+  /* Mazos guardados: hasta 5 (por ejemplo tu mazo Dragón y tu mazo Sombra) */
+  const SLOTS_MAX = 5;
+  function ensureSlots() {
+    if (!Array.isArray(S.deckSlots) || !S.deckSlots.length) S.deckSlots = [{ name: "Mazo 1", deck: S.deck.slice() }];
+    if (!(S.slot >= 0 && S.slot < S.deckSlots.length)) S.slot = 0;
+    S.deckSlots[S.slot].deck = S.deck.slice();        // el mazo activo siempre queda guardado en su espacio
+  }
+  function deckSlotsBar() {
+    ensureSlots();
+    const bar = h("div", { class: "chips slots", "data-noicon": "" },
+      S.deckSlots.map((sl, i) => h("button", { class: "chip" + (i === S.slot ? " on" : ""), onclick: () => {
+        if (i === S.slot) return renameSlot(i);
+        S.deckSlots[S.slot].deck = S.deck.slice(); S.slot = i; S.deck = S.deckSlots[i].deck.slice(); save(); SFX.play("shuffle"); toast(`Mazo: ${sl.name}`); render();
+      } }, (i === S.slot ? "✏️ " : "") + sl.name)),
+      S.deckSlots.length < SLOTS_MAX ? h("button", { class: "chip", id: "btn-slot-new", onclick: () => {
+        S.deckSlots[S.slot].deck = S.deck.slice(); S.deckSlots.push({ name: "Mazo " + (S.deckSlots.length + 1), deck: [] });
+        S.slot = S.deckSlots.length - 1; S.deck = []; save(); toast("Mazo nuevo vacío: arma uno o usa ✨ Armar automático"); render();
+      } }, "＋ Nuevo") : null);
+    return bar;
+  }
+  function renameSlot(i) {
+    const inp = h("input", { class: "cf-q", value: S.deckSlots[i].name, maxlength: "20", style: "width:100%;margin:10px 0" });
+    const ov = openOverlay(h("div", { class: "sheet", style: "max-width:340px" }, h("h3", null, "Nombre del mazo"), inp,
+      h("div", { class: "row", style: "gap:8px" },
+        S.deckSlots.length > 1 ? h("button", { class: "btn red", onclick: () => { S.deckSlots.splice(i, 1); S.slot = 0; S.deck = S.deckSlots[0].deck.slice(); save(); ov.remove(); render(); } }, "Borrar") : null,
+        h("button", { class: "btn gold grow", onclick: () => { S.deckSlots[i].name = (inp.value || "").trim().slice(0, 20) || S.deckSlots[i].name; save(); ov.remove(); render(); } }, "Guardar"))));
+    setTimeout(() => inp.focus(), 50);
+  }
   function screenDeck() {
     const cards = deckCards(), chk = E.validateDeck(cards), nonGold = cards.filter(c => c.type !== "oro").length, spec = cards.length - nonGold;
-    const wrap = h("div", null, h("h1", { class: "title" }, "🛠️ Tu mazo"));
+    const wrap = h("div", null, h("h1", { class: "title" }, "🛠️ Tu mazo"), deckSlotsBar());
     wrap.append(h("div", { class: "counter", id: "deck-counter" },
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/20 cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = 30`),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/20 cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = ${E.DECK_SIZE}`),
         chk.ok ? h("span", { class: "okmsg" }, "Listo ✓") : null),
       h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / 20 * 100)}%` }))));
+    wrap.append(deckCurve(cards, spec + chk.gold));
     if (!chk.ok) wrap.append(h("div", { id: "deck-errors", style: "margin-top:8px" }, chk.errors.map(e => h("div", { class: "err" }, "⚠️ " + e))));
     wrap.append(h("div", { class: "row", style: "margin:10px 0" },
       h("button", { class: "btn gold grow", id: "btn-auto", onclick: () => { autoBuild(); toast("Mazo armado automáticamente"); render(); } }, "✨ Armar automático"),
@@ -1120,6 +1178,56 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       setTimeout(() => { boot.classList.add("out"); setTimeout(() => boot.remove(), 450); }, Math.max(350, 1300 - (performance.now() - t0)));
     });
   }
+  /* ---------------------------------------------------------------- Misiones del día (v7) */
+  const MISSIONS = {
+    win:    { t: "Gana 1 partida", goal: 1, pts: 150, xp: 40, e: "🏆" },
+    wins3:  { t: "Gana 3 partidas", goal: 3, pts: 300, xp: 80, e: "🏆" },
+    tower:  { t: "Gana 2 pisos de la Torre", goal: 2, pts: 250, xp: 60, e: "🗼" },
+    arch3:  { t: "Ten 3 aliados de un mismo arquetipo en la mesa", goal: 1, pts: 200, xp: 50, e: "🐉" },
+    kill5:  { t: "Destruye 5 aliados rivales", goal: 5, pts: 200, xp: 50, e: "⚔️" },
+    talis3: { t: "Usa 3 talismanes", goal: 3, pts: 150, xp: 40, e: "📜" },
+    packs3: { t: "Abre 3 sobres", goal: 3, pts: 120, xp: 30, e: "🎁" },
+    legend: { t: "Baja un aliado Legendario", goal: 1, pts: 150, xp: 40, e: "👑" },
+    metal:  { t: "Baja a un alomante o feruquimista", goal: 1, pts: 150, xp: 40, e: "🌫️" },
+    props:  { t: "Toca 6 adornos de la mesa", goal: 6, pts: 80, xp: 20, e: "🕯️" },
+  };
+  function ensureMissions() {
+    const d = today();
+    if (S.missions && S.missions.date === d) return S.missions;
+    const keys = Object.keys(MISSIONS); let x = 0; for (const ch of d) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+    const pick = []; while (pick.length < 3) { x = (x * 1103515245 + 12345) >>> 0; const k = keys[x % keys.length]; if (!pick.includes(k)) pick.push(k); }
+    S.missions = { date: d, list: pick.map(id => ({ id, prog: 0, claimed: false })) }; save();
+    return S.missions;
+  }
+  function missionAdd(id, n = 1, setMax) {
+    const M = ensureMissions(), m = M.list.find(x => x.id === id); if (!m || m.claimed) return;
+    const goal = MISSIONS[id].goal, before = m.prog;
+    m.prog = Math.min(goal, setMax != null ? Math.max(m.prog, setMax) : m.prog + n);
+    if (m.prog !== before) { save(); if (m.prog >= goal && before < goal) toast(`${MISSIONS[id].e} ¡Misión lista! ${MISSIONS[id].t}`); }
+  }
+  function missionsWatchBoard(g) {       // se llama al dibujar la partida
+    const p = g.players[0]; if (!p) return;
+    const cnt = {}; for (const a of p.allies) for (const k of C.archetypesOf(a.card)) cnt[k] = (cnt[k] || 0) + 1;
+    if (Object.values(cnt).some(n => n >= 3)) missionAdd("arch3", 0, 1);
+    if (p.allies.some(a => a.card.tier === "legendario")) missionAdd("legend", 0, 1);
+    if (p.allies.some(a => C.metalOf(a.card) || C.FERUCHEMY[a.card.id])) missionAdd("metal", 0, 1);
+  }
+  function missionsPanel() {
+    const M = ensureMissions();
+    return h("div", { class: "panel missions", id: "home-missions", "data-noicon": "" },
+      h("div", { class: "row" }, h("b", { class: "grow", style: "font-family:Cinzel,serif" }, "📜 Misiones del día"), h("small", { class: "muted" }, "Cambian a medianoche")),
+      M.list.map(m => {
+        const d = MISSIONS[m.id], ok = m.prog >= d.goal;
+        return h("div", { class: "ms" + (ok && !m.claimed ? " ready" : "") + (m.claimed ? " done" : "") },
+          h("span", { class: "ms-e" }, d.e),
+          h("div", { class: "grow" }, h("div", { class: "ms-t" }, d.t), h("div", { class: "meter" }, h("i", { style: `width:${100 * m.prog / d.goal}%` })),
+            h("small", { class: "muted" }, `${m.prog}/${d.goal} · ⭐ ${d.pts} y ${d.xp} XP del pase`)),
+          m.claimed ? h("span", { class: "ms-ok" }, "✓") : !ok ? h("span", { class: "ms-wait" }, `${Math.round(100 * m.prog / d.goal)}%`) : h("button", { class: "btn sm gold", onclick: () => {
+            m.claimed = true; S.points += d.pts; awardXp("mission", d.xp); save(); SFX.play("coin"); confetti(); toast(`+${d.pts} SBT points y +${d.xp} XP`); render();
+          } }, ok ? "Reclamar" : "…"));
+      }));
+  }
+
   /* ---------------------------------------------------------------- Mesas (v7) */
   // Se compran con SBT points o se ganan en el pase. Cada una tiene dos adornos que reaccionan al tocarlos.
   const MESAS = {
@@ -1210,6 +1318,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       PROPST.seq = PROPST.seq.concat(side).slice(-4);
       if (PROPST.seq.join("") === "llrl") { PROPST.seq = []; ozzySecret(game); return; }
       const n = PROPST.n[id] = (PROPST.n[id] || 0) + 1;
+      missionAdd("props");
       b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
       haptic("soft");
       const r = b.getBoundingClientRect();
@@ -1412,8 +1521,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* ---------------------------------------------------------------- Créditos y reglas */
   function rulesList() {
     return h("ul", { class: "rules" },
-      h("li", null, "🏰 Tu mazo de 30 cartas es tu ", h("b", null, "castillo"), ". El daño bota cartas del castillo. Pierdes si tu castillo queda en 0 o si debes robar y no quedan cartas."),
-      h("li", null, "✋ Empiezas con 6 cartas en mano (siempre con al menos 1 oro). Robas 1 al inicio de tu turno; quien parte no roba en su primer turno. Al terminar el turno puedes tener máximo 8 cartas."),
+      h("li", null, "🏰 Tu mazo de 35 cartas es tu ", h("b", null, "castillo"), ". El daño bota cartas del castillo. Pierdes si tu castillo queda en 0 o si debes robar y no quedan cartas."),
+      h("li", null, "✋ Empiezas con 6 cartas en mano (siempre con al menos 1 oro) y 1 oro ya puesto en tu reserva. Robas 1 al inicio de tu turno; quien parte no roba en su primer turno y quien juega segundo roba 2 en el suyo. Al terminar el turno puedes tener máximo 8 cartas."),
       h("li", null, "🪙 ", h("b", null, "Oro"), ": bajas 1 por turno a tu reserva. Cada oro de la reserva paga 1 de coste por turno."),
       h("li", null, "✨ ", h("b", null, "Aliados"), ": entran cansados 💤 y no atacan ese turno (salvo los de Furia). Máximo 6 en juego."),
       h("li", null, "⚔️ ", h("b", null, "Guerra"), ": eliges los atacantes una vez por turno. El rival asigna un bloqueador por atacante. Si hay bloqueo, gana el de mayor fuerza y el otro va al cementerio; si empatan, mueren los dos. Si no hay bloqueo, la fuerza del atacante es daño al castillo."),
@@ -1427,6 +1536,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const item = (emoji, name, text) => h("div", { class: "syn-item" }, h("b", null, `${emoji} ${name}`), h("span", null, text));
     wrap.append(h("h3", null, "Generales"));
     for (const k of ["hermandad", "aura", "formacion", "escolta", "lanza", "maestro", "multiverso", "protagonista"]) if (C.SYNERGY_TEXT[k]) { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); wrap.append(item("🔗", n, r.join(":").trim())); }
+    wrap.append(h("h3", null, "Invocación (como en Mitos y Leyendas)"));
+    for (const [k, e] of [["convocatoria", "🐉"], ["estampida", "🐎"], ["llamado", "📯"]]) { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); wrap.append(item(e, n, r.join(":").trim())); }
+    wrap.append(h("h3", null, "Alomancia · los metales de Scadrial"));
+    for (const M of Object.values(C.METALS)) wrap.append(item(M.emoji, `${M.who} · ${M.name}`, M.text));
+    { const [n, ...r] = C.FERU_TEXT.split(":"); wrap.append(item("🧠", n + " (Sazed, el Lord Legislador y Wax)", r.join(":").trim())); }
+    wrap.append(h("h3", null, "Arquetipos · mezclan anime, LoL y Cosmere (2 o más en juego)"));
+    for (const A of Object.values(C.ARCHETYPES)) { const [n, ...r] = A.text.split(":"); wrap.append(item(A.emoji, `${A.name} · ${n}`, r.join(":").trim())); }
     wrap.append(h("h3", null, "Franquicias (3 o más aliados en juego)"));
     for (const [src, f] of Object.entries(C.FRANCHISE)) wrap.append(item(C.SOURCES[src].emoji, f.name, f.text));
     const groups = { lol: "League of Legends (región)", cosmere: "Cosmere (mundo)" };
@@ -1961,8 +2077,28 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     UI.screen = "game"; closeModal(true); render();
     $("#fx") && $("#fx").replaceChildren();
     renderGame();
-    if (g.active === 1) { G.rivalStart = 0; banner("Turno del rival"); runBurst(() => E.aiTurn(g, 1)); }
-    else { setTicker(); banner("Tu turno"); }
+    const go2 = () => {
+      if (g.active === 1) { G.rivalStart = 0; banner("Turno del rival"); runBurst(() => E.aiTurn(g, 1)); }
+      else { setTicker(); banner("Tu turno"); }
+    };
+    if (info.theme && info.boss) toast(`${info.zone.emoji} El jefe juega un mazo ${themeName(info.theme)}`);
+    mulliganPrompt(go2);
+  }
+  function themeName(k) { return k === "alomancia" ? "de Alomancia" : C.ARCHETYPES[k] ? C.ARCHETYPES[k].name : k; }
+  function mulliganPrompt(next) {     // Mulligan: puedes cambiar tu mano una vez al empezar
+    const g = G.g, hand = g.players[0].hand;
+    const row = () => h("div", { class: "mull-hand" }, hand.map(x => cardEl(x.card, { compact: true })));
+    let rowEl = row();
+    const done = () => { ov.remove(); renderGame(); next(); };
+    const ov = openOverlay(h("div", { class: "sheet center mull", "data-noicon": "" },
+      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, "¿Te gusta? Puedes cambiarla una vez (vuelve al castillo y robas otra)."), rowEl,
+      h("div", { class: "row", style: "gap:10px;margin-top:12px" },
+        h("button", { class: "btn ghost grow", id: "btn-mull", onclick: e => {
+          const r = E.mulligan(g, 0); if (!r.ok) return toast(r.reason);
+          SFX.play("shuffle"); const nr = row(); rowEl.replaceWith(nr); rowEl = nr; e.currentTarget.disabled = true; e.currentTarget.textContent = "Mano cambiada";
+        } }, "🔄 Cambiar mano"),
+        h("button", { class: "btn gold grow", id: "btn-keep", onclick: done }, "¡A jugar!"))));
+    ov.dataset.sticky = "1";
   }
   const liveView = () => G.view || G.g;
   function setTicker(text) {
@@ -2266,7 +2402,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const m = e.text.match(EM);
     return { icon: m ? m[1] : "•", text: m ? e.text.slice(m[0].length) : e.text, head: false };
   }
-  const SPECIAL_LOG = /(Espíritu de protagonista|Corazón de Hielo|Juramentos|Hambre del Vacío|Niebla Negra|Saqueo|Equilibrio|Aliento|Nakama)/;
+  const SPECIAL_LOG = /(Feruquimia: .* libera|Nacido de la Bruma|Bendaleo|Bronce|Cadmio|Maldición|Velocidad del rayo|Constelación|Espíritu de protagonista|Corazón de Hielo|Juramentos|Hambre del Vacío|Niebla Negra|Saqueo|Equilibrio|Aliento|Nakama|Estampida|Llamado)/;
   const logCls = e => (e.who === 0 ? "w0" : e.who === 1 ? "w1" : "wn") + (SPECIAL_LOG.test(e.text) ? " spl" : "");
   function histStrip() {
     const log = G.g.log, upto = G.logShown != null ? G.logShown : log.length;
@@ -2354,6 +2490,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const oldHand = view.querySelector(".hand");
     if (oldHand) G.handScroll = oldHand.scrollLeft;
     G.svNew = {}; G.links = []; G.pops = G.pops || {}; G.synNew = new Set(); G.synFlash = false;
+    try { missionsWatchBoard(g); } catch (e) { }
     const mine = v.players[0];
     const live = !G.view;
     const myTurn = live && v.active === 0 && v.phase === "main" && !G.busy;
@@ -2380,6 +2517,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       }
       if (prev && ((bd.atk.hermandad || 0) > (prev.bd.atk.hermandad || 0) || (bd.atk.aura || 0) > (prev.bd.atk.aura || 0))) G.links.push({ pi, race: a.card.race });
       const el = cardEl(a.card, { compact: true, dual: { atk: atkV, blk: blkV }, pops, hideCredit: true, extra: a.sick ? "sick" : "" });
+      if (a.store) el.querySelector(".cf").append(h("div", { class: "feru-badge", title: "Fuerza guardada (Feruquimia)", "data-noicon": "" }, "🧠+" + a.store));
       const cf = el.firstChild;
       el.dataset.race = a.card.race;
       if (pi === 1 && live && G.mode === "block" && attackers.includes(iid)) {
@@ -2418,7 +2556,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), role: "button", onclick: () => openCard(C.ORO), style: 'background-image:url("art/coinm_0.svg")' }));
       const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
       if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
-      const pct = Math.max(0, Math.min(100, p.castle.length / 30 * 100));
+      const pct = Math.max(0, Math.min(100, p.castle.length / E.DECK_SIZE * 100));
       const backs = pi === 1 ? h("div", { class: "backs", title: "Mano del rival" }, Array.from({ length: Math.min(p.hand.length, 8) }, () => h("i"))) : null;
       const last = p.cem.length ? p.cem[p.cem.length - 1] : null;
       const grave = h("button", { class: "pile grave" + (last ? "" : " empty"), title: "Cementerio", "data-cem": pi, onclick: () => openGraveyard(pi) },
@@ -2962,6 +3100,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       }
       save();
     }
+    if (won) { missionAdd("win"); missionAdd("wins3"); if (G.kind === "tower") missionAdd("tower"); }
+    { const g = G.g; missionAdd("kill5", g.players[1].cem.filter(x => x.card.type === "aliado").length);
+      missionAdd("talis3", g.players[0].cem.filter(x => x.card.type === "talisman").length); }
     G.rewarded = { won, list, xp: xpAll };
     return G.rewarded;
   }

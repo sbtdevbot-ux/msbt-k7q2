@@ -1241,3 +1241,38 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .loader.spin .ld-sky { opacity: .28; }
 /* imágenes ya cargadas: sin fundido ni brillo de carga al redibujar */
 .card .art img.inst, .sm-art img.inst, .pl-mine img.inst { transition: none; }
+/* arquetipos en la cara de la carta */
+.card .abils i.arch { background: #000a; border: 1px solid var(--fl, #d8b56a99); font-style: normal; display: grid; place-items: center; font-size: 7.5cqw; }
+.card.compact .abils i.arch { font-size: 9cqw; }
+.card .abils i.metal { border-color: #b9c4d0; background: radial-gradient(circle at 35% 30%, #5a6070, #14161e); box-shadow: 0 0 1.5cqw #cfd8e6aa; }
+/* curva de costes del mazo */
+.curve { display: flex; gap: 12px; align-items: stretch; margin-top: 10px; padding: 10px; border-radius: 12px; background: #0006; border: 1px solid var(--line); }
+.cv-bars { display: flex; gap: 6px; align-items: flex-end; height: 64px; flex: none; }
+.cv-col { width: 22px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.cv-col i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #ffe08a, #c9962a); }
+.cv-col small { font-size: 10px; color: var(--dim); } .cv-col span { font-size: 10px; color: var(--dim); font-weight: 800; }
+.cv-info { display: flex; flex-direction: column; gap: 2px; justify-content: center; min-width: 0; }
+.cv-info b { font-size: 14px; } .cv-info small { font-size: 12px; color: var(--dim); line-height: 1.25; } .cv-info small.bad { color: #ffb02e; }
+/* mulligan */
+.sheet.mull { max-width: 420px; }
+.mull-hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.mull-hand .card { width: 100%; }
+.feru-badge { position: absolute; z-index: 6; left: 50%; top: 40%; transform: translateX(-50%); font-size: 11cqw; font-weight: 900; color: #fff; padding: .5cqw 3cqw; border-radius: 6cqw;
+  background: #2a1a4acc; border: 1px solid #c9a6ff; box-shadow: 0 0 3cqw #b266ff; white-space: nowrap; }
+/* misiones del día */
+.panel.missions { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ms { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: #0005; border: 1px solid var(--line); }
+.ms.ready { border-color: var(--gold); box-shadow: 0 0 12px #ffd24a55; } .ms.done { opacity: .55; }
+.ms-e { font-size: 22px; } .ms-t { font-weight: 800; font-size: 13px; line-height: 1.2; } .ms .meter { margin: 4px 0 2px; height: 6px; }
+.ms small { font-size: 11px; } .ms-ok { color: #7dffa9; font-weight: 900; font-size: 18px; padding: 0 8px; } .ms .btn { min-width: 84px; }
+/* nombres que no se salen de la carta */
+.card .info { min-width: 0; overflow: hidden; }
+.card .name { overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+.card .name.nm-l { font-size: 8cqw; } .card .name.nm-xl { font-size: 6.8cqw; }
+.card.compact .name.nm-l { font-size: 9cqw; } .card.compact .name.nm-xl { font-size: 7.8cqw; }
+.card .name .nm-sub { display: block; font-family: "Alegreya Sans", sans-serif; font-weight: 700; font-size: .62em; opacity: .85; letter-spacing: 0; line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.compact .name .nm-sub { display: none; }
+.card.compact .name { -webkit-line-clamp: 2; }
+.ms-wait { min-width: 52px; text-align: center; font-weight: 900; color: var(--dim); font-size: 13px; }
+.slots { margin: -4px 0 10px; }
