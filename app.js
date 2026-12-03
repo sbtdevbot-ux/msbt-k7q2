@@ -1748,6 +1748,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!fxOn()) return;
     const a = $("#app").getBoundingClientRect(), big = cardEl(card, { big: true, hideCredit: true });
     const e = spawn("spellbig", big, a.width / 2, a.height * 0.4); e.style.width = "170px";
+    { const v = VX(); if (v) { v.spell(a.width / 2, a.height * 0.4, card.type === "talisman" ? "estelar" : "academia"); camShake(4, 250); } }
     await anim(e, [{ transform: "scale(.3) rotate(-8deg)", opacity: 0 }, { transform: "scale(1.12) rotate(2deg)", opacity: 1, offset: .3 }, { transform: "scale(1) rotate(0)", opacity: 1, offset: .85 }, { transform: "scale(1.02)", opacity: 1 }], { duration: 1150 });
     const tgt = document.querySelector(`#sanct .sps.${pi === 0 ? "me" : "foe"} .mini:last-child`) || $("#sanct");
     if (tgt) {
@@ -1760,6 +1761,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!fxOn()) return;
     const a = $("#app").getBoundingClientRect();
     const e = spawn("flash", [h("div", { class: "fe" }, emoji), caption ? h("div", { class: "fc" }, caption) : null], a.width / 2, a.height * 0.42);
+    { const v = VX(); if (v) { v.flare(a.width / 2, a.height * 0.42, { pal: "estelar", r: 150, life: .6 }); v.sparks(a.width / 2, a.height * 0.42, { pal: "estelar", n: 22, speed: 380, gravity: 0 }); } }
     await anim(e, [{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: .35 }, { transform: "scale(1)", opacity: 1, offset: .75 }, { transform: "scale(1.1)", opacity: 0 }], { duration: 950 });
     e.remove();
   }
@@ -1768,6 +1770,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (/^(Tu turno|Turno del rival)$/.test(text)) SFX.play("turn");
     const a = $("#app").getBoundingClientRect();
     const e = spawn("banner", [h("div", { class: "bt" }, text), sub ? h("div", { class: "bs" }, sub) : null], a.width / 2, a.height * 0.3);
+    { const v = VX(); if (v) { const pk = /rival|atacar/i.test(text) ? "sangre" : "academia"; v.flare(a.width / 2, a.height * 0.3, { pal: pk, r: 130, life: .5, a: .7 });
+      v.sparks(a.width / 2, a.height * 0.3, { pal: pk, n: 14, speed: 420, angle: 0, spread: .35, gravity: 0, life: .7 }); v.sparks(a.width / 2, a.height * 0.3, { pal: pk, n: 14, speed: 420, angle: Math.PI, spread: .35, gravity: 0, life: .7 }); } }
     await anim(e, [{ transform: "scale(.5)", opacity: 0 }, { transform: "scale(1.05)", opacity: 1, offset: .22 }, { transform: "scale(1)", opacity: 1, offset: .8 }, { transform: "scale(1.15)", opacity: 0 }], { duration: 1000 });
     e.remove();
   }
@@ -2153,7 +2157,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       t = setTimeout(done, ms * mult()); G.skipFns.add(done);
     });
   }
-  function skipAnim() { if (!G) return; G.skip = true; for (const f of [...G.skipFns]) f(); }
+  function skipAnim() { if (!G) return; G.skip = true; if (window.VFX) window.VFX.clear(); for (const f of [...G.skipFns]) f(); }
   function showView(v, n) {
     G.view = v; if (n != null) G.logShown = n;
     if (!G.skip) renderGame(true);
@@ -2179,15 +2183,30 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return { atkSide, items };
   }
 
-  async function destroyEl(el, pi) {
+  /* color de los efectos según la carta: primero su arquetipo (dragón = fuego, hielo, relámpago...), si no su rol */
+  function palOf(card) {
+    if (!card) return "dano";
+    const ar = C.archetypesOf ? C.archetypesOf(card) : [];
+    return ar[0] || card.role || "dano";
+  }
+  const VX = () => (window.VFX && fxOn()) ? window.VFX : null;
+  const camShake = (p, ms) => { const v = VX(); if (v) v.shake($("#view"), p, ms); };
+  /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
+  async function destroyEl(el, pi, card) {
     if (!el) return;
     SFX.play("destroy");
-    const c = cemEl(pi), r = rel(el), t = c ? rel(c) : { cx: r.cx, cy: r.cy };
-    const crack = spawn("crack", "", r.cx, r.cy, `width:${r.w}px;height:${r.h}px`);
-    anim(crack, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 600 }).then(() => crack.remove());
-    await anim(el, [{ transform: "translate(0,0) rotate(0) scale(1)", opacity: 1 },
-      { transform: "translate(0,0) rotate(-6deg) scale(1.05)", opacity: 1, offset: .25 },
-      { transform: `translate(${t.cx - r.cx}px,${t.cy - r.cy}px) rotate(18deg) scale(.15)`, opacity: 0 }], { duration: 650, easing: "ease-in" });
+    await anim(el, [{ transform: "scale(1) rotate(0)", filter: "brightness(1)" }, { transform: "scale(1.06) rotate(-3deg)", filter: "brightness(1.6) saturate(.4)", offset: .5 },
+      { transform: "scale(1.08) rotate(2deg)", filter: "brightness(3) saturate(0)" }], { duration: 260, easing: "ease-in" });
+    const v = VX();
+    if (v) { v.death(el, { pal: card && palOf(card) === "hielo" ? "hielo" : card && palOf(card) === "sombra" ? "sombra" : "fuego" }); camShake(5, 260); }
+    el.style.visibility = "hidden";
+    const c = cemEl(pi);
+    if (c && v) {         // un alma de luz vuela al cementerio
+      const r = rel(el), t = rel(c), orb = spawn("soul", "", r.cx, r.cy);
+      anim(orb, [{ transform: "translate(0,0) scale(.4)", opacity: 0 }, { transform: "translate(0,-30px) scale(1.2)", opacity: 1, offset: .3 },
+        { transform: `translate(${t.cx - r.cx}px,${t.cy - r.cy}px) scale(.5)`, opacity: .9 }], { duration: 700, easing: "cubic-bezier(.5,0,.6,1)" }).then(() => { orb.remove(); v.flare(t.cx, t.cy, { pal: "sombra", r: 40 }); });
+    }
+    await wait(380);
   }
 
   /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
@@ -2206,24 +2225,44 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     }
     if (specials.some(x => /Espíritu de protagonista|Corazón de Hielo/.test(x))) { SFX.play("talisman"); await wait(900); if (G !== GG || G.skip) return; }
     const T = B || castleEl(di);
-    let pl = Promise.resolve();
     if (A && T) {
-      const ar = rel(A), tr = rel(T), f = B ? .72 : .85, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
-      A.style.zIndex = 10; SFX.play("swing");
-      pl = anim(A, [{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .45 },
-        { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: .58 }, { transform: "translate(0,0) scale(1)" }], { duration: 750, easing: "ease-in-out" });
-      await wait(340); if (G !== GG || G.skip) return;
-      const mx = B ? (ar.cx + tr.cx) / 2 : tr.cx, my = B ? (ar.cy + tr.cy) / 2 : tr.cy;
-      if (B) { SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); SFX.play("heavy"); shake(B); sparksAt(mx, my, "✨"); }
-      else { SFX.play("castle"); haptic(di === 0 ? 70 : 0); shake(T); sparksAt(mx, my, "💥"); floatText(`−${as}`, T, "dmg"); T.classList.add("hit"); }
-      await pl;
+      const ar = rel(A), tr = rel(T), f = B ? .74 : .86, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
+      const dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, pk = palOf(it.att.card), v = VX(), m = mult();
+      A.style.zIndex = 10;
+      // 1) carga: la carta se echa hacia atrás, se inclina y brilla
+      A.classList.add("charging");
+      await anim(A, [{ transform: "translate(0,0) scale(1) rotate(0)" }, { transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }], { duration: 260, easing: "cubic-bezier(.3,0,.4,1)" });
+      if (G !== GG || G.skip) { A.classList.remove("charging"); return; }
+      // 2) embestida rápida con estela de luz
+      SFX.play("swing");
+      const stop = v ? v.trail(A, { pal: pk }) : () => { };
+      await anim(A, [{ transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }, { transform: `translate(${dx}px,${dy}px) scale(1.2) rotate(0)` }], { duration: 170, easing: "cubic-bezier(.6,0,1,.6)" });
+      stop();
+      if (G !== GG || G.skip) { A.classList.remove("charging"); A.style.transform = ""; return; }
+      // 3) impacto: congelado de un instante, tajo, chispas, onda, temblor
+      const ix = B ? ar.cx + dx + ux * ar.w * .25 : tr.cx, iy = B ? ar.cy + dy + uy * ar.h * .3 : tr.cy;
+      if (B) {
+        SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); SFX.play("heavy");
+        if (v) { v.impact(ix, iy, { pal: pk, power: as, angle: Math.atan2(uy, ux) }); v.screenFlash("#fff", .18, 140); }
+        camShake(Math.min(16, 5 + as * 1.3), 360);
+        anim(B, [{ transform: "translate(0,0) rotate(0)", filter: "brightness(1)" }, { transform: `translate(${ux * 14}px,${uy * 14}px) rotate(${ux > 0 ? 5 : -5}deg)`, filter: "brightness(2.4)", offset: .2 },
+          { transform: `translate(${ux * 6}px,${uy * 6}px) rotate(${ux > 0 ? -2 : 2}deg)`, filter: "brightness(1.2)", offset: .55 }, { transform: "translate(0,0) rotate(0)", filter: "brightness(1)" }], { duration: 460, easing: "ease-out" });
+      } else {
+        SFX.play("castle"); haptic(di === 0 ? 70 : 0);
+        if (v) { v.castleHit(ix, iy, { power: as }); if (di === 0) v.vignette(); else v.screenFlash("#ffb070", .2, 180); }
+        camShake(Math.min(20, 7 + as * 1.6), 480); T.classList.add("hit"); floatText(`−${as}`, T, "dmg");
+      }
+      await new Promise(r => setTimeout(r, 90 * m));          // hit-stop
+      // 4) vuelve a su lugar con rebote
+      A.classList.remove("charging");
+      await anim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.2)` }, { transform: `translate(${dx * .55}px,${dy * .55}px) scale(1.1)`, offset: .3 }, { transform: "translate(0,0) scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.3,1.2)" });
     } else await wait(400);
     if (G !== GG || G.skip) return;
     if (!it.blk) { tickerSet(`💥 Golpe directo: −${as} al castillo`); showView(adjust(view, di, acc + as)); await wait(500); return; }
     const aDie = deaths.includes(attName), bDie = deaths.includes(blkName);
     tickerSet(aDie && bDie ? `🤝 Empate: caen ${attName} y ${blkName}` : bDie ? `💀 ${attName} (${as}) destruye a ${blkName} (${bs})`
       : aDie ? `💀 ${blkName} (${bs}) destruye a ${attName} (${as})` : "Nadie cae");
-    await Promise.all([aDie ? destroyEl(A, it.atkSide) : null, bDie ? destroyEl(B, di) : null]);
+    await Promise.all([aDie ? destroyEl(A, it.atkSide, it.att.card) : null, bDie ? destroyEl(B, di, it.blk.card) : null]);
     if (G !== GG) return;
     showView(adjust(post || view, di, acc), logs.last);
     if (!G.skip) { if (aDie) pulse(cemEl(it.atkSide)); if (bDie) pulse(cemEl(di)); }
@@ -2236,7 +2275,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return Object.assign({}, v, { players });
   }
   async function combat(frames, i, plan, startView) {
-    const GG = G, di = other(plan.atkSide);
+    const GG = G, di = other(plan.atkSide), ownWas = G.own;
+    G.own = false;          // los combates se ven a velocidad normal aunque el ataque sea tuyo (es lo más vistoso del juego)
+    try { return await combatRun(frames, i, plan, startView, GG, di); } finally { if (G === GG) G.own = ownWas; }
+  }
+  async function combatRun(frames, i, plan, startView, GG, di) {
     let cur = startView, acc = 0;
     for (const it of plan.items) {
       if (G !== GG) return i;
@@ -2269,7 +2312,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const n = +(dmgFrame.text.match(/bota (\d+)/) || [0, 0])[1];
       if (fxOn()) {
         SFX.play("castle"); haptic(di === 0 ? 120 : 0);
-        const c = castleEl(di); if (c) { c.classList.add("hit"); shake(c); if (!acc) floatText(`−${n}`, c, "dmg"); }
+        const c = castleEl(di); if (c) { c.classList.add("hit"); shake(c); if (!acc) { floatText(`−${n}`, c, "dmg"); const v = VX(), r = rel(c); if (v) { v.castleHit(r.cx, r.cy, { power: n }); if (di === 0) v.vignette(); } camShake(Math.min(20, 6 + n * 1.5), 480); } }
       }
       await wait(800);
     } else if (dmgFrame) { tickerSet("🛡️ Sin daño al castillo"); await wait(600); }
@@ -2325,7 +2368,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         if (G.plan && !G.plan.begin && G.plan.items.length) i = await combat(frames, i, G.plan, v);
       } else if (/^☠️/.test(t)) {
         const name = t.replace(/^☠️ /, "").replace(/ va al cementerio$/, ""), hit = findAllyByName(pv, name);
-        if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi);
+        if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi, hit.a.card);
         showView(v, f.logN);
         if (hit && fxOn()) pulse(cemEl(hit.pi));
         await wait(600);
@@ -2334,12 +2377,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         const n = +(t.match(/bota (\d+)/) || [0, 0])[1], pi = f.who;
         if (fxOn() && pi != null) {
           SFX.play("castle"); haptic(pi === 0 ? 120 : 0);
-          const c = castleEl(pi); if (c) { c.classList.add("hit"); shake(c); floatText(`−${n}`, c, "dmg"); }
+          const c = castleEl(pi); if (c) { c.classList.add("hit"); shake(c); floatText(`−${n}`, c, "dmg"); const v = VX(), r = rel(c); if (v) { v.castleHit(r.cx, r.cy, { power: n }); if (pi === 0) v.vignette(); } camShake(Math.min(20, 6 + n * 1.5), 480); }
         }
         await wait(1100);
       } else if (/^💚/.test(t)) {
         showView(v, f.logN);
-        if (fxOn()) { SFX.play("heal"); floatText("💚", castleEl(f.who), "heal"); }
+        if (fxOn()) { SFX.play("heal"); const c = castleEl(f.who); floatText("💚", c, "heal"); const v = VX(); if (v && c) { const r = rel(c); v.heal(r.cx, r.cy); } }
         await wait(900);
       } else if (/^🕯️/.test(t)) {
         showView(v, f.logN); SFX.play("talisman"); await wait(900);
@@ -2379,7 +2422,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const e = spawn("coinfx", "🪙", from.x, from.y);
     anim(e, [{ transform: "scale(.6) rotate(0)", opacity: 0 }, { transform: "scale(1.4) rotate(120deg)", opacity: 1, offset: .25 },
       { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.8) rotate(360deg)`, opacity: 1, offset: .9 },
-      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.5)`, opacity: 0 }], { duration: 900, easing: "ease-in-out" }).then(() => e.remove());
+      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.5)`, opacity: 0 }], { duration: 900, easing: "ease-in-out" }).then(() => { e.remove(); const v = VX(); if (v) v.coin(tr.cx, tr.cy); });
     pulse(tgt);
   }
   function fxSummon(pi, pv, v) {
@@ -2389,9 +2432,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const el = boardEl(a.inst.iid); if (!el) continue;
       const r = rel(el), ap = $("#app").getBoundingClientRect();
       const sy = pi === 0 ? ap.height - 90 : 30, sx = ap.width / 2;
-      anim(el, [{ transform: `translate(${sx - r.cx}px,${sy - r.cy}px) scale(.6)`, opacity: 0 }, { transform: "translate(0,-12px) scale(1.18)", opacity: 1, offset: .6 },
-        { transform: "translate(0,3px) scale(.96)", offset: .8 }, { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: 750, easing: "ease-out" });
-      glowAt(el, "#ffd24a");
+      const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), v = VX();
+      // cae desde arriba, golpea la mesa y se asienta; el círculo rúnico y la columna de luz salen de abajo
+      anim(el, [{ transform: `translate(${(sx - r.cx) * .3}px,${-120}px) scale(${legend ? 1.7 : 1.4}) rotateX(35deg)`, opacity: 0, filter: "brightness(3)" },
+        { transform: "translate(0,-8px) scale(1.12)", opacity: 1, filter: "brightness(1.8)", offset: .45 },
+        { transform: "translate(0,4px) scale(.94)", filter: "brightness(1.1)", offset: .62 }, { transform: "translate(0,-2px) scale(1.03)", offset: .8 },
+        { transform: "translate(0,0) scale(1)", opacity: 1, filter: "brightness(1)" }], { duration: legend ? 1000 : 760, easing: "cubic-bezier(.3,.7,.4,1)" });
+      if (v) { v.summon(el, { pal: pk, legend, epic }); setTimeout(() => camShake(legend ? 12 : epic ? 7 : 3, legend ? 520 : 300), (legend ? 450 : 340) * mult()); if (legend) v.screenFlash("#ffe7a0", .3, 300); }
+      else glowAt(el, "#ffd24a");
+      if (legend) callout(el, "★ LEGENDARIA ★");
     }
   }
 
