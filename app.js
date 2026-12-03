@@ -182,7 +182,8 @@
     const art = h("div", { class: "art" });
     if (isAlly) art.append(h("span", { class: "fb" }, ICON_FILES.has("g_" + card.source) ? icon("g_" + card.source) : "🃏"));
     else art.append(h("span", { class: "fb" }, card.emoji));
-    const pic = card.type === "oro" && GOLD_ART[card.id] ? GOLD_ART[card.id] : card.image;
+    // El oro básico usa la moneda redonda (coinm_*.svg, fondo transparente); coin_*.svg trae un recuadro oscuro detrás
+    const pic = card.type === "oro" ? (GOLD_ART[card.id] || card.coin || "art/coinm_0.svg") : card.image;
     if (pic && !IMG_BAD.has(pic)) { art.append(imgFor({ image: pic }, opts.lazy)); if (IMG_OK.has(pic)) art.classList.add("ok"); } else art.classList.add("err");
     frame.append(art, h("div", { class: "shade" }));
     if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, h("b", null, cn))); }
@@ -191,6 +192,10 @@
     const longest = Math.max(...main.split(/\s+/).map(w => w.length));
     const nmCls = "name" + (main.length > 22 || longest > 12 ? " nm-xl" : main.length > 14 || longest > 9 ? " nm-l" : "");
     const info = h("div", { class: "info" }, h("div", { class: nmCls, title: card.name }, main, nm ? h("small", { class: "nm-sub" }, nm[2]) : null));
+    if (isAlly) {
+      const ar = C.archetypesOf(card).map(k => C.ARCHETYPES[k].emoji + " " + C.ARCHETYPES[k].name);
+      info.append(h("div", { class: "ribbon", "data-noicon": "" }, ar.concat(card.raceLabel ? [card.raceLabel] : []).join(" · ")));
+    }
     if (isAlly) {
       frame.append(h("div", { class: "abils" }, card.abil.map(a => h("i", { title: C.ABILITIES[a].name }, icon(ABIL_ICON[a]))),
         C.archetypesOf(card).map(k => h("i", { class: "arch", title: C.ARCHETYPES[k].name, "data-noicon": "" }, C.ARCHETYPES[k].emoji)),
@@ -277,12 +282,10 @@
       for (const a of card.abil) d.append(h("div", { class: "ab" }, icon(ABIL_ICON[a]), " ", h("b", null, C.ABILITIES[a].name), ": ", C.ABILITIES[a].text));
       if (C.FERUCHEMY[card.id]) { const [n, ...r] = C.FERU_TEXT.split(":"); d.append(h("div", { class: "ab" }, "🧠 ", h("b", null, n), ": ", r.join(":").trim())); }
       if (C.metalOf(card)) { const M = C.METALS[C.metalOf(card)]; d.append(h("div", { class: "ab" }, M.emoji + " ", h("b", null, `Alomancia · ${M.who} (${M.name})`), ": ", M.text)); }
-      for (const k of C.archetypesOf(card)) { const A = C.ARCHETYPES[k], [n, ...r] = A.text.split(":"); d.append(h("div", { class: "ab" }, A.emoji + " ", h("b", null, `Arquetipo ${A.name} · ${n}`), ": ", r.join(":").trim())); }
+      for (const k of C.archetypesOf(card)) { const A = C.ARCHETYPES[k], [n, ...r] = A.text.split(":"); d.append(h("div", { class: "ab" }, A.emoji + " ", h("b", null, `${A.name} · ${n}`), " (con Estandarte ", A.name, "): ", r.join(":").trim())); }
       const inv = (e, k) => { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); d.append(h("div", { class: "ab" }, e + " ", h("b", null, n), ": ", r.join(":").trim())); };
-      if (card.tier === "epico" || card.tier === "legendario") inv("🐉", "convocatoria");
       if (card.tier === "legendario") inv("📯", "llamado");
-      inv("🐎", "estampida");
-      d.append(h("div", { class: "ab" }, "🤝 ", h("b", null, "Hermandad"), `: ${C.ABILITIES.hermandad.text}`));
+      d.append(h("div", { class: "ab" }, "🏰 ", h("b", null, "Clan"), `: ${C.ABILITIES.hermandad.text.replace(/^Siempre: /, "")}`));
       if (o.live) for (const l of o.live) d.append(h("div", { class: "ab" }, l));
       d.append(h("div", { class: "cr" }, "🖼️ " + (card.credit || "Sin crédito")));
     } else {
@@ -1048,6 +1051,17 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* ---------------------------------------------------------------- Mazo */
+  function bannerPicker(cards) {      // Estandarte del mazo
+    ensureSlots();
+    const opts = E.bannerOptions(cards), slot = S.deckSlots[S.slot];
+    const cur = opts.some(o => o.key === slot.banner) ? slot.banner : (opts[0] ? opts[0].key : null);
+    const box = h("div", { class: "banner-pick", "data-noicon": "" }, h("b", null, "🚩 Estandarte del mazo"));
+    if (!opts.length) { box.append(h("small", { class: "muted" }, `Ninguno todavía: junta ${E.BANNER_MIN.arch} aliados de un arquetipo (🐉 Dragón, 🌑 Sombra…), ${E.BANNER_MIN.id} de una región o mundo, o ${E.BANNER_MIN.fr} de una franquicia.`)); return box; }
+    box.append(h("div", { class: "chips" }, opts.slice(0, 8).map(o => { const B = E.bannerInfo(o.key);
+      return h("button", { class: "chip" + (o.key === cur ? " on" : ""), onclick: () => { slot.banner = o.key; save(); render(); } }, `${B.emoji} ${B.name} (${o.n})`); })));
+    const B = E.bannerInfo(cur); box.append(h("small", null, B.text));
+    return box;
+  }
   function deckCurve(cards, golds) {      // curva de costes: ayuda a que el mazo no quede caro
     const play = cards.filter(c => c.type !== "oro"), bins = [0, 0, 0, 0, 0], lab = ["0-1", "2", "3", "4", "5+"];
     for (const c of play) bins[Math.min(4, Math.max(0, (c.cost || 0) - 1))]++;
@@ -1094,6 +1108,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         chk.ok ? h("span", { class: "okmsg" }, "Listo ✓") : null),
       h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / 20 * 100)}%` }))));
     wrap.append(deckCurve(cards, spec + chk.gold));
+    wrap.append(bannerPicker(cards));
     if (!chk.ok) wrap.append(h("div", { id: "deck-errors", style: "margin-top:8px" }, chk.errors.map(e => h("div", { class: "err" }, "⚠️ " + e))));
     wrap.append(h("div", { class: "row", style: "margin:10px 0" },
       h("button", { class: "btn gold grow", id: "btn-auto", onclick: () => { autoBuild(); toast("Mazo armado automáticamente"); render(); } }, "✨ Armar automático"),
@@ -1526,31 +1541,33 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("li", null, "🪙 ", h("b", null, "Oro"), ": bajas 1 por turno a tu reserva. Cada oro de la reserva paga 1 de coste por turno."),
       h("li", null, "✨ ", h("b", null, "Aliados"), ": entran cansados 💤 y no atacan ese turno (salvo los de Furia). Máximo 6 en juego."),
       h("li", null, "⚔️ ", h("b", null, "Guerra"), ": eliges los atacantes una vez por turno. El rival asigna un bloqueador por atacante. Si hay bloqueo, gana el de mayor fuerza y el otro va al cementerio; si empatan, mueren los dos. Si no hay bloqueo, la fuerza del atacante es daño al castillo."),
-      h("li", null, "🤝 ", h("b", null, "Hermandad"), ": +1 de fuerza si tienes otro aliado del mismo anime, región o mundo."),
+      h("li", null, "🏰 ", h("b", null, "Clan"), ": con otro aliado de su grupo (mismo anime, región o mundo) +1; con 2 o más +2 y cuesta 1 menos; con 3 o más entra listo para atacar."),
+      h("li", null, "🚩 ", h("b", null, "Estandarte"), ": si tu mazo tiene 6+ aliados de un arquetipo, 5+ de una región o mundo, o 10+ de una franquicia, eliges uno en la pantalla Mazo y su efecto dura toda la partida (como el formato racial de Mitos)."),
+      h("li", null, "📖 Las habilidades se leen con tres verbos: ", h("b", null, "Al bajar"), ", ", h("b", null, "Siempre"), " y ", h("b", null, "Al ser destruido"), "."),
       h("li", null, "🃏 Talismanes (efecto y al cementerio), Armas (se equipan a un aliado) y Tótems (efecto permanente, máximo 3)."),
       h("li", null, "🛠️ Mazo: 20 cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta 30 se llena con oros básicos."),
       h("li", null, "🔗 ", h("b", null, "Sinergias"), ": mira abajo la lista completa."));
   }
   function synergyList() {
-    const wrap = h("div", { class: "syn-help" });
+    const wrap = h("div", { class: "syn-help", "data-noicon": "" });
     const item = (emoji, name, text) => h("div", { class: "syn-item" }, h("b", null, `${emoji} ${name}`), h("span", null, text));
-    wrap.append(h("h3", null, "Generales"));
-    for (const k of ["hermandad", "aura", "formacion", "escolta", "lanza", "maestro", "multiverso", "protagonista"]) if (C.SYNERGY_TEXT[k]) { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); wrap.append(item("🔗", n, r.join(":").trim())); }
-    wrap.append(h("h3", null, "Invocación (como en Mitos y Leyendas)"));
-    for (const [k, e] of [["convocatoria", "🐉"], ["estampida", "🐎"], ["llamado", "📯"]]) { const [n, ...r] = C.SYNERGY_TEXT[k].split(":"); wrap.append(item(e, n, r.join(":").trim())); }
-    wrap.append(h("h3", null, "Alomancia · los metales de Scadrial"));
-    for (const M of Object.values(C.METALS)) wrap.append(item(M.emoji, `${M.who} · ${M.name}`, M.text));
-    { const [n, ...r] = C.FERU_TEXT.split(":"); wrap.append(item("🧠", n + " (Sazed, el Lord Legislador y Wax)", r.join(":").trim())); }
-    wrap.append(h("h3", null, "Arquetipos · mezclan anime, LoL y Cosmere (2 o más en juego)"));
-    for (const A of Object.values(C.ARCHETYPES)) { const [n, ...r] = A.text.split(":"); wrap.append(item(A.emoji, `${A.name} · ${n}`, r.join(":").trim())); }
-    wrap.append(h("h3", null, "Franquicias (3 o más aliados en juego)"));
-    for (const [src, f] of Object.entries(C.FRANCHISE)) wrap.append(item(C.SOURCES[src].emoji, f.name, f.text));
-    const groups = { lol: "League of Legends (región)", cosmere: "Cosmere (mundo)" };
-    for (const [src, title] of Object.entries(groups)) {
-      wrap.append(h("h3", null, title + " · 2 o más del mismo grupo"));
-      const seen = new Set();
-      for (const [race, d] of Object.entries(C.IDENTITIES)) if (race.startsWith(src + ":") && !seen.has(d.name)) { seen.add(d.name); wrap.append(item(d.emoji, d.name + " · " + race.split(":")[1], d.text)); }
-    }
+    const sp = t => { const [n, ...r] = t.split(":"); return [n, r.join(":").trim()]; };
+    wrap.append(h("h3", null, "1 · Lo básico (siempre activo)"));
+    { const [n, t] = sp(C.SYNERGY_TEXT.hermandad); wrap.append(item("🏰", n, t)); }
+    for (const [k, e] of [["formacion", "🔺"], ["lanza", "🗡️"], ["escolta", "🛡️"], ["aura", "👑"], ["llamado", "📯"], ["maestro", "⚔️"], ["protagonista", "🎌"], ["multiverso", "🌐"]]) if (C.SYNERGY_TEXT[k]) { const [n, t] = sp(C.SYNERGY_TEXT[k]); wrap.append(item(e, n, t)); }
+    wrap.append(h("h3", null, "2 · Estandartes: elige uno al armar el mazo"));
+    wrap.append(h("p", { class: "sub" }, "Arquetipos (6+ aliados del mismo tipo, mezclan anime, LoL y Cosmere):"));
+    for (const A of Object.values(C.ARCHETYPES)) { const [n, t] = sp(A.text); wrap.append(item(A.emoji, `${A.name} · ${n}`, t)); }
+    const adv = h("details", { class: "adv" }, h("summary", null, "Más estandartes: franquicias (10+) y regiones o mundos (5+)"));
+    for (const [src, f] of Object.entries(C.FRANCHISE)) adv.append(item(C.SOURCES[src].emoji, f.name, f.text));
+    const seen = new Set();
+    for (const [race, d] of Object.entries(C.IDENTITIES)) if (!seen.has(d.name)) { seen.add(d.name); adv.append(item(d.emoji, d.name + " · " + race.split(":")[1], d.text)); }
+    wrap.append(adv);
+    wrap.append(h("h3", null, "3 · Habilidades propias del Cosmere"));
+    const al = h("details", { class: "adv" }, h("summary", null, "Alomancia (metales) y Feruquimia"));
+    for (const M of Object.values(C.METALS)) al.append(item(M.emoji, `${M.who} · ${M.name}`, M.text));
+    { const [n, t] = sp(C.FERU_TEXT); al.append(item("🧠", n + " (Sazed, el Lord Legislador y Wax)", t)); }
+    wrap.append(al);
     return wrap;
   }
   function screenCredits() {
@@ -2069,7 +2086,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!chk.ok) { toast("Tu mazo no está listo: " + chk.errors[0]); return go("deck"); }
     const td = E.towerDeck(floor, K.offlineAlly, kind === "practice" ? Math.floor(Math.random() * 1e9) : undefined);
     const info = td.info;
-    const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel] });
+    ensureSlots();
+    const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel], banners: [S.deckSlots[S.slot].banner || null, null] });
     G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
     SFX.play("shuffle");
@@ -2082,24 +2100,37 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       else { setTicker(); banner("Tu turno"); }
     };
     if (info.theme && info.boss) toast(`${info.zone.emoji} El jefe juega un mazo ${themeName(info.theme)}`);
+    if (g.players[0].banner && !(S.seen || {}).banner) { S.seen = Object.assign(S.seen || {}, { banner: 1 }); save(); toast("🚩 ¡Nuevo! Tu mazo juega con Estandarte: tócalo junto a tu nombre para leerlo"); }
     mulliganPrompt(go2);
   }
+  function bannerSheet(B, pi) {
+    openOverlay(h("div", { class: "sheet", style: "max-width:360px", "data-noicon": "" },
+      h("h3", null, `🚩 Estandarte ${pi === 0 ? "de tu mazo" : "del rival"}`), h("div", { class: "banner-big" }, B.emoji + " " + B.name + (B.sub ? " · " + B.sub : "")),
+      h("p", null, B.text), h("p", { class: "sub" }, "Está activo toda la partida. Lo eliges en la pantalla Mazo entre los que tu mazo cumple."),
+      h("button", { class: "btn gold block", onclick: e => e.currentTarget.closest(".overlay").remove() }, "Entendido")));
+  }
   function themeName(k) { return k === "alomancia" ? "de Alomancia" : C.ARCHETYPES[k] ? C.ARCHETYPES[k].name : k; }
-  function mulliganPrompt(next) {     // Mulligan: puedes cambiar tu mano una vez al empezar
-    const g = G.g, hand = g.players[0].hand;
-    const row = () => h("div", { class: "mull-hand" }, hand.map(x => cardEl(x.card, { compact: true })));
-    let rowEl = row();
+  function mulliganPrompt(next) {     // Mulligan: tocas las cartas que no quieres y solo esas se cambian (una vez)
+    const g = G.g, sel = new Set();
+    let rowEl, btn;
+    const upd = () => { btn.disabled = !sel.size; btn.textContent = sel.size ? `🔄 Cambiar ${sel.size} carta${sel.size > 1 ? "s" : ""}` : "Toca las que quieras cambiar"; };
+    const row = () => h("div", { class: "mull-hand" }, g.players[0].hand.map(x => {
+      const el = h("div", { class: "mull-c", "data-iid": x.iid }, cardEl(x.card, { compact: true }), h("i", { class: "mull-x" }, "✖"));
+      el.addEventListener("click", () => { if (g.players[0].mulled) return; sel.has(x.iid) ? sel.delete(x.iid) : sel.add(x.iid); el.classList.toggle("out", sel.has(x.iid)); SFX.play("click"); upd(); });
+      return el;
+    }));
+    rowEl = row();
     const done = () => { ov.remove(); renderGame(); next(); };
+    btn = h("button", { class: "btn ghost grow", id: "btn-mull", disabled: true, onclick: () => {
+      const r = E.mulligan(g, 0, [...sel]); if (!r.ok) return toast(r.reason);
+      SFX.play("shuffle"); sel.clear(); const nr = row(); rowEl.replaceWith(nr); rowEl = nr; btn.disabled = true; btn.textContent = "Cartas cambiadas ✓";
+    } }, "Toca las que quieras cambiar");
     const ov = openOverlay(h("div", { class: "sheet center mull", "data-noicon": "" },
-      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, "¿Te gusta? Puedes cambiarla una vez (vuelve al castillo y robas otra)."), rowEl,
-      h("div", { class: "row", style: "gap:10px;margin-top:12px" },
-        h("button", { class: "btn ghost grow", id: "btn-mull", onclick: e => {
-          const r = E.mulligan(g, 0); if (!r.ok) return toast(r.reason);
-          SFX.play("shuffle"); const nr = row(); rowEl.replaceWith(nr); rowEl = nr; e.currentTarget.disabled = true; e.currentTarget.textContent = "Mano cambiada";
-        } }, "🔄 Cambiar mano"),
-        h("button", { class: "btn gold grow", id: "btn-keep", onclick: done }, "¡A jugar!"))));
+      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, "Toca las cartas que no quieres: vuelven al castillo y robas otras. Solo una vez."), rowEl,
+      h("div", { class: "row", style: "gap:10px;margin-top:12px" }, btn, h("button", { class: "btn gold grow", id: "btn-keep", onclick: done }, "¡A jugar!"))));
     ov.dataset.sticky = "1";
   }
+
   const liveView = () => G.view || G.g;
   function setTicker(text) {
     const g = G.g;
@@ -2402,7 +2433,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const m = e.text.match(EM);
     return { icon: m ? m[1] : "•", text: m ? e.text.slice(m[0].length) : e.text, head: false };
   }
-  const SPECIAL_LOG = /(Feruquimia: .* libera|Nacido de la Bruma|Bendaleo|Bronce|Cadmio|Maldición|Velocidad del rayo|Constelación|Espíritu de protagonista|Corazón de Hielo|Juramentos|Hambre del Vacío|Niebla Negra|Saqueo|Equilibrio|Aliento|Nakama|Estampida|Llamado)/;
+  const SPECIAL_LOG = /(Clan: |Feruquimia: .* libera|Nacido de la Bruma|Bendaleo|Bronce|Cadmio|Maldición|Velocidad del rayo|Constelación|Espíritu de protagonista|Corazón de Hielo|Juramentos|Hambre del Vacío|Niebla Negra|Saqueo|Equilibrio|Aliento|Nakama|Estampida|Llamado)/;
   const logCls = e => (e.who === 0 ? "w0" : e.who === 1 ? "w1" : "wn") + (SPECIAL_LOG.test(e.text) ? " spl" : "");
   function histStrip() {
     const log = G.g.log, upto = G.logShown != null ? G.logShown : log.length;
@@ -2529,7 +2560,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (pi === 0 && G.mode === "block") el.classList.add("blkmode", Object.values(G.blocks).includes(iid) ? "picked" : "x");
       if (a.sick) cf.append(h("div", { class: "zz", title: "Cansado: no ataca este turno" }, "💤"));
       if (a.weapons.length) cf.append(h("div", { class: "wp", title: a.weapons.map(w => w.card.name).join(", ") }, a.weapons.map((w, i) => h("i", { class: "wpi", style: `${w.card.image ? `background-image:url("${w.card.image}");` : ""}--k:${i}` }, w.card.image ? null : w.card.emoji))));
-      if (E.hasBrotherhood(v, pi, a)) cf.append(h("div", { class: "bro", title: "Hermandad" }, "🤝"));
+      if (E.hasBrotherhood(v, pi, a)) cf.append(h("div", { class: "bro", title: "Clan" }, "🏰"));
       el.dataset.iid = iid;
       if (pi === 0 && G.mode === "attack" && ready.includes(iid)) el.classList.add(G.sel.has(iid) ? "sel" : "ready");
       if (pi === 0 && myTurn && G.mode === "main" && ready.includes(iid)) el.classList.add("ready");
@@ -2566,7 +2597,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const tots = h("div", { class: "totems" }, p.totems.map(t => artMini(t.card, "totem", t.card.name + ": " + t.card.text)));
       return h("div", { class: "strip " + (pi === 0 ? "side-me" : "side-foe"), id: pi === 0 ? "strip-me" : "strip-foe" },
         h("div", { class: "who" }, h("span", { class: "nm" + (v.active === pi ? " active" : "") }, h("span", { class: "ico" }, pi === 0 ? "👤" : "👹"), " " + p.name),
-          h("div", { class: "sub2" }, backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null)),
+          h("div", { class: "sub2" }, backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null,
+            p.banner ? (() => { const B = E.bannerInfo(p.banner); return h("button", { class: "banner-chip", "data-noicon": "", title: "Estandarte", onclick: e => { e.stopPropagation(); bannerSheet(B, pi); } }, "🚩 " + B.emoji + " " + B.name); })() : null)),
         coins, tots, grave, castle);
     };
     /* santuario: los últimos hechizos de cada jugador (miniatura con su ilustración; tocar muestra el texto) */
@@ -2602,7 +2634,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     mine.hand.forEach((inst, i) => {
       const chk = live && g.phase === "main" && g.active === 0 ? E.canPlay(g, 0, inst.iid) : { ok: false };
       const mid = (n - 1) / 2, rot = (i - mid) * 3, dy = Math.abs(i - mid) * 2;
-      const hc = h("div", { class: `hc ${chk.ok ? "can" : "cant"}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
+      const bk = (v.players[0].banner || ""), ic = inst.card;
+      const combo = ic.type === "aliado" && ((E.costOf(v, 0, ic) < ic.cost) || (bk.startsWith("arch:") && C.archetypesOf(ic).includes(bk.slice(5))) || (bk.startsWith("id:") && ic.race === bk.slice(3)) || (bk.startsWith("fr:") && ic.source === bk.slice(3)));
+      const hc = h("div", { class: `hc ${chk.ok ? "can" : "cant"}${combo ? " combo" : ""}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
         cardEl(inst.card, { compact: true, hideCredit: true, broPlus: inst.card.type === "aliado" ? E.wouldGetBonus(v, 0, inst.card) : 0, costNow: inst.card.type === "oro" ? null : E.costOf(v, 0, inst.card) }));
       hc.addEventListener("click", () => onHandTap(inst));
       hand.append(hc);

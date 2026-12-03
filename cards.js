@@ -24,7 +24,7 @@
     sanador:      { name: "Sanador",      text: "Al entrar, devuelve 2 cartas de tu cementerio al fondo de tu castillo." },
     imbloqueable: { name: "Imbloqueable", text: "No puede ser bloqueado." },
     leyenda:      { name: "Leyenda",      text: "Al entrar, robas 1 carta." },
-    hermandad:    { name: "Hermandad",    text: "+1 de fuerza si tienes otro aliado del mismo anime, región o mundo; +2 si tienes dos o más." },
+    hermandad:    { name: "Clan",         text: "Siempre: +1 si tienes otro aliado de su grupo (mismo anime, región o mundo) en juego. Con 2 o más: +2 y cuesta 1 menos al bajar. Con 3 o más: además entra listo para atacar." },
   };
 
   const SOURCES = {
@@ -102,11 +102,11 @@
   ];
   // Sinergias de franquicia (con 3 o más aliados de esa franquicia en juego)
   const FRANCHISE = {
-    lol:     { name: "Equipo de la Grieta", text: "Con 3+ aliados de LoL en juego, tus aliados de LoL tienen +1 al atacar." },
-    anime:   { name: "Nakama",              text: "Con 3+ aliados de anime en juego, cuando uno cae, los demás de anime ganan +1 permanente." },
-    cosmere: { name: "Investidura",         text: "Con 3+ aliados del Cosmere en juego, tus talismanes cuestan 1 menos." },
+    lol:     { name: "Equipo de la Grieta", text: "Siempre: tus aliados de LoL tienen +1 al atacar." },
+    anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
+    cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
   };
-  // Identidades: se activan con 2+ aliados del mismo grupo (región de LoL o mundo del Cosmere) en juego.
+  // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
     "lol:Demacia":            { name: "Valor de Demacia",   emoji: "🛡️", text: "Tus aliados de Demacia tienen +1 al bloquear." },
     "lol:Noxus":              { name: "Fuerza Noxiana",     emoji: "🪓", text: "Tus aliados de Noxus tienen +1 al atacar." },
@@ -128,19 +128,19 @@
   /* Arquetipos: tipos que cruzan las tres franquicias (como las razas de Mitos y Leyendas: Dragón, Sombra…).
      Se reconocen por el nombre, la skin, el campeón, la serie o el mundo. Una carta puede tener más de uno. */
   const ARCHETYPES = {
-    sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: con 2 o más Sombra en juego, cada vez que cae uno de tus aliados Sombra el rival bota 1 carta.",
+    sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: Al ser destruido: cuando cae uno de tus aliados Sombra, el rival bota 1 carta.",
       kw: /\b(shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
-    relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: con 2 o más Relámpago en juego, tus aliados Relámpago entran listos para atacar.",
+    relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: Al bajar: tus aliados Relámpago entran listos para atacar.",
       kw: /\b(storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
-    dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: con 2 o más Dragón en juego, tus aliados Dragón tienen +1 al atacar. La Convocatoria también cuenta a los Dragón.",
+    dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: Siempre: tus aliados Dragón tienen +1 al atacar.",
       kw: /\b(dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
-    hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: con 2 o más Hielo en juego, tus aliados Hielo tienen +1 al bloquear.",
+    hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: Siempre: tus aliados Hielo tienen +1 al bloquear.",
       kw: /\b(ice|frost\w*|snow\w*|winter|glacial|cryo\w*|freez\w*|frozen|todoroki|esdeath|fullbuster|rukia|hitsugaya|aokiji|kuzan|lissandra|anivia|ashe|sejuani|nunu|braum|trundle)\b/i },
-    estelar:   { name: "Estelar",    emoji: "✨", text: "Constelación: con 2 o más Estelar en juego, al bajar un aliado Estelar robas 1 carta (una vez por turno).",
+    estelar:   { name: "Estelar",    emoji: "✨", text: "Constelación: Al bajar: un aliado Estelar te hace robar 1 carta (una vez por turno).",
       kw: /\b(star\w*|cosmic|celestial|dawnbringer|arcana|astral|galax\w*|sunlight|zoe|taric|leona|diana|pantheon|soraka|sailor moon|usagi|stardust|hoid|frieren|gurren lagann)\b/i },
-    mecha:     { name: "Mecha",      emoji: "🤖", text: "Sobrecarga: con 2 o más Mecha en juego, tus armas cuestan 1 menos y tus aliados Mecha con arma tienen +1.",
+    mecha:     { name: "Mecha",      emoji: "🤖", text: "Sobrecarga: Siempre: tus armas cuestan 1 menos y tus aliados Mecha con arma tienen +1.",
       kw: /\b(mecha|mech|project|pulsefire|battlecast|arcade|cyber\w*|robot\w*|android|program|gundam|evangelion|shinji|asuka|ayanami|elric|genos|alphonse|wax|wayne|marasi|hextech|fullmetal alchemist|code geass)\b/i },
-    academia:  { name: "Academia",   emoji: "🎓", text: "Compañeros de clase: tus aliados Academia tienen +1 por cada otro aliado Academia en juego (hasta +2).",
+    academia:  { name: "Academia",   emoji: "🎓", text: "Compañeros de clase: Siempre: tus aliados Academia tienen +1 por cada otro Academia en juego (hasta +2).",
       kw: /\b(academy|academia|school|student|classroom|haikyu\w*|midoriya|bakugo|all might|koro|nagisa|kageyama|kuroko)\b/i },
   };
   /* Alomancia (Scadrial): cada alomante quema un metal con su propio efecto. Los Nacidos de la Bruma queman todos. */
@@ -181,12 +181,10 @@
     maestro: "Maestro de armas: un aliado de Daño con arma recibe +1 extra.",
     multiverso: "Multiverso: con al menos un aliado de anime, uno de LoL y uno del Cosmere en juego, tienes +1 oro cada turno.",
     protagonista: "Espíritu de protagonista: un aliado de anime que choca contra uno más fuerte gana +1 en ese choque.",
-    hermandad: "Hermandad: +1 con otro aliado del mismo anime, región o mundo; +2 con dos o más.",
+    hermandad: "Clan: Siempre: +1 con otro aliado de su grupo en juego. Con 2 o más: +2 y cuesta 1 menos al bajar. Con 3 o más: además entra listo para atacar.",
     formacion: "Formación: si tienes un Daño, un Tanque y un Soporte en juego, todos tus aliados tienen +1.",
     aura: "Aura legendaria: cada Legendario da +1 a los otros aliados de su mismo grupo.",
-    convocatoria: "Convocatoria: un aliado Épico o Legendario cuesta 1 menos por cada aliado de su mismo anime, región, mundo o arquetipo que tengas en juego (hasta -2, mínimo 1).",
-    estampida: "Estampida: el segundo aliado (o más) del mismo anime, región o mundo que bajas en un turno entra listo para atacar.",
-    llamado: "Llamado: al entrar un Legendario, busca en tu castillo un aliado de su mismo anime, región, mundo o arquetipo y lo pone en tu mano.",
+    llamado: "Llamado: Al bajar: un Legendario busca en tu castillo un aliado de su grupo o arquetipo y lo pone en tu mano.",
   };
 
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]

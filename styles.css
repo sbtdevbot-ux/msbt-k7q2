@@ -1276,3 +1276,27 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .card.compact .name { -webkit-line-clamp: 2; }
 .ms-wait { min-width: 52px; text-align: center; font-weight: 900; color: var(--dim); font-size: 13px; }
 .slots { margin: -4px 0 10px; }
+
+/* ================================================================ v8 · orden estilo Mitos/Hearthstone */
+/* cinta con arquetipo y grupo bajo el nombre (la "raza" impresa de Mitos) */
+.card .ribbon { margin-top: .8cqw; font-size: 5.4cqw; font-weight: 800; line-height: 1.15; color: #f3e3b8; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 .4cqw 0 #000; letter-spacing: .2px; }
+.card.compact .ribbon { font-size: 7cqw; }
+.card .abils i.arch:not(.metal) { display: none; }   /* el arquetipo ya va escrito en la cinta */
+/* brillo en la mano cuando el combo está listo (más barato por Clan o del Estandarte) */
+.hc.combo.can .card .cf { box-shadow: 0 0 0 2px #ffd24a, 0 0 16px 4px #ffd24acc, 0 3px 10px #000b; animation: combo 1.6s ease-in-out infinite; }
+.hc.combo:not(.can) .card .cf { box-shadow: 0 0 0 1.5px #ffd24a88, 0 3px 10px #000b; }
+@keyframes combo { 50% { box-shadow: 0 0 0 2px #fff3b0, 0 0 24px 7px #ffd24aee, 0 3px 10px #000b; } }
+/* estandarte junto al nombre */
+.banner-chip { margin-left: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; color: #2a1800; background: linear-gradient(180deg, #fff1b8, #e0a52e);
+  box-shadow: 0 1px 0 #7a5512; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.banner-big { font-family: "Cinzel", serif; font-size: 22px; font-weight: 900; color: var(--gold); margin: 6px 0; }
+.banner-pick { margin-top: 10px; padding: 10px; border-radius: 12px; background: #0006; border: 1px solid var(--gold); display: flex; flex-direction: column; gap: 6px; }
+.banner-pick small { font-size: 12px; color: var(--dim); line-height: 1.3; }
+/* ayuda ordenada */
+.syn-help details.adv { margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; background: #0004; }
+.syn-help details.adv summary { cursor: pointer; font-weight: 800; padding: 4px 0; color: var(--gold); }
+.mull-c { position: relative; cursor: pointer; transition: transform .15s; }
+.mull-c.out { transform: scale(.92); } .mull-c.out .card { filter: grayscale(.8) brightness(.55); }
+.mull-x { position: absolute; inset: 0; display: none; place-items: center; font-size: 34px; color: #ff5a6a; font-style: normal; text-shadow: 0 2px 6px #000; pointer-events: none; }
+.mull-c.out .mull-x { display: grid; }

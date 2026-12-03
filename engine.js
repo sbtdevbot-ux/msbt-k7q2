@@ -108,6 +108,10 @@
     const b = newPlayer(names[1], deckB, ai[1], rng, a.next);
     const g = { seed, rng, players: [a.p, b.p], active: 0, turn: 0, phase: "main", attack: null,
                 winner: null, endReason: "", log: [], aiLevel: opts.aiLevel || [1, 1] };
+    [deckA, deckB].forEach((d, i) => {
+      const optsB = bannerOptions(d), want = opts.banners && opts.banners[i];
+      g.players[i].banner = want && optsB.some(o => o.key === want) ? want : (optsB[0] ? optsB[0].key : null);
+    });
     for (const p of g.players) drawStartingHand(g, p);
     g.active = opts.first != null ? opts.first : (rng() < 0.5 ? 0 : 1);
     // Oro inicial (como en Mitos y Leyendas): cada uno parte con oro ya en su reserva, sacado del castillo.
@@ -125,15 +129,19 @@
   }
 
   /* Mulligan: una vez al empezar, antes de jugar nada, devuelves tu mano al castillo, barajas y robas otra. */
-  function mulligan(g, pi) {
+  /* Mulligan (como Hearthstone): una vez al empezar, eliges qué cartas devolver (iids); vuelven al castillo,
+     se baraja y robas la misma cantidad. Sin lista, cambias la mano entera. Siempre te queda al menos 1 oro si hay. */
+  function mulligan(g, pi, iids) {
     const p = g.players[pi];
     if (p.mulled || g.turn > 2 || p.allies.length || p.goldUsed || p.playedGold) return { ok: false, reason: "Solo al empezar la partida." };
-    const n = p.hand.length; p.castle.push(...p.hand); p.hand = [];
-    shuffle(p.castle, g.rng);
-    p.hand = p.castle.splice(0, n);
-    if (!p.hand.some(x => x.card.type === "oro")) { const j = p.castle.findIndex(x => x.card.type === "oro"); if (j >= 0) { p.castle.push(p.hand.pop()); p.hand.push(p.castle.splice(j, 1)[0]); } }
-    p.mulled = true; log(g, `🔄 ${p.name} cambia su mano`, pi);
-    return { ok: true };
+    const out = iids && iids.length ? p.hand.filter(x => iids.includes(x.iid)) : p.hand.slice();
+    if (!out.length) return { ok: false, reason: "Elige al menos una carta." };
+    p.hand = p.hand.filter(x => !out.includes(x));
+    p.castle.push(...out); shuffle(p.castle, g.rng);
+    const fresh = p.castle.splice(0, out.length); p.hand.push(...fresh);
+    if (!p.hand.some(x => x.card.type === "oro")) { const j = p.castle.findIndex(x => x.card.type === "oro"); if (j >= 0) { const k = p.hand.indexOf(fresh[fresh.length - 1]); p.castle.push(p.hand.splice(k, 1)[0]); p.hand.push(p.castle.splice(j, 1)[0]); } }
+    p.mulled = true; log(g, `🔄 ${p.name} cambia ${out.length} carta${out.length > 1 ? "s" : ""}`, pi);
+    return { ok: true, n: out.length };
   }
   function log(g, text, who = null) { g.log.push({ turn: g.turn, who, text }); }
 
@@ -163,27 +171,46 @@
   function hasGold(p, effect) { return p.reserve.filter(x => x.card.effect === effect).length; }
   const FRANCHISE_MIN = 3;
   function franchiseCount(p, src) { return p.allies.filter(a => a.card.source === src).length; }
-  function franchiseOn(p, src) { return !!src && franchiseCount(p, src) >= FRANCHISE_MIN; }
+  function franchiseOn(p, src) { return !!src && p.banner === "fr:" + src; }
   function formationOn(p) {
     const r = new Set(p.allies.map(a => a.card.role));
     return r.has("dano") && r.has("tanque") && r.has("soporte");
   }
   const IDENT_MIN = 2;
   function groupCount(p, race) { return p.allies.filter(a => a.card.race === race).length; }
-  function identityOn(p, race) { return !!(C.IDENTITIES && C.IDENTITIES[race]) && groupCount(p, race) >= IDENT_MIN; }
-  function hextechOn(p) { return groupCount(p, "lol:Zaun") + groupCount(p, "lol:Piltover") >= IDENT_MIN; }
+  function identityOn(p, race) { return !!(C.IDENTITIES && C.IDENTITIES[race]) && p.banner === "id:" + race; }
+  function hextechOn(p) { return p.banner === "id:lol:Zaun" || p.banner === "id:lol:Piltover"; }
+  /* Estandarte (como el formato racial de Mitos y el poder de héroe de Hearthstone): al armar el mazo eliges UNO entre
+     los que cumple tu mazo (6+ aliados de un arquetipo, 5+ de una región o mundo, 10+ de una franquicia) y su efecto
+     está activo toda la partida. Si no eliges, se usa el que más cartas tenga. */
+  const BANNER_MIN = { arch: 6, id: 5, fr: 10 };
+  function bannerOptions(cards) {
+    const al = cards.filter(c => c && c.type === "aliado"), out = [], cnt = {};
+    const inc = k => { cnt[k] = (cnt[k] || 0) + 1; };
+    for (const c of al) { for (const k of (C.archetypesOf ? C.archetypesOf(c) : [])) inc("arch:" + k); if (C.IDENTITIES && C.IDENTITIES[c.race]) inc("id:" + c.race); inc("fr:" + c.source); }
+    for (const [k, n] of Object.entries(cnt)) { const t = k.split(":")[0]; if (n >= BANNER_MIN[t]) out.push({ key: k, n, need: BANNER_MIN[t] }); }
+    return out.sort((a, b) => b.n / b.need - a.n / a.need);
+  }
+  function bannerInfo(key) {
+    if (!key) return null;
+    const [t, ...r] = key.split(":"), k = r.join(":");
+    if (t === "arch" && C.ARCHETYPES[k]) return { key, emoji: C.ARCHETYPES[k].emoji, name: C.ARCHETYPES[k].name, text: C.ARCHETYPES[k].text };
+    if (t === "id" && C.IDENTITIES[k]) return { key, emoji: C.IDENTITIES[k].emoji, name: C.IDENTITIES[k].name, text: C.IDENTITIES[k].text, sub: k.split(":")[1] };
+    if (t === "fr" && C.FRANCHISE[k]) return { key, emoji: C.SOURCES[k].emoji, name: C.FRANCHISE[k].name, text: C.FRANCHISE[k].text };
+    return null;
+  }
   function hasRoles(p, ...roles) { const r = new Set(p.allies.map(a => a.card.role)); return roles.every(x => r.has(x)); }
   function multiverseOn(p) { const s = new Set(p.allies.map(a => a.card.source)); return s.has("anime") && s.has("lol") && s.has("cosmere"); }
   /* Sinergias activas de un jugador, para mostrarlas en la mesa: [{k, name, on, n, need}] */
   function activeSynergies(g, pi) {
     const p = g.players[pi], out = [];
-    for (const src of ["lol", "anime", "cosmere"]) out.push({ k: "fr:" + src, name: C.FRANCHISE[src].name, on: franchiseOn(p, src), n: franchiseCount(p, src), need: FRANCHISE_MIN });
-    const races = [...new Set(p.allies.map(a => a.card.race))].filter(r => C.IDENTITIES[r]);
+    const B = bannerInfo(p.banner); if (B) out.push({ k: "banner", name: "Estandarte: " + B.name, emoji: B.emoji, on: true });
+    const races = [];
     for (const r of races) out.push({ k: "id:" + r, name: C.IDENTITIES[r].name, emoji: C.IDENTITIES[r].emoji, on: identityOn(p, r) || (C.IDENTITIES[r].name === "Hextech" && hextechOn(p)), n: groupCount(p, r), need: IDENT_MIN });
     out.push({ k: "formacion", name: "Formación", on: formationOn(p), n: new Set(p.allies.map(a => a.card.role)).size, need: 3 });
     if (hasRoles(p, "tanque", "soporte")) out.push({ k: "escolta", name: "Escolta", on: true });
     if (hasRoles(p, "dano", "tanque")) out.push({ k: "lanza", name: "Punta de lanza", on: true });
-    const archs = [...new Set(p.allies.flatMap(a => archOf(a.card)))];
+    const archs = [];
     for (const k of archs) out.push({ k: "arch:" + k, name: C.ARCHETYPES[k].name, emoji: C.ARCHETYPES[k].emoji, on: k === "academia" ? archCount(p, k) >= 2 : archOn(p, k), n: archCount(p, k), need: ARCH_MIN });
     out.push({ k: "multiverso", name: "Multiverso", on: multiverseOn(p), n: new Set(p.allies.map(a => a.card.source)).size, need: 3 });
     return out;
@@ -194,14 +221,17 @@
   const archOf = c => (C.archetypesOf ? C.archetypesOf(c) : []);
   const isArch = (c, k) => archOf(c).includes(k);
   function archCount(p, k) { return p.allies.filter(a => isArch(a.card, k)).length; }
-  function archOn(p, k) { return archCount(p, k) >= ARCH_MIN; }
+  function archOn(p, k) { return p.banner === "arch:" + k; }
   const metal = c => (C.metalOf ? C.metalOf(c) : null);
   const FERU_MAX = 3;
   const feru = c => !!(C.FERUCHEMY && C.FERUCHEMY[c.id]);
   const sameClan = (a, b) => a.race === b.race || archOf(a).some(k => archOf(b).includes(k));
+  /* Clan (escalera): con 1 aliado más de su grupo en juego, +1 de fuerza; con 2+, +2 y cuesta 1 menos al bajar;
+     con 3+, además entra listo para atacar. "Grupo" = mismo anime, región o mundo. */
+  const clanMates = (p, card, self) => p.allies.filter(a => a !== self && a.card.race === card.race).length;
   function summonDiscount(p, card) {
-    if (card.type !== "aliado" || (card.tier !== "epico" && card.tier !== "legendario")) return 0;
-    return Math.min(SUMMON_MAX, p.allies.filter(a => sameClan(a.card, card)).length);   // su grupo o un arquetipo en común
+    if (card.type !== "aliado") return 0;
+    return clanMates(p, card) >= 2 ? 1 : 0;
   }
   /* Coste real de una carta (Investidura del Cosmere abarata los talismanes). */
   function costOf(g, pi, card) {
@@ -220,7 +250,7 @@
   function startTurn(g, first = false) {
     g.turn++;
     const pi = g.active, p = g.players[pi];
-    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.raceTurn = {}; p.starTurn = false;
+    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
@@ -252,7 +282,7 @@
     add("perm", "Nakama", ally.perm || 0);
     add("arma", "Armas", weaponBonus(ally, mode).s);
     const bros = p.allies.filter(o => o !== ally && o.card.race === c.race).length;
-    if (bros) add("hermandad", "Hermandad", Math.min(2, bros) + (hasGold(p, "oro_clan") ? 1 : 0));
+    if (bros) add("hermandad", "Clan", Math.min(2, bros) + (hasGold(p, "oro_clan") ? 1 : 0));
     add("aura", "Aura legendaria", p.allies.filter(o => o !== ally && o.card.tier === "legendario" && o.card.race === c.race).length);
     if (formationOn(p)) add("formacion", "Formación", 1);
     if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
@@ -268,7 +298,7 @@
     if (mode !== "base" && ally.store) add("feru", "Feruquimia", ally.store);
     if (m === "peltre") add("metal", "Peltre", 1);
     if (m === "nacido") add("metal", "Alomantes aliados", Math.min(2, p.allies.filter(o => o !== ally && metal(o.card)).length));
-    if (isArch(c, "academia")) add("arch", "Compañeros de clase", Math.min(2, p.allies.filter(o => o !== ally && isArch(o.card, "academia")).length));
+    if (isArch(c, "academia") && archOn(p, "academia")) add("arch", "Compañeros de clase", Math.min(2, p.allies.filter(o => o !== ally && isArch(o.card, "academia")).length));
     if (mode === "atk") {
       add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
       if (c.source === "lol" && franchiseOn(p, "lol")) add("grieta", "Equipo de la Grieta", 1);
@@ -387,16 +417,13 @@
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };
       p.allies.push(ally);
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);
-      // Estampida: el segundo aliado (o más) de la misma raza, región o mundo que bajas en el turno entra listo para atacar
-      p.raceTurn = p.raceTurn || {};
-      p.raceTurn[c.race] = (p.raceTurn[c.race] || 0) + 1;
       const mt = metal(c);
       if ((mt === "bendaleo" || mt === "nacido") && ally.sick) { ally.sick = false; log(g, `${mt === "nacido" ? "🌫️ Nacido de la Bruma" : "⏩ Bendaleo"}: ${c.name} entra listo para atacar`, pi); }
       if (mt === "bronce") { log(g, `🔔 Bronce: ${c.name} percibe la Alomancia y ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
       if (mt === "cadmio") { log(g, `⏳ Cadmio: ${c.name} envejece al rival (bota 1 carta)`, pi); damage(g, other(pi), 1); }
       if (isArch(c, "relampago") && archOn(p, "relampago") && ally.sick) { ally.sick = false; log(g, `⚡ Velocidad del rayo: ${c.name} entra listo para atacar`, pi); }
       if (isArch(c, "estelar") && archOn(p, "estelar") && !p.starTurn) { p.starTurn = true; log(g, `✨ Constelación: ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
-      if (p.raceTurn[c.race] >= 2 && ally.sick) { ally.sick = false; log(g, `🐎 Estampida: ${c.name} entra listo para atacar`, pi); }
+      if (clanMates(p, c, ally) >= 3 && ally.sick) { ally.sick = false; log(g, `🏰 Clan: ${c.name} entra listo para atacar`, pi); }
       // Llamado: un legendario busca en tu castillo un aliado de su misma raza, región o mundo y lo trae a tu mano
       if (c.tier === "legendario") {
         const k = p.castle.findIndex(x => x.card.type === "aliado" && sameClan(x.card, c));
@@ -759,7 +786,7 @@
   const api = {
     DECK_SIZE, MAX_NON_GOLD, MIN_ALLIES, MAX_OBJ_COPIES, START_HAND, MAX_HAND, MAX_ALLIES, MAX_TOTEMS,
     mulberry32, shuffle, validateDeck, autoDeck, newGame, gold, strength, unblockable, hasBrotherhood,
-    breakdown, wouldGetBonus, costOf, summonDiscount, SUMMON_MAX, archCount, archOn, ARCH_MIN, _destroyAlly: destroyAlly, mulligan, towerInfoTheme: f => towerInfo(f).theme, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
+    breakdown, wouldGetBonus, costOf, summonDiscount, SUMMON_MAX, archCount, archOn, ARCH_MIN, _destroyAlly: destroyAlly, mulligan, bannerOptions, bannerInfo, BANNER_MIN, clanMates, towerInfoTheme: f => towerInfo(f).theme, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
     identityOn, hextechOn, multiverseOn, activeSynergies, IDENT_MIN,
     canPlay, play, readyAttackers, attack, block, endTurn, aiTurn, aiFinish, aiBlocks,
     towerInfo, towerDeck, TOWER_ZONES, BOSS_EVERY, PACK_EVERY, PACKS, packSlots, STARTER_OBJECTS, STARTER_ALLIES,
