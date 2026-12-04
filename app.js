@@ -121,7 +121,45 @@
   }
   function setDeckFromCards(cards) { S.deck = cards.map(c => c.type === "aliado" ? aKey(c.id) : oKey(c.id)); }
   function deckCheck() { return E.validateDeck(deckCards()); }
-  function autoBuild() { setDeckFromCards(E.autoDeck(Object.values(S.allies), S.objects)); save(); }
+  function autoBuild(theme) {
+    setDeckFromCards(E.autoDeck(Object.values(S.allies), S.objects, theme || null));
+    try { ensureSlots(); const opts = E.bannerOptions(deckCards()); if (theme && opts.some(o => o.key === theme)) S.deckSlots[S.slot].banner = theme; } catch (e) { }
+    save();
+  }
+  /* cuántos aliados tienes de cada temática (para elegir con qué armar) */
+  function themeCounts() {
+    const cnt = {};
+    for (const c of Object.values(S.allies)) for (const k of E.themesOf(c)) cnt[k] = (cnt[k] || 0) + 1;
+    return E.themeList().map(t => ({ ...t, n: cnt[t.key] || 0 })).filter(t => t.n > 0).sort((a, b) => (b.n >= b.need) - (a.n >= a.need) || b.n / b.need - a.n / a.need);
+  }
+  function autoThemeSheet() {
+    const list = themeCounts();
+    const row = (t) => h("button", { class: "theme-opt" + (t.n >= t.need ? "" : " short"), onclick: () => { ov.remove(); autoBuild(t.key); toast(`Mazo ${t.name} armado`); render(); } },
+      h("span", { class: "to-e" }, t.emoji), h("span", { class: "to-t" }, h("b", null, t.name), h("small", null, t.text)),
+      h("span", { class: "to-n" }, t.n >= t.need ? `${t.n} cartas` : `${t.n}/${t.need}`));
+    const ov = openOverlay(h("div", { class: "sheet theme-sheet", "data-noicon": "" },
+      h("h3", null, "✨ Armar mazo automático"), h("p", { class: "sub" }, "Elige una temática: se arma con todas tus cartas de ese tipo y se completa con las mejores. Si alcanza, queda como Estandarte."),
+      h("button", { class: "theme-opt best", onclick: () => { ov.remove(); autoBuild(null); toast("Mazo armado con lo más fuerte"); render(); } },
+        h("span", { class: "to-e" }, "💪"), h("span", { class: "to-t" }, h("b", null, "Lo más fuerte"), h("small", null, "Sin temática: las mejores cartas con una buena curva de costes.")), h("span", { class: "to-n" }, "")),
+      h("div", { class: "theme-list" }, list.map(row)),
+      h("button", { class: "btn ghost block", style: "margin-top:10px", onclick: () => ov.remove() }, "Cancelar")));
+  }
+  /* fila de temáticas en el armado: tocar una muestra todas tus cartas de esa temática */
+  function themeBar(f, cards, rerender) {
+    const inDeck = {}; for (const c of cards) for (const k of E.themesOf(c)) inDeck[k] = (inDeck[k] || 0) + 1;
+    const list = themeCounts();
+    const chips = h("div", { class: "chips theme-chips", "data-noicon": "" },
+      h("button", { class: "chip" + (!f.theme ? " on" : ""), onclick: () => { f.theme = null; rerender(); } }, "Todas"),
+      ...list.map(t => h("button", { class: "chip" + (f.theme === t.key ? " on" : ""), onclick: () => { f.theme = f.theme === t.key ? null : t.key; rerender(); } }, `${t.emoji} ${t.name} · ${t.n}`)));
+    const box = h("div", { class: "theme-bar" }, h("b", null, "🎯 Temática"), chips);
+    if (f.theme) { const t = list.find(x => x.key === f.theme) || E.themeList().find(x => x.key === f.theme);
+      if (t) { const n = inDeck[t.key] || 0;
+        box.append(h("div", { class: "theme-info" }, h("small", null, t.text),
+          h("div", { class: "row", style: "gap:8px;margin-top:6px;align-items:center" },
+            h("span", { class: "theme-prog" + (n >= t.need ? " ok" : "") }, n >= t.need ? `✓ En tu mazo: ${n} (Estandarte listo)` : `En tu mazo: ${n}/${t.need} para el Estandarte`),
+            h("button", { class: "btn gold sm", onclick: () => { autoBuild(t.key); toast(`Mazo ${t.name} armado`); render(); } }, "✨ Armar con esta")))); } }
+    return box;
+  }
   function ownedList(f, excludeDeck) {
     const inDeck = {};
     if (excludeDeck) for (const k of S.deck) inDeck[k] = (inDeck[k] || 0) + 1;
@@ -141,6 +179,7 @@
       (!f.tier || x.card.tier === f.tier) && (!f.type || x.card.type === f.type) &&
       (!f.role || (x.card.type === "aliado" && x.card.role === f.role)) &&
       (!f.arch || C.archetypesOf(x.card).includes(f.arch)) &&
+      (!f.theme || E.themesOf(x.card).includes(f.theme) || (x.card.type === "oro" && f.theme.startsWith("fr:") && x.card.effect === "oro_" + f.theme.slice(3))) &&
       (!f.dup || x.count > 1) && (!q || norm(x.card.name).includes(q)));
     const tierOrd = x => C.RARITIES[x.card.tier].order, isA = x => x.card.type === "aliado" ? 0 : 1;
     const byName = (a, b) => a.card.name.localeCompare(b.card.name, "es");
@@ -366,6 +405,12 @@
     if (!nav.firstChild) {
       nav.append(h("i", { class: "nav-ind" }));
       TABS.forEach(([id, ic, lab]) => nav.append(h("button", { "data-tab": id, onclick: () => { if (UI.screen !== id) go(id); }, "aria-label": lab }, h("span", { class: "ic" }, ic), lab)));
+      // versión instalada (la que guardó el service worker): sirve para ver si el celular ya se actualizó
+      const ver = h("span", { class: "nav-ver", "data-noicon": "" }, "");
+      nav.append(ver);
+      const showVer = () => { try { caches.keys().then(ks => { const v = ks.map(k => /^mitos-sbt-v(\d+)$/.exec(k)).filter(Boolean).map(m => +m[1]).sort((x, y) => y - x)[0]; ver.textContent = v ? "v" + v : ""; }).catch(() => { }); } catch (e) { } };
+      showVer(); setTimeout(showVer, 4000);
+      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("controllerchange", () => setTimeout(showVer, 500));
     }
     const idx = TABS.findIndex(t => t[0] === UI.screen);
     nav.querySelectorAll("button").forEach((b, i) => {
@@ -1152,13 +1197,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     wrap.append(bannerPicker(cards));
     if (!chk.ok) wrap.append(h("div", { id: "deck-errors", style: "margin-top:8px" }, chk.errors.map(e => h("div", { class: "err" }, "⚠️ " + e))));
     wrap.append(h("div", { class: "row", style: "margin:10px 0" },
-      h("button", { class: "btn gold grow", id: "btn-auto", onclick: () => { autoBuild(); toast("Mazo armado automáticamente"); render(); } }, "✨ Armar automático"),
+      h("button", { class: "btn gold grow", id: "btn-auto", onclick: autoThemeSheet }, "✨ Armar automático"),
       h("button", { class: "btn ghost", onclick: () => confirmBox("Vaciar mazo", "Se quitan todas las cartas del mazo (siguen en tu colección).", "Vaciar", () => { S.deck = []; save(); render(); }, true) }, "Vaciar")));
     wrap.append(h("h2", { class: "sec" }, "En el mazo (toca para quitar)"));
     const ord = c => c.type === "aliado" ? 0 : c.type === "oro" ? 2 : 1;
     const sorted = cards.slice().sort((a, b) => ord(a) - ord(b) || a.cost - b.cost);
     wrap.append(sorted.length ? h("div", { class: "grid g5" }, sorted.map(c => deckTile(c, "remove"))) : h("div", { class: "empty" }, "Tu mazo está vacío. Toca \"Armar automático\" o agrega cartas abajo."));
-    wrap.append(h("h2", { class: "sec" }, "Agregar desde tu colección"), filterBar(UI.df, () => render()));
+    wrap.append(h("h2", { class: "sec" }, "Agregar desde tu colección"), themeBar(UI.df, cards, () => keepScroll(render)), filterBar(UI.df, () => render()));
     const avail = ownedList(UI.df, true);
     wrap.append(avail.length ? h("div", { class: "grid g4" }, avail.slice(0, 80).map(x => deckTile(x.card, "add", x.count))) : h("div", { class: "empty" }, "No quedan cartas con esos filtros."));
     if (avail.length > 80) wrap.append(h("p", { class: "sub center" }, "Usa los filtros para ver el resto."));
@@ -1649,7 +1694,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function rulesList() {
     return h("ul", { class: "rules" },
       h("li", null, "🏰 Tu mazo de 35 cartas es tu ", h("b", null, "castillo"), ". El daño bota cartas del castillo. Pierdes si tu castillo queda en 0 o si debes robar y no quedan cartas."),
-      h("li", null, "✋ Empiezas con 6 cartas en mano (siempre con al menos 1 oro) y 1 oro ya puesto en tu reserva. Robas 1 al inicio de tu turno; quien parte no roba en su primer turno y quien juega segundo roba 2 en el suyo. Al terminar el turno puedes tener máximo 8 cartas."),
+      h("li", null, "✋ Empiezas con 6 cartas en mano (siempre con al menos 1 oro) y 1 oro ya puesto en tu reserva. Robas 1 al inicio de tu turno; quien parte no roba en su primer turno y quien juega segundo recibe la 🍀 Moneda de la suerte: +1 oro en su primer turno. Al terminar el turno puedes tener máximo 8 cartas."),
       h("li", null, "🪙 ", h("b", null, "Oro"), ": bajas 1 por turno a tu reserva. Cada oro de la reserva paga 1 de coste por turno."),
       h("li", null, "✨ ", h("b", null, "Aliados"), ": entran cansados 💤 y no atacan ese turno (salvo los de Furia). Máximo 6 en juego."),
       h("li", null, "⚔️ ", h("b", null, "Guerra"), ": eliges los atacantes una vez por turno. El rival asigna un bloqueador por atacante. Si hay bloqueo, gana el de mayor fuerza y el otro va al cementerio; si empatan, mueren los dos. Si no hay bloqueo, la fuerza del atacante es daño al castillo."),
@@ -2400,7 +2445,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (G !== GG || G.skip) { A.classList.remove("charging"); return; }
       // 2) embestida rápida con estela de luz
       SFX.play("swing");
-      const stop = v ? v.trail(A, { pal: pk }) : () => { };
+      const stop = v ? v.trail(A, { pal: pk, from: { x: ar.cx - ux * 16, y: ar.cy - uy * 16 }, to: { x: ar.cx + dx, y: ar.cy + dy }, dur: 170 * m, w: ar.w, h: ar.h }) : () => { };
       await anim(A, [{ transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }, { transform: `translate(${dx}px,${dy}px) scale(1.2) rotate(0)` }], { duration: 170, easing: "cubic-bezier(.6,0,1,.6)" });
       stop();
       if (G !== GG || G.skip) { A.classList.remove("charging"); A.style.transform = ""; return; }
@@ -2870,6 +2915,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const coinEls = p.reserve.map((inst, i) => { const sp = inst.card.special;
         return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", style: `background-image:url("${inst.card.coin || "art/coinm_0.svg"}")`, title: sp ? inst.card.name : "Oro", role: "button", onclick: () => openCard(sp ? inst.card : C.ORO) }, null); });
       for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), role: "button", onclick: () => openCard(C.ORO), style: 'background-image:url("art/coinm_0.svg")' }));
+      for (let i = total; i < gl; i++) coinEls.push(h("span", { class: "coin luck", title: "Moneda de la suerte: +1 oro este turno", "data-noicon": "" }, "🍀"));
       const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
       if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
       const pct = Math.max(0, Math.min(100, p.castle.length / E.DECK_SIZE * 100));

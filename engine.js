@@ -16,8 +16,8 @@
 (function (root) {
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
 
-  const DECK_SIZE = 35, MAX_NON_GOLD = 20, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
-  const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 1;
+  const DECK_SIZE = 40, MAX_NON_GOLD = 20, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
+  const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 0, LUCKY_COIN = 1;      // quien juega segundo: +1 oro en su primer turno (Moneda de la suerte)
   const START_HAND = 6, MAX_HAND = 8, MAX_ALLIES = 6, MAX_TOTEMS = 3, MAX_ATTACKERS = 6;
 
   // ---------------- utilidades ----------------
@@ -59,7 +59,22 @@
   }
 
   /* Arma un mazo automático con lo que hay en la colección: los mejores aliados y objetos. */
-  function autoDeck(allies, objects /* {id: cantidad} */) {
+  function autoDeck(allies, objects /* {id: cantidad} */, theme /* llave de temática, opcional */) {
+    if (theme) {          // con temática: primero todos los de la temática (por curva y fuerza), después los mejores del resto
+      const inT = allies.filter(a => themesOf(a).includes(theme));
+      if (inT.length) {
+        const base = autoDeck(inT, {}, null).filter(c => c.type === "aliado");
+        const rest = autoDeck(allies.filter(a => !base.includes(a)), objects, null);
+        const restA = rest.filter(c => c.type === "aliado"), restO = rest.filter(c => c.type !== "aliado");
+        const pick = base.concat(restA).slice(0, Math.max(14, base.length));
+        const nonGoldObjs = restO.filter(c => c.type !== "oro").slice(0, Math.max(0, MAX_NON_GOLD - pick.length));
+        let golds = restO.filter(c => c.type === "oro");
+        const src = theme.startsWith("fr:") ? theme.slice(3) : (inT[0] && inT[0].source);
+        const linaje = Object.values(C.OBJECTS).find(o => o.effect === "oro_" + src);
+        if (linaje && objects[linaje.id]) golds = Array(Math.min(objects[linaje.id], MAX_OBJ_COPIES)).fill(linaje).concat(golds.filter(g => g !== linaje));
+        return pick.concat(nonGoldObjs, golds.slice(0, MAX_SPECIAL_GOLD));
+      }
+    }
     const sorted = allies.slice().sort((a, b) => (b.str - a.str) || (b.value - a.value));
     // Curva de costes (para no quedar con un mazo caro): 5 de coste 1-2, 4 de coste 3, 3 de coste 4 y 2 de coste 5+;
     // dentro de cada tramo, los más fuertes. Si falta en un tramo, se completa con los mejores que queden.
@@ -191,6 +206,21 @@
     for (const [k, n] of Object.entries(cnt)) { const t = k.split(":")[0]; if (n >= BANNER_MIN[t]) out.push({ key: k, n, need: BANNER_MIN[t] }); }
     return out.sort((a, b) => b.n / b.need - a.n / a.need);
   }
+  /* Temáticas (para armar mazos): las mismas llaves de los Estandartes. */
+  function themesOf(card) {
+    if (!card || card.type !== "aliado") return [];
+    const out = (C.archetypesOf ? C.archetypesOf(card) : []).map(k => "arch:" + k);
+    if (C.IDENTITIES && C.IDENTITIES[card.race]) out.push("id:" + card.race);
+    out.push("fr:" + card.source);
+    return out;
+  }
+  function themeList() {
+    const out = [];
+    for (const k of Object.keys(C.ARCHETYPES || {})) out.push("arch:" + k);
+    for (const k of Object.keys(C.IDENTITIES || {})) out.push("id:" + k);
+    for (const k of Object.keys(C.FRANCHISE || {})) out.push("fr:" + k);
+    return out.filter(k => bannerInfo(k)).map(k => ({ key: k, need: BANNER_MIN[k.split(":")[0]], ...bannerInfo(k) }));
+  }
   function bannerInfo(key) {
     if (!key) return null;
     const [t, ...r] = key.split(":"), k = r.join(":");
@@ -254,6 +284,7 @@
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
+    if (g.turn === 2 && LUCKY_COIN) { p.goldUsed = -LUCKY_COIN; log(g, `🍀 ${p.name} usa la Moneda de la suerte: +${LUCKY_COIN} oro este turno`, pi); }
     if (!first) draw(g, pi, 1 + hasTotem(p, "totem_saber") + (g.turn === 2 ? SECOND_DRAW : 0));   // quien juega segundo roba 1 extra en su primer turno
     else if (hasTotem(p, "totem_saber")) draw(g, pi, 1);
   }
@@ -269,6 +300,7 @@
     return { s, unb };
   }
 
+  const SYN_CAP = 3;
   /* mode: "atk" (atacando), "blk" (bloqueando) o "base" (lo que se muestra en la mesa) */
   function strength(g, pi, ally, mode = "base") {
     const p = g.players[pi], c = ally.card;
@@ -283,7 +315,7 @@
     add("arma", "Armas", weaponBonus(ally, mode).s);
     const bros = p.allies.filter(o => o !== ally && o.card.race === c.race).length;
     if (bros) add("hermandad", "Clan", Math.min(2, bros) + (hasGold(p, "oro_clan") ? 1 : 0));
-    add("aura", "Aura legendaria", p.allies.filter(o => o !== ally && o.card.tier === "legendario" && o.card.race === c.race).length);
+    add("aura", "Aura legendaria", Math.min(1, p.allies.filter(o => o !== ally && o.card.tier === "legendario" && o.card.race === c.race).length));
     if (formationOn(p)) add("formacion", "Formación", 1);
     if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
     add("oath", "Juramentos", ally.oath || 0);
@@ -318,6 +350,10 @@
       if (isArch(c, "hielo") && archOn(p, "hielo")) add("arch", "Escarcha", 1);
       if (m === "estano" || m === "nacido") add("metal", m === "nacido" ? "Nacido de la Bruma" : "Estaño", 1);
     }
+    // tope: las sinergias suman como máximo +3 por aliado (armas, impulsos, Nakama y Feruquimia van aparte); así no se descontrola al final
+    const SYN_FREE = { temp: 1, perm: 1, arma: 1, feru: 1 };
+    const syn = out.filter(b => !SYN_FREE[b.k] && b.v > 0).reduce((t, b) => t + b.v, 0);
+    if (syn > SYN_CAP) out.push({ k: "tope", label: `Tope de sinergias (máx. +${SYN_CAP})`, v: SYN_CAP - syn });
     return out;
   }
   function unblockable(ally, g = null, pi = null) {
@@ -789,7 +825,7 @@
   const api = {
     DECK_SIZE, MAX_NON_GOLD, MIN_ALLIES, MAX_OBJ_COPIES, START_HAND, MAX_HAND, MAX_ALLIES, MAX_TOTEMS,
     mulberry32, shuffle, validateDeck, autoDeck, newGame, gold, strength, unblockable, hasBrotherhood,
-    breakdown, wouldGetBonus, costOf, summonDiscount, SUMMON_MAX, archCount, archOn, ARCH_MIN, _destroyAlly: destroyAlly, mulligan, bannerOptions, bannerInfo, BANNER_MIN, clanMates, towerInfoTheme: f => towerInfo(f).theme, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
+    breakdown, wouldGetBonus, costOf, summonDiscount, SUMMON_MAX, archCount, archOn, ARCH_MIN, _destroyAlly: destroyAlly, mulligan, bannerOptions, bannerInfo, BANNER_MIN, themesOf, themeList, clanMates, towerInfoTheme: f => towerInfo(f).theme, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
     identityOn, hextechOn, multiverseOn, activeSynergies, IDENT_MIN,
     canPlay, play, readyAttackers, attack, block, endTurn, aiTurn, aiFinish, aiBlocks,
     towerInfo, towerDeck, TOWER_ZONES, BOSS_EVERY, PACK_EVERY, PACKS, packSlots, STARTER_OBJECTS, STARTER_ALLIES,

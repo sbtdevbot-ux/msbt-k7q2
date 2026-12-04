@@ -9,15 +9,22 @@
   const LOW = (navigator.hardwareConcurrency || 4) <= 4;
   const CAP = LOW ? 420 : 900;
 
+  /* El tamaño del lienzo se actualiza solo cuando la pantalla cambia (ResizeObserver): medir en cada cuadro obligaba al
+     celular a recalcular toda la página justo en los combates (eso eran los tirones al atacar). */
+  let sizeDirty = true, ro = null;
   function ensure(container) {
-    if (container && host !== container) { host = container; if (cv) cv.remove(); cv = null; }
+    if (container && host !== container) { host = container; if (cv) cv.remove(); cv = null; sizeDirty = true; }
     if (!host) host = document.getElementById("app") || document.body;
     if (!cv || !cv.isConnected) {
       cv = document.createElement("canvas"); cv.id = "vfx"; cv.setAttribute("aria-hidden", "true");
-      host.append(cv); cx = cv.getContext("2d");
+      host.append(cv); cx = cv.getContext("2d"); sizeDirty = true;
+      try { if (ro) ro.disconnect(); ro = new ResizeObserver(() => { sizeDirty = true; }); ro.observe(host); } catch (e) { }
     }
-    const r = host.getBoundingClientRect(), d = Math.min(1.5, window.devicePixelRatio || 1);
-    if (r.width !== W || r.height !== H || d !== DPR) { W = r.width; H = r.height; DPR = d; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+    if (sizeDirty) {
+      sizeDirty = !ro;          // sin ResizeObserver se sigue midiendo (navegadores viejos)
+      const d = Math.min(1.5, window.devicePixelRatio || 1), w = host.clientWidth, hh = host.clientHeight;
+      if (w !== W || hh !== H || d !== DPR) { W = w; H = hh; DPR = d; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+    }
     return cx;
   }
   function add(p) { if (RM) return p; if (P.length > CAP) P.splice(0, P.length - CAP); p.t = 0; P.push(p); if (!running) { running = true; if (cv) cv.classList.remove("idle"); last = performance.now(); requestAnimationFrame(loop); } return p; }
@@ -241,6 +248,22 @@
   // estela que sigue a un elemento mientras se mueve
   function trail(el, o = {}) {
     if (RM || !el) return () => { };
+    if (o.from && o.to) {          // camino conocido: se interpola, sin medir la carta en cada cuadro
+      const c = pal(o.pal), t0 = performance.now(), dur = o.dur || 200, w = o.w || 40, hh = o.h || 56;
+      let on = true;
+      const tick = now => {
+        if (!on) return;
+        const k = Math.min(1, (now - t0) / dur), e = k * k, x = o.from.x + (o.to.x - o.from.x) * e, y = o.from.y + (o.to.y - o.from.y) * e;
+        for (let i = 0; i < 3; i++) {
+          const col = c[(Math.random() * 3) | 0], p = { x: x + rnd(-w * .3, w * .3), y: y + rnd(-hh * .3, hh * .3), r: rnd(2, 4.5), life: rnd(.25, .45) };
+          p.draw = (dt, kk) => { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 1 - kk; blit(glowSprite(col), p.x, p.y, p.r * 3 * (1 - kk * .5)); };
+          add(p);
+        }
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      ensure(); requestAnimationFrame(tick);
+      return () => { on = false; };
+    }
     const c = pal(o.pal), base = host.getBoundingClientRect();
     let on = true, lx = null, ly = null;
     const tick = () => {
