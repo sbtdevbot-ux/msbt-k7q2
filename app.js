@@ -1885,6 +1885,18 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       }).catch(() => { });
     } catch (e) { return Promise.resolve(); }
   }
+  // rectángulos de todas las cartas que se ven (mesa y mano): el humo se dibuja por detrás de ellas
+  function cardRects(near, rad = 190) {           // solo las 5 más cercanas al punto (el humo no llega más lejos)
+    const a = $("#app").getBoundingClientRect(), out = [];
+    for (const c of document.querySelectorAll("#view .card")) {
+      if (out.length > 30) break;
+      const r = c.getBoundingClientRect(); if (r.width < 20 || r.bottom < a.top || r.top > a.bottom) continue;
+      if (near && Math.hypot(r.left - a.left + r.width / 2 - near.cx, r.top - a.top + r.height / 2 - near.cy) > rad) continue;
+      out.push({ x: r.left - a.left, y: r.top - a.top, w: r.width, h: r.height });
+    }
+    if (near) { const d = q => Math.hypot(q.x + q.w / 2 - near.cx, q.y + q.h / 2 - near.cy); out.sort((x, y) => d(x) - d(y)); out.length = Math.min(out.length, 5); }
+    return out;
+  }
   function rel(el) {
     const a = $("#app").getBoundingClientRect(), r = el.getBoundingClientRect();
     return { x: r.left - a.left, y: r.top - a.top, w: r.width, h: r.height, cx: r.left - a.left + r.width / 2, cy: r.top - a.top + r.height / 2 };
@@ -2676,14 +2688,14 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const a of v.players[pi].allies) {
       if (had.has(a.inst.iid)) continue;
       const el = boardEl(a.inst.iid); if (!el) continue;
-      const r = rel(el), legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), vx = VX();
+      let r = rel(el); const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), vx = VX();
       { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult()); }
       if (!vx) { anim(el, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400 }); glowAt(el, "#ffd24a"); continue; }
       el.style.opacity = "0";
       const land = () => {          // el golpe contra la mesa: polvo real por detrás de la carta, astillas y temblor
         if (G && G.skip) return;
         SFX.play(legend ? "heavy" : "thud");
-        const back = { x: r.x, y: r.y, w: r.w, h: r.h };
+        const back = cardRects(r); back.push({ x: r.x, y: r.y, w: r.w, h: r.h });
         vx.dust(r.cx, r.y + r.h * .9, { w: r.w * 1.1, n: legend ? 14 : 8, size: legend ? 1.5 : 1.1, behind: back });
         vx.debris(r.cx, r.y + r.h * .95, { n: legend ? 12 : 5 });
         if (legend) { vx.embers(r.cx, r.cy, { pal: "oro", n: 18, w: r.w, h: r.h * .6 }); vx.screenFlash("#fff1c8", .22, 220); }
@@ -2691,7 +2703,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         if (pi === 0 || legend) haptic(legend ? 90 : 25);
       };
       if (legend) {
-        await legendShowcase(a.card, pk, r);          // vuela desde el centro y cae justo en su hueco
+        await legendShowcase(a.card, pk, () => { const e2 = boardEl(a.inst.iid) || el; r = rel(e2); return r; });          // vuela desde el centro y cae justo en su hueco (medido al final, por si la mesa se movió)
         el.style.opacity = "";
         if (G && G.skip) continue;
         land();
@@ -2715,7 +2727,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     }
   }
   /* presentación de una legendaria: pantalla oscura, la carta grande girando con rayos dorados, y luego vuela a su hueco */
-  async function legendShowcase(card, pk, r) {
+  async function legendShowcase(card, pk, getR) {
     if (G && G.skip) return;
     const app = $("#app"), a = app.getBoundingClientRect(), vx = VX();
     const dim = h("div", { class: "lgx-dim" }), big = cardEl(card, { hideCredit: true });
@@ -2729,9 +2741,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     await anim(box, [{ transform: "scale(.2) rotateY(180deg)", opacity: 0 }, { transform: "scale(1.08) rotateY(0deg)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 640, easing: "cubic-bezier(.2,.9,.3,1)" });
     await wait(700);
     if (G && G.skip) { wrap.remove(); return; }
-    const br = box.getBoundingClientRect(), sc = r.w / br.width, dx = (r.cx + a.left) - (br.left + br.width / 2), dy = (r.cy + a.top) - (br.top + br.height / 2);
-    anim(tag, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 }); anim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 });
-    await anim(box, [{ transform: "scale(1)" }, { transform: `translate(${dx * .5}px,${dy * .5 - 40}px) scale(${(1 + sc) / 2 * 1.08})`, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], { duration: 380, easing: "cubic-bezier(.55,0,.85,.4)" });
+    const r = typeof getR === "function" ? getR() : getR, a2 = app.getBoundingClientRect();
+    const br = box.getBoundingClientRect(), sc = r.w / br.width, dx = (r.cx + a2.left) - (br.left + br.width / 2), dy = (r.cy + a2.top) - (br.top + br.height / 2);
+    anim(tag, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }); anim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 380 });
+    // toma impulso (sube un poco y se agranda) y se clava recto en su hueco
+    await anim(box, [{ transform: "scale(1)" }, { transform: "translateY(-14px) scale(1.1)" }], { duration: 150, easing: "ease-out" });
+    await anim(box, [{ transform: "translateY(-14px) scale(1.1)" }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], { duration: 230, easing: "cubic-bezier(.6,0,.9,.4)" });
     wrap.remove();
   }
 

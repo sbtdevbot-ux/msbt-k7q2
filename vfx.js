@@ -28,11 +28,37 @@
     return cx;
   }
   function add(p) { if (RM) return p; if (P.length > CAP) P.splice(0, P.length - CAP); p.t = 0; P.push(p); if (!running) { running = true; if (cv) cv.classList.remove("idle"); last = performance.now(); requestAnimationFrame(loop); } return p; }
+  /* capa "detrás de las cartas": el humo se dibuja en un lienzo aparte, se le borran los rectángulos de las cartas
+     (unos pocos clearRect, baratísimo) y se pega una vez debajo de los demás efectos */
+  let bcv = null, bcx = null;
   function loop(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now);
     ensure(); cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+    let anyBack = false;
+    for (const p of P) if (p.back) { anyBack = true; break; }
+    if (!anyBack && bcv) bcv._bb = null;         // la próxima vez se limpia entero
+    if (anyBack) {
+      if (!bcv) { bcv = document.createElement("canvas"); bcx = bcv.getContext("2d"); }
+      if (bcv.width !== cv.width || bcv.height !== cv.height) { bcv.width = cv.width; bcv.height = cv.height; }
+      const main = cx, holes = new Set(); cx = bcx;
+      cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const bb = bcv._bb; if (bb) cx.clearRect(bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]); else cx.clearRect(0, 0, W, H);
+      for (let i = P.length - 1; i >= 0; i--) {
+        const p = P[i]; if (!p.back) continue; p.t += dt;
+        if (p.t >= p.life) { P.splice(i, 1); continue; }
+        holes.add(p.back);
+        cx.save(); try { p.draw(dt, Math.min(1, Math.max(0, p.t / p.life))); } catch (e) { P.splice(i, 1); } cx.restore();
+      }
+      // solo se copia la zona del humo (alrededor de las cartas), no el lienzo entero
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const L of holes) for (const q of L) { cx.clearRect(q.x + 2, q.y + 2, q.w - 4, q.h - 4); }
+      for (const L of holes) { const q = L[L.length - 1]; x0 = Math.min(x0, q.x - 190); y0 = Math.min(y0, q.y - 170); x1 = Math.max(x1, q.x + q.w + 190); y1 = Math.max(y1, q.y + q.h + 90); }
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1); bcv._bb = [x0, y0, x1, y1];
+      cx = main;
+      if (x1 > x0 && y1 > y0) { cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); const sx = Math.floor(x0 * DPR), sy = Math.floor(y0 * DPR), sw = Math.ceil((x1 - x0) * DPR), sh = Math.ceil((y1 - y0) * DPR); cx.drawImage(bcv, sx, sy, sw, sh, sx, sy, sw, sh); cx.restore(); }
+    }
     for (let i = P.length - 1; i >= 0; i--) {
-      const p = P[i]; p.t += dt;
+      const p = P[i]; if (p.back) continue; p.t += dt;
       if (p.t >= p.life) { P.splice(i, 1); continue; }
       cx.save(); try { p.draw(dt, Math.min(1, Math.max(0, p.t / p.life))); } catch (e) { P.splice(i, 1); } cx.restore();
     }
@@ -329,12 +355,16 @@
   const ok = k => TEX[k] && TEX[k].complete && TEX[k].naturalWidth > 0;
   // bocanadas: trozos de nube real que crecen, giran y se desvanecen
   /* "detrás de la carta": se recorta el rectángulo de la carta del humo, así la carta queda encima */
-  function clipBehind(r) {
+  function clipBehind(r, px, py, pr) {           // r: un rectángulo o una lista (todas las cartas de la mesa): el humo queda detrás de todas
     if (!r) return;
-    cx.beginPath(); cx.rect(-10, -10, W + 20, H + 20);
-    const rr = Math.min(10, r.w * .08);
-    if (cx.roundRect) cx.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, rr); else cx.rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-    cx.clip("evenodd");
+    const L = Array.isArray(r) ? r : [r];
+    for (const q of L) {             // un recorte por carta (se intersectan): funciona aunque las cartas se encimen
+      if (pr != null && (px + pr < q.x || px - pr > q.x + q.w || py + pr < q.y || py - pr > q.y + q.h)) continue;     // esta bocanada no toca esa carta
+      const rr = Math.min(10, q.w * .08);
+      cx.beginPath(); cx.rect(-10, -10, W + 20, H + 20);
+      if (cx.roundRect) cx.roundRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2, rr); else cx.rect(q.x + 1, q.y + 1, q.w - 2, q.h - 2);
+      cx.clip("evenodd");
+    }
   }
   function puffs(x, y, o = {}) {
     const key = o.tex || "dust"; if (!ok(key)) return false;
@@ -346,10 +376,10 @@
       p.draw = (dt, k) => {
         p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2.4 * dt; p.vy *= 1 - 1.5 * dt; p.rot += p.vr * dt;
         const sc = p.s0 * (1 + k * 1.3), A = (k < .15 ? k / .15 : 1 - (k - .15) / .85) * p.a;
-        clipBehind(o.behind);
         cx.globalAlpha = Math.max(0, A); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(sc, sc * (o.flat || 1));
         cx.drawImage(im, tile * T, 0, T, T, -T / 2, -T / 2, T, T);
       };
+      if (o.behind) p.back = Array.isArray(o.behind) ? o.behind : [o.behind];
       add(p);
     }
     return true;
@@ -361,11 +391,10 @@
     add({ life: o.life || 1.1, draw(dt, k) {
       // la animación original tiene 25 cuadros: se mezcla cada cuadro con el siguiente para que se vea fluida
       const ff = Math.min(24, k * 24.99), f0 = ff | 0, f1 = Math.min(24, f0 + 1), t = ff - f0, A = (k > .55 ? 1 - (k - .55) / .45 : 1) * (o.alpha || 1);
-      clipBehind(o.behind);
       cx.translate(x, y); cx.rotate(rot); cx.scale(flip * size / T, size / T * sy);
       cx.globalAlpha = A * (1 - t); cx.drawImage(im, (f0 % 5) * T, ((f0 / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T);
       if (t > .02 && f1 !== f0) { cx.globalAlpha = A * t; cx.drawImage(im, (f1 % 5) * T, ((f1 / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T); }
-    } });
+    }, back: o.behind ? (Array.isArray(o.behind) ? o.behind : [o.behind]) : null });
     return true;
   }
   // fogonazo de fuego real (FireBall01, 25 cuadros sobre negro: se suma con "lighter")
