@@ -301,9 +301,9 @@
     const n = o.n || 8, w = o.w || 60;
     if (ok("burstDust")) {        // polvo real: dos estallidos aplastados hacia los lados + bocanadas
       const sz = w * 1.25 * (o.size || 1);
-      burst(x - w * .28, y + 4, { size: sz, flat: .55, flip: true, life: .85, alpha: .9 });
-      burst(x + w * .28, y + 4, { size: sz, flat: .55, life: .85, alpha: .9 });
-      puffs(x, y, { tex: "dust", n: Math.max(4, n), w, side: true, flat: .7, size: (o.size || 1) * w / 70, alpha: .7 });
+      burst(x - w * .3, y + 4, { size: sz, flat: .55, flip: true, life: 1.1, alpha: .9, behind: o.behind });
+      burst(x + w * .3, y + 4, { size: sz, flat: .55, life: 1.1, alpha: .9, behind: o.behind });
+      puffs(x, y, { tex: "dust", n: Math.min(6, Math.max(4, n)), w, side: true, flat: .7, size: (o.size || 1) * w / 70 * 1.15, alpha: .7, behind: o.behind });
       return;
     }
     for (let i = 0; i < n; i++) {
@@ -316,9 +316,25 @@
   /* ---------- humo real (Unity Labs, CC0: simulaciones de Houdini) ---------- */
   const TEX = {}, TEX_SRC = { dust: "art/fx_dust.webp", smoke: "art/fx_smoke.webp", dark: "art/fx_smoke_dark.webp",
     burstDust: "art/fx_burst_dust.webp", burstSmoke: "art/fx_burst_smoke.webp", column: "art/fx_column.webp" };
-  function preload() { for (const [k, src] of Object.entries(TEX_SRC)) if (!TEX[k]) { const im = new Image(); im.decoding = "async"; im.src = src; TEX[k] = im; } }
+  let warmC = null;
+  function preload() {
+    for (const [k, src] of Object.entries(TEX_SRC)) if (!TEX[k]) {
+      const im = new Image(); im.decoding = "async"; im.src = src; TEX[k] = im;
+      const warm = () => { try { warmC = warmC || document.createElement("canvas"); warmC.width = warmC.height = 2; warmC.getContext("2d").drawImage(im, 0, 0, 2, 2); } catch (e) { } };   // se decodifica antes de usarla (sin tirón la primera vez)
+      if (im.decode) im.decode().then(warm).catch(() => { }); else im.onload = warm;
+    }
+    setTimeout(() => { try { baseNoise(104, 148); } catch (e) { } }, 300);      // el ruido del fuego también se prepara antes
+  }
   const ok = k => TEX[k] && TEX[k].complete && TEX[k].naturalWidth > 0;
   // bocanadas: trozos de nube real que crecen, giran y se desvanecen
+  /* "detrás de la carta": se recorta el rectángulo de la carta del humo, así la carta queda encima */
+  function clipBehind(r) {
+    if (!r) return;
+    cx.beginPath(); cx.rect(-10, -10, W + 20, H + 20);
+    const rr = Math.min(10, r.w * .08);
+    if (cx.roundRect) cx.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, rr); else cx.rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    cx.clip("evenodd");
+  }
   function puffs(x, y, o = {}) {
     const key = o.tex || "dust"; if (!ok(key)) return false;
     const im = TEX[key], n = o.n || 8, T = 96, w = o.w || 40;
@@ -329,6 +345,7 @@
       p.draw = (dt, k) => {
         p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2.4 * dt; p.vy *= 1 - 1.5 * dt; p.rot += p.vr * dt;
         const sc = p.s0 * (1 + k * 1.3), A = (k < .15 ? k / .15 : 1 - (k - .15) / .85) * p.a;
+        clipBehind(o.behind);
         cx.globalAlpha = Math.max(0, A); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(sc, sc * (o.flat || 1));
         cx.drawImage(im, tile * T, 0, T, T, -T / 2, -T / 2, T, T);
       };
@@ -340,10 +357,13 @@
   function burst(x, y, o = {}) {
     const key = o.tex === "smoke" ? "burstSmoke" : "burstDust"; if (!ok(key)) return false;
     const im = TEX[key], T = 128, size = o.size || 120, flip = o.flip ? -1 : 1, rot = o.rot || 0, sy = o.flat || 1;
-    add({ life: o.life || .9, draw(dt, k) {
-      const f = Math.min(24, (k * 25) | 0), A = (k > .6 ? 1 - (k - .6) / .4 : 1) * (o.alpha || 1);
-      cx.globalAlpha = A; cx.translate(x, y); cx.rotate(rot); cx.scale(flip * size / T, size / T * sy);
-      cx.drawImage(im, (f % 5) * T, ((f / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T);
+    add({ life: o.life || 1.1, draw(dt, k) {
+      // la animación original tiene 25 cuadros: se mezcla cada cuadro con el siguiente para que se vea fluida
+      const ff = Math.min(24, k * 24.99), f0 = ff | 0, f1 = Math.min(24, f0 + 1), t = ff - f0, A = (k > .55 ? 1 - (k - .55) / .45 : 1) * (o.alpha || 1);
+      clipBehind(o.behind);
+      cx.translate(x, y); cx.rotate(rot); cx.scale(flip * size / T, size / T * sy);
+      cx.globalAlpha = A * (1 - t); cx.drawImage(im, (f0 % 5) * T, ((f0 / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T);
+      if (t > .02 && f1 !== f0) { cx.globalAlpha = A * t; cx.drawImage(im, (f1 % 5) * T, ((f1 / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T); }
     } });
     return true;
   }
@@ -352,10 +372,134 @@
     if (!ok("column")) return false;
     const im = TEX.column, w = o.w || 70, hh = o.h || 140, t0 = rnd(0, 32);
     add({ life: o.life || 1.4, draw(dt, k) {
-      const f = ((t0 + k * 40) | 0) % 32, A = (k < .2 ? k / .2 : 1 - (k - .2) / .8) * (o.alpha || .75);
-      cx.globalAlpha = Math.max(0, A); cx.drawImage(im, (f % 16) * 64, ((f / 16) | 0) * 128, 64, 128, x - w / 2, y - hh - k * 30, w, hh);
+      const ff = t0 + k * 40, f0 = (ff | 0) % 32, f1 = (f0 + 1) % 32, t = ff - (ff | 0), A = Math.max(0, (k < .2 ? k / .2 : 1 - (k - .2) / .8) * (o.alpha || .75));
+      const yy = y - hh - k * 30;
+      cx.globalAlpha = A * (1 - t); cx.drawImage(im, (f0 % 16) * 64, ((f0 / 16) | 0) * 128, 64, 128, x - w / 2, yy, w, hh);
+      cx.globalAlpha = A * t; cx.drawImage(im, (f1 % 16) * 64, ((f1 / 16) | 0) * 128, 64, 128, x - w / 2, yy, w, hh);
     } });
     return true;
+  }
+
+  /* ---------- la carta como imagen (para quemarla o cortarla) ---------- */
+  function cardSnap(rect, img) {
+    const w = 104, hh = 148, sc = w / rect.w;      // tamaño fijo: el ruido del fuego se reutiliza
+    const c = document.createElement("canvas"); c.width = w; c.height = hh; const x = c.getContext("2d", { willReadFrequently: true });      // se lee en CPU: evita la espera de la GPU
+    const rr = Math.min(10 * sc, w * .08);
+    x.beginPath(); if (x.roundRect) x.roundRect(0, 0, w, hh, rr); else x.rect(0, 0, w, hh); x.closePath();
+    x.fillStyle = "#1a1426"; x.fill(); x.save(); x.clip();
+    const ok2 = img && img.complete && img.naturalWidth > 0;
+    if (ok2) {
+      const ir = img.naturalWidth / img.naturalHeight, cr = w / hh; let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (ir > cr) { sw = sh * cr; sx = (img.naturalWidth - sw) / 2; } else { sh = sw / cr; sy = (img.naturalHeight - sh) * .3; }
+      try { x.drawImage(img, sx, sy, sw, sh, 0, 0, w, hh); } catch (e) { }
+    } else { const g = x.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, "#3a3150"); g.addColorStop(1, "#14101f"); x.fillStyle = g; x.fillRect(0, 0, w, hh); }
+    const g2 = x.createLinearGradient(0, hh * .55, 0, hh); g2.addColorStop(0, "#0000"); g2.addColorStop(1, "#000a"); x.fillStyle = g2; x.fillRect(0, 0, w, hh);
+    x.restore(); x.lineWidth = 2 * sc; x.strokeStyle = "#c9a55a"; x.stroke();
+    return c;
+  }
+  // ruido suave (value noise en 3 octavas) para que el fuego avance de forma irregular, como papel quemándose
+  const NOISE = new Map();
+  function baseNoise(w, hh) {
+    const key = w + "x" + hh; if (NOISE.has(key)) return NOISE.get(key);
+    const out = new Float32Array(w * hh), R = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = R(xi, yi), b = R(xi + 1, yi), c = R(xi, yi + 1), d = R(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const x = i / w, y = j / hh; out[j * w + i] = vn(x * 4 + 3, y * 4 + 7) * .55 + vn(x * 9 + 11, y * 9 + 5) * .3 + vn(x * 21 + 1, y * 21 + 13) * .15; }
+    NOISE.set(key, out); if (NOISE.size > 6) NOISE.delete(NOISE.keys().next().value);
+    return out;
+  }
+  function noiseField(w, hh, seedX, seedY) {
+    const B = baseNoise(w, hh), out = new Float32Array(w * hh); let mn = 9, mx = -9;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const k = j * w + i, n = B[k] * .45 + Math.hypot(i / w - seedX, j / hh - seedY) * .9 * .55; out[k] = n; if (n < mn) mn = n; if (n > mx) mx = n; }
+    for (let i = 0; i < out.length; i++) out[i] = (out[i] - mn) / (mx - mn);
+    return out;
+  }
+  function noiseFieldOld(w, hh, seedX, seedY) {
+    const out = new Float32Array(w * hh), R = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7 + seedX * 13.3) * 43758.5453; return n - Math.floor(n); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = R(xi, yi), b = R(xi + 1, yi), c = R(xi, yi + 1), d = R(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    const ox = seedX * w, oy = seedY * hh;
+    let mn = 9, mx = -9;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
+      const x = i / w, y = j / hh;
+      let n = vn(x * 4 + 3, y * 4 + 7) * .55 + vn(x * 9 + 11, y * 9 + 5) * .3 + vn(x * 21 + 1, y * 21 + 13) * .15;
+      const d = Math.hypot(x - seedX, y - seedY) * .9;                 // empieza a quemarse desde un punto (una esquina o un borde)
+      n = n * .45 + d * .55; out[j * w + i] = n; if (n < mn) mn = n; if (n > mx) mx = n;
+    }
+    for (let i = 0; i < out.length; i++) out[i] = (out[i] - mn) / (mx - mn);
+    return out;
+  }
+  /* la carta se quema: el fuego avanza desde un borde con un filo encendido, deja brasas y sube humo real */
+  function burnAway(el, o = {}) {
+    if (!el) return;
+    const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img), w = base.width, hh = base.height;
+    const src = base.getContext("2d").getImageData(0, 0, w, hh).data;
+    const corners = [[0, 1], [1, 1], [0, 0], [1, 0], [.5, 1.1]], c0 = corners[(Math.random() * corners.length) | 0];
+    const N = noiseField(w, hh, c0[0], c0[1]);
+    const out = document.createElement("canvas"); out.width = w; out.height = hh; const ox = out.getContext("2d"), id = ox.createImageData(w, hh), D = id.data;
+    const life = o.life || 1.15, EDGE = .07;
+    let lastTh = -1;
+    add({ life, draw(dt, k) {
+      const th = -0.05 + k * 1.12;
+      if (Math.abs(th - lastTh) > .004) {          // se recalcula solo si avanzó el fuego
+        lastTh = th;
+        for (let i = 0, p = 0; i < N.length; i++, p += 4) {
+          const n = N[i];
+          if (n < th) { D[p + 3] = 0; continue; }
+          const e = n - th;
+          if (e < EDGE) {                       // filo encendido: blanco-amarillo → naranja → rojo oscuro (carbón)
+            const q = e / EDGE;
+            const r0 = q < .35 ? 255 : q < .7 ? 255 : 120 + (1 - q) * 300, g0 = q < .35 ? 240 - q * 200 : q < .7 ? 150 - (q - .35) * 250 : 40, b0 = q < .35 ? 160 - q * 400 : 20;
+            const m = q > .7 ? (q - .7) / .3 : 0;          // al final del filo se mezcla con la carta chamuscada
+            D[p] = r0 * (1 - m) + src[p] * .35 * m; D[p + 1] = g0 * (1 - m) + src[p + 1] * .3 * m; D[p + 2] = b0 * (1 - m) + src[p + 2] * .25 * m; D[p + 3] = 255;
+          } else {
+            const ch = e < EDGE * 2.2 ? .45 + (e - EDGE) / (EDGE * 1.2) * .55 : 1;     // chamuscado junto al filo
+            D[p] = src[p] * ch; D[p + 1] = src[p + 1] * ch; D[p + 2] = src[p + 2] * ch; D[p + 3] = src[p + 3];
+          }
+        }
+        ox.putImageData(id, 0, 0);
+      }
+      cx.globalAlpha = 1; cx.drawImage(out, r.x, r.y, r.w, r.h);
+    } });
+    // brasas que se desprenden del filo y humo real subiendo
+    let tE = 0; add({ life: life * .95, draw(dt, k) {
+      tE += dt; if (tE < .05) return; tE = 0;
+      const ex = r.x + (c0[0] * .5 + rnd(.15, .85) * .5) * r.w, ey = r.y + (1 - k) * r.h * c0[1] + k * r.h * (1 - c0[1]) + rnd(-10, 10);
+      embers(ex, ey, { pal: "fuego", n: 2, w: 20, h: 8 });
+    } });
+    column(r.cx, r.y + r.h * .95, { w: r.w * 1.25, h: r.h * 1.4, life: life + .5, alpha: .65 });
+  }
+  /* desterrar: un tajo limpio parte la carta en dos y las mitades se separan y caen */
+  function slashSplit(el, o = {}) {
+    if (!el) return;
+    const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img);
+    const ang = o.angle == null ? rnd(-.9, -.6) : o.angle, ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;      // dirección del corte y su normal
+    const L = Math.hypot(r.w, r.h);
+    const half = side => {               // polígono de cada mitad (en coordenadas de la carta)
+      const c = { x: r.w / 2, y: r.h / 2 }, far = L * 2;
+      return [[c.x - ux * far, c.y - uy * far], [c.x + ux * far, c.y + uy * far], [c.x + ux * far + nx * far * side, c.y + uy * far + ny * far * side], [c.x - ux * far + nx * far * side, c.y - uy * far + ny * far * side]];
+    };
+    const halves = [half(1), half(-1)];
+    const life = o.life || 1.1, cutT = .16;
+    add({ life, draw(dt, k) {
+      const kk = Math.max(0, (k - cutT) / (1 - cutT)), e = kk * kk;
+      halves.forEach((poly, i) => {
+        const sgn = i ? -1 : 1, dx = nx * sgn * (6 + e * 34) + ux * sgn * e * 22, dy = ny * sgn * (6 + e * 34) + uy * sgn * e * 22 + e * e * 140, rot = sgn * e * .35;
+        cx.save(); cx.globalAlpha = k < cutT ? 1 : Math.max(0, 1 - kk * 1.1);
+        cx.translate(r.x + r.w / 2 + (k < cutT ? 0 : dx), r.y + r.h / 2 + (k < cutT ? 0 : dy)); cx.rotate(k < cutT ? 0 : rot); cx.translate(-r.w / 2, -r.h / 2);
+        cx.beginPath(); poly.forEach((p, j) => j ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath(); cx.clip();
+        cx.drawImage(base, 0, 0, r.w, r.h); cx.restore();
+      });
+      // la línea del corte: fina y rápida (sin halo exagerado)
+      if (k < cutT + .18) {
+        const q = Math.min(1, k / cutT), fade = k < cutT ? 1 : 1 - (k - cutT) / .18;
+        const x1 = r.cx - ux * L * .75, y1 = r.cy - uy * L * .75, x2 = x1 + ux * L * 1.5 * q, y2 = y1 + uy * L * 1.5 * q;
+        cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
+        cx.globalAlpha = .35 * fade; cx.strokeStyle = "#9fd8ff"; cx.lineWidth = 7; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+        cx.globalAlpha = fade; cx.strokeStyle = "#ffffff"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+      }
+    } });
+    setTimeout(() => { sparks(r.cx, r.cy, { pal: "hielo", n: 10, speed: 260, angle: ang, spread: .5, gravity: 300, life: .6 }); }, cutT * life * 1000);
   }
 
   /* ---------- cámara ---------- */
@@ -408,6 +552,11 @@
       embers(x, y, { pal: "fuego", n: 14, w: 60 });
     },
     death(el, o = {}) {
+      if (!el) return;
+      if (o.banish) return slashSplit(el, o);
+      return burnAway(el, o);
+    },
+    deathShatter(el, o = {}) {
       if (!el) return; const r = rel(el), img = el.querySelector(".art img");
       shatter(r, img, { pal: o.pal || "fuego", force: o.force || 1 });
       flare(r.cx, r.cy, { pal: o.pal || "fuego", r: 55, life: .3 });
@@ -423,9 +572,13 @@
       setTimeout(() => { ring(r.cx, r.y + r.h * .95, { pal: pk, r: r.w * 1.2, squash: .35 }); smoke(r.cx, r.y + r.h, { n: big ? 12 : 6, color: "120,110,140" }); sparks(r.cx, r.y + r.h * .9, { pal: pk, n: big ? 36 : 16, speed: 360, angle: -Math.PI / 2, spread: Math.PI * 1.1, gravity: 700 }); }, 260);
     },
     coin(x, y) { ensure(); flare(x, y, { pal: "oro", r: 40 }); sparks(x, y, { pal: "oro", n: 14, speed: 260, gravity: 500 }); ring(x, y, { pal: "oro", r: 40, w: 5 }); },
-    spell(x, y, pk) { ensure(); runeCircle(x, y, { pal: pk, r: 110, squash: 1, life: 1.1 }); flare(x, y, { pal: pk, r: 160, life: .7 }); sparks(x, y, { pal: pk, n: 30, speed: 420, gravity: 0 }); },
+    spell(x, y, pk) {            // un hechizo: la carta se deshace en humo real (sin círculos ni rayos)
+      ensure();
+      if (!burst(x, y + 40, { tex: "smoke", size: 260, life: 1.2, alpha: .8 })) smoke(x, y, { n: 10, size: 1.4 });
+      puffs(x, y + 20, { tex: "smoke", n: 10, w: 120, up: 1.2, size: 1.3, alpha: .55 });
+    },
     heal(x, y) { ensure(); embers(x, y, { pal: "soporte", n: 26, w: 80, h: 40, up: 1.3 }); flare(x, y, { pal: "soporte", r: 80, a: .6 }); },
-    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust, puffs, burst, column, preload,
+    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust, puffs, burst, column, preload, burnAway, slashSplit,
     clear() { P.length = 0; },
     init: ensure,
   };

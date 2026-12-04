@@ -1432,3 +1432,6 @@ html.fondo-suave .game.mesa-sakura::before { background: linear-gradient(#000000
 .fxe.land-shadow { border-radius: 50%; background: radial-gradient(closest-side, #000000d0, #00000080 55%, #0000 100%); transform-origin: 50% 50%; }
 .lgx-card { filter: drop-shadow(0 12px 22px #000) drop-shadow(0 0 14px #ffb04a66); }
 .lgx-dim { background: radial-gradient(circle at 50% 42%, #2a1a10d9, #05030cf2 68%); }
+/* hechizos y avisos sin halo dorado (se veía "de IA") */
+.fxe.spellbig { filter: drop-shadow(0 14px 22px #000c); }
+.fxe.flash .fe { filter: drop-shadow(0 4px 10px #000c); font-size: 72px; }

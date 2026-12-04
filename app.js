@@ -1943,7 +1943,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!fxOn()) return;
     const a = $("#app").getBoundingClientRect();
     const e = spawn("flash", [h("div", { class: "fe" }, emoji), caption ? h("div", { class: "fc" }, caption) : null], a.width / 2, a.height * 0.42);
-    { const v = VX(); if (v) { v.flare(a.width / 2, a.height * 0.42, { pal: "estelar", r: 150, life: .6 }); v.sparks(a.width / 2, a.height * 0.42, { pal: "estelar", n: 22, speed: 380, gravity: 0 }); } }
+    { const v = VX(); if (v) v.puffs(a.width / 2, a.height * 0.42 + 30, { tex: "smoke", n: 8, w: 110, up: 1.2, size: 1.2, alpha: .5 }); }
     await anim(e, [{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: .35 }, { transform: "scale(1)", opacity: 1, offset: .75 }, { transform: "scale(1.1)", opacity: 0 }], { duration: 950 });
     e.remove();
   }
@@ -2417,21 +2417,14 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   const VX = () => (window.VFX && fxOn()) ? window.VFX : null;
   const camShake = (p, ms) => { const v = VX(); if (v) v.shake($("#view"), p, ms); };
   /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
-  async function destroyEl(el, pi, card) {
+  async function destroyEl(el, pi, card, banish) {
     if (!el) return;
-    SFX.play("destroy");
-    await anim(el, [{ transform: "scale(1) rotate(0)", filter: "brightness(1)" }, { transform: "scale(1.06) rotate(-3deg)", filter: "brightness(1.6) saturate(.4)", offset: .5 },
-      { transform: "scale(1.08) rotate(2deg)", filter: "brightness(3) saturate(0)" }], { duration: 260, easing: "ease-in" });
+    SFX.play(banish ? "blade" : "destroy");
+    await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
-    if (v) { v.death(el, { pal: card && palOf(card) === "hielo" ? "hielo" : card && palOf(card) === "sombra" ? "sombra" : "fuego" }); camShake(5, 260); }
+    if (v) { v.death(el, { banish }); camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
     el.style.visibility = "hidden";
-    const c = cemEl(pi);
-    if (c && v) {         // un alma de luz vuela al cementerio
-      const r = rel(el), t = rel(c), orb = spawn("soul", "", r.cx, r.cy);
-      anim(orb, [{ transform: "translate(0,0) scale(.4)", opacity: 0 }, { transform: "translate(0,-30px) scale(1.2)", opacity: 1, offset: .3 },
-        { transform: `translate(${t.cx - r.cx}px,${t.cy - r.cy}px) scale(.5)`, opacity: .9 }], { duration: 700, easing: "cubic-bezier(.5,0,.6,1)" }).then(() => { orb.remove(); v.flare(t.cx, t.cy, { pal: "sombra", r: 40 }); });
-    }
-    await wait(380);
+    await wait(banish ? 520 : 650);
   }
 
   /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
@@ -2579,8 +2572,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         showView(v, f.logN);
         const m = t.match(/^(\S+) .+ usa (.+)$/);
         const tc = m && Object.values(C.OBJECTS).find(o => o.name === m[2] && o.type === "talisman");
-        if (tc) { G.spells[f.who === 1 ? 1 : 0].push(tc); G.spells[f.who === 1 ? 1 : 0] = G.spells[f.who === 1 ? 1 : 0].slice(-3); G.spellNew = tc; G.spellNewPi = f.who === 1 ? 1 : 0; }
-        if (fxOn()) { SFX.play(m && /Asedio/.test(m[2]) ? "fire" : "talisman"); if (tc) { bigFlash(m[1], ""); await spellShow(tc, f.who === 1 ? 1 : 0); showView(v, f.logN); } else await bigFlash(m ? m[1] : "✨", m ? m[2] : ""); }
+        if (tc) { G.banishNext = tc.effect === "destierro"; G.spells[f.who === 1 ? 1 : 0].push(tc); G.spells[f.who === 1 ? 1 : 0] = G.spells[f.who === 1 ? 1 : 0].slice(-3); G.spellNew = tc; G.spellNewPi = f.who === 1 ? 1 : 0; }
+        if (fxOn()) { SFX.play(m && /Asedio/.test(m[2]) ? "fire" : "talisman"); if (tc) { await spellShow(tc, f.who === 1 ? 1 : 0); showView(v, f.logN); } else await bigFlash(m ? m[1] : "✨", m ? m[2] : ""); }
         await wait(700);
       } else if (/ invoca a /.test(t)) {
         showView(v, f.logN);
@@ -2595,7 +2588,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         if (G.plan && !G.plan.begin && G.plan.items.length) i = await combat(frames, i, G.plan, v);
       } else if (/^☠️/.test(t)) {
         const name = t.replace(/^☠️ /, "").replace(/ va al cementerio$/, ""), hit = findAllyByName(pv, name);
-        if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi, hit.a.card);
+        const banish = G.banishNext; G.banishNext = false;
+        if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi, hit.a.card, banish);
         showView(v, f.logN);
         if (hit && fxOn()) pulse(cemEl(hit.pi));
         await wait(600);
@@ -2686,29 +2680,37 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult()); }
       if (!vx) { anim(el, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400 }); glowAt(el, "#ffd24a"); continue; }
       el.style.opacity = "0";
-      if (legend) await legendShowcase(a.card, pk, r);
+      const land = () => {          // el golpe contra la mesa: polvo real por detrás de la carta, astillas y temblor
+        if (G && G.skip) return;
+        SFX.play(legend ? "heavy" : "thud");
+        const back = { x: r.x, y: r.y, w: r.w, h: r.h };
+        vx.dust(r.cx, r.y + r.h * .9, { w: r.w * 1.1, n: legend ? 14 : 8, size: legend ? 1.5 : 1.1, behind: back });
+        vx.debris(r.cx, r.y + r.h * .95, { n: legend ? 12 : 5 });
+        if (legend) { vx.embers(r.cx, r.cy, { pal: "oro", n: 18, w: r.w, h: r.h * .6 }); vx.screenFlash("#fff1c8", .22, 220); }
+        camShake(legend ? 13 : epic ? 6 : 3, legend ? 520 : 280);
+        if (pi === 0 || legend) haptic(legend ? 90 : 25);
+      };
+      if (legend) {
+        await legendShowcase(a.card, pk, r);          // vuela desde el centro y cae justo en su hueco
+        el.style.opacity = "";
+        if (G && G.skip) continue;
+        land();
+        await anim(el, [{ transform: "scale(1.06,.92)" }, { transform: "scale(.98,1.03)", offset: .5 }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
+        continue;
+      }
       if (G && G.skip) { el.style.opacity = ""; continue; }
-      // Sin rayos ni círculos: la carta cae con peso sobre la mesa. Primero aparece su sombra, que se achica y oscurece
-      // mientras la carta baja; al tocar la mesa levanta polvo y unas astillas, y todo tiembla un poco.
+      // la carta cae con peso: primero aparece su sombra, que se achica y oscurece mientras baja
       const sh = spawn("land-shadow", "", r.cx, r.y + r.h * .55, `width:${r.w * 1.5}px;height:${r.h * .9}px`);
-      anim(sh, [{ transform: "scale(1.9)", opacity: 0 }, { transform: "scale(1)", opacity: .85, offset: .82 }, { transform: "scale(1.05)", opacity: 0 }], { duration: legend ? 620 : 560, easing: "ease-in" }).then(() => sh.remove());
+      anim(sh, [{ transform: "scale(1.9)", opacity: 0 }, { transform: "scale(1)", opacity: .85, offset: .82 }, { transform: "scale(1.05)", opacity: 0 }], { duration: 560, easing: "ease-in" }).then(() => sh.remove());
       el.style.opacity = "";
-      const D = legend ? 440 : 420;
+      const D = 420;
       const pa = anim(el, [
-        { transform: `translateY(${legend ? -170 : -110}px) scale(${legend ? 1.7 : 1.35}) rotate(${pi === 0 ? -4 : 4}deg)`, opacity: 0 },
-        { transform: `translateY(${legend ? -150 : -95}px) scale(${legend ? 1.62 : 1.3}) rotate(${pi === 0 ? -3 : 3}deg)`, opacity: 1, offset: .15 },
+        { transform: `translateY(-110px) scale(1.35) rotate(${pi === 0 ? -4 : 4}deg)`, opacity: 0 },
+        { transform: `translateY(-95px) scale(1.3) rotate(${pi === 0 ? -3 : 3}deg)`, opacity: 1, offset: .15 },
         { transform: "translateY(4px) scale(.95) rotate(0deg)", offset: .72 },
         { transform: "translateY(-2px) scale(1.02)", offset: .86 },
         { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: D, easing: "cubic-bezier(.55,0,.85,.35)" });
-      setTimeout(() => {
-        if (G && G.skip) return;
-        SFX.play(legend ? "heavy" : "thud");
-        vx.dust(r.cx, r.y + r.h * .96, { w: r.w, n: legend ? 16 : 9, size: legend ? 1.5 : 1.1 });
-        vx.debris(r.cx, r.y + r.h * .95, { n: legend ? 12 : 5 });
-        if (legend) { vx.ring(r.cx, r.y + r.h * .95, { pal: "oro", r: r.w * 2.2, w: 6, squash: .3, life: .5 }); vx.embers(r.cx, r.cy, { pal: "oro", n: 18, w: r.w, h: r.h * .6 }); }
-        camShake(legend ? 13 : epic ? 6 : 3, legend ? 520 : 280);
-        if (pi === 0 || legend) haptic(legend ? 90 : 25);
-      }, D * .72 * mult());
+      setTimeout(land, D * .72 * mult());
       await pa;
     }
   }
@@ -2729,7 +2731,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (G && G.skip) { wrap.remove(); return; }
     const br = box.getBoundingClientRect(), sc = r.w / br.width, dx = (r.cx + a.left) - (br.left + br.width / 2), dy = (r.cy + a.top) - (br.top + br.height / 2);
     anim(tag, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 }); anim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 });
-    await anim(box, [{ transform: "scale(1)" }, { transform: `translate(${dx}px,${dy - 150}px) scale(${sc * 1.9})`, opacity: .6 }], { duration: 300, easing: "cubic-bezier(.5,0,.8,.4)" });
+    await anim(box, [{ transform: "scale(1)" }, { transform: `translate(${dx * .5}px,${dy * .5 - 40}px) scale(${(1 + sc) / 2 * 1.08})`, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], { duration: 380, easing: "cubic-bezier(.55,0,.85,.4)" });
     wrap.remove();
   }
 
