@@ -155,12 +155,26 @@
 
   /* ---------------------------------------------------------------- componente carta */
   const IMG_OK = new Set(), IMG_BAD = new Set();     // v7: imágenes que ya cargaron (o fallaron) en esta sesión
-  function imgFor(card, lazy) {      // el respaldo solo se ve si la imagen falla; si ya cargó antes, aparece al tiro (sin parpadeo)
-    const src = card.image, known = IMG_OK.has(src);
+  /* versión chica de la imagen para cartas normales (las originales de Coppermind llegan a 2000 px y el celular las decodifica en cada redibujo) */
+  function smallSrc(u) {
+    const m = /^https:\/\/uploads\.coppermind\.net\/([^/]+\.(?:jpe?g|png|webp))$/i.exec(u || "");
+    return m ? `https://uploads.coppermind.net/thumb/${m[1]}/400px-${m[1]}` : u;
+  }
+  const IMG_POOL = new Map();          // <img> ya cargadas del dibujo anterior: se mueven al nuevo en vez de crearlas (no se vuelven a decodificar)
+  function harvestImgs(root) { IMG_POOL.clear(); if (!root) return; for (const im of root.querySelectorAll("img.ok")) { const k = im.getAttribute("src"); if (!IMG_POOL.has(k)) IMG_POOL.set(k, []); IMG_POOL.get(k).push(im); } }
+  function imgFor(card, lazy, big) {      // el respaldo solo se ve si la imagen falla; si ya cargó antes, aparece al tiro (sin parpadeo)
+    const orig = card.image, small = big ? orig : smallSrc(orig), src0 = IMG_BAD.has(small) ? orig : small;
+    const pool = IMG_POOL.get(src0); if (pool && pool.length) { const im = pool.pop(); im.style.cssText = ""; return im; }
+    const src = src0, known = IMG_OK.has(src);
     const img = h("img", { alt: "", loading: lazy && !known ? "lazy" : "eager", decoding: known ? "sync" : "async", referrerpolicy: "no-referrer", class: known ? "ok inst" : null });
     img.addEventListener("load", () => { IMG_OK.add(src); img.classList.add("ok"); const p = img.parentNode; if (p && p.classList) p.classList.add("ok"); });
-    img.addEventListener("error", () => { if (IMG_OK.has(src)) return; IMG_BAD.add(src); const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err"); });
-    img.src = card.image;
+    img.addEventListener("error", () => {
+      if (IMG_OK.has(src)) return; IMG_BAD.add(src);
+      if (src !== orig && !IMG_BAD.has(orig)) { img.src = orig; return; }       // si no hay versión chica, la original
+      const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err");
+    });
+    img.addEventListener("load", () => { if (img.getAttribute("src") !== src) IMG_OK.add(img.getAttribute("src")); });
+    img.src = src;
     return img;
   }
   /* opts: compact, big, str (fuerza a mostrar), count, extra (clases), hideCredit */
@@ -184,7 +198,8 @@
     else art.append(h("span", { class: "fb" }, card.emoji));
     // El oro básico usa la moneda redonda (coinm_*.svg, fondo transparente); coin_*.svg trae un recuadro oscuro detrás
     const pic = card.type === "oro" ? (GOLD_ART[card.id] || card.coin || "art/coinm_0.svg") : card.image;
-    if (pic && !IMG_BAD.has(pic)) { art.append(imgFor({ image: pic }, opts.lazy)); if (IMG_OK.has(pic)) art.classList.add("ok"); } else art.classList.add("err");
+    const picS = opts.big ? pic : smallSrc(pic);
+    if (pic && !(IMG_BAD.has(picS) && IMG_BAD.has(pic))) { art.append(imgFor({ image: pic }, opts.lazy, opts.big)); if (IMG_OK.has(picS) || IMG_OK.has(pic)) art.classList.add("ok"); } else art.classList.add("err");
     frame.append(art, h("div", { class: "shade" }));
     if (card.type !== "oro") { const cn = opts.costNow != null ? opts.costNow : card.cost; frame.append(h("div", { class: "cost" + (cn < card.cost ? " less" : "") }, h("b", null, cn))); }
     // Nombres largos: el paréntesis pasa a una segunda línea chica y la letra se achica para que no se salga de la carta
@@ -486,6 +501,8 @@
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Música", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Orquestal de Scott Buckley")),
           h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Los campeones de LoL hablan al bajar (español latino)")),
+          h("button", { class: "chip" + (S.voices === false ? "" : " on"), id: "home-voices", onclick: () => { S.voices = S.voices === false; save(); render(); } }, S.voices === false ? "Sin voces" : "🗣️ Voces")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Mecha de turno", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "75 s por turno; arde en los últimos 20 s")),
           h("button", { class: "chip" + (S.timer === false ? "" : " on"), id: "home-timer", onclick: () => { S.timer = S.timer === false; save(); render(); } }, S.timer === false ? "Sin mecha" : [icon("clock"), " Mecha"])),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
@@ -1646,7 +1663,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -2067,7 +2084,45 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       playBuf(b, { off: rnd(.05, Math.max(.06, b.duration - dur - .05)), dur, rate: .85 + sp * .5 + rnd(-.05, .05), vol: .25 + .65 * sp });
       return true;
     }
+    /* voces de los personajes (LoL: la frase de selección de campeón, en español latino, desde CommunityDragon) */
+    const VO = new Map(); let voSrc = null, voOK = true, voEl = null;
+    /* segundo camino (iPhone): un <audio> que se "desbloquea" con el primer toque y después sirve para todas las voces */
+    function voPrime() {
+      if (voEl) return;
+      try {
+        voEl = new Audio(); voEl.playsInline = true; voEl.preload = "auto";
+        voEl.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+        const p = voEl.play(); if (p && p.then) p.then(() => voEl.pause()).catch(() => { });
+      } catch (e) { voEl = null; }
+    }
+    ["pointerdown", "touchend"].forEach(ev => document.addEventListener(ev, voPrime, { once: true, passive: true }));
+    function voLoad(url) {
+      if (VO.has(url)) return VO.get(url);
+      const c = ensure(); if (!c) return Promise.resolve(null);
+      const p = fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab ? new Promise(ok => c.decodeAudioData(ab, ok, () => ok(null))) : null).catch(() => null);
+      VO.set(url, p); if (VO.size > 40) VO.delete(VO.keys().next().value);
+      return p;
+    }
+    async function voice(urls, o = {}) {
+      if (!on() || !voOK || S.voices === false) return;
+      if (!ensure()) return;
+      if (ctx.state !== "running") resume();
+      let b = null;
+      for (const u of urls) { b = await voLoad(u); if (b) break; }
+      if (G && G.skip) return;
+      if (!b) {          // el navegador no pudo decodificarla: se toca con <audio>
+        if (!voEl) return;
+        try { voEl.pause(); voEl.src = urls[0]; voEl.volume = o.vol == null ? 1 : o.vol; const p = voEl.play(); if (p && p.catch) p.catch(() => { if (urls[1]) { voEl.src = urls[1]; voEl.play().catch(() => { }); } }); } catch (e) { }
+        return;
+      }
+      if (!ctx) return;
+      try { if (voSrc) voSrc.stop(); } catch (e) { }
+      const s2 = ctx.createBufferSource(), g = ctx.createGain(); s2.buffer = b; g.gain.value = o.vol == null ? 1 : o.vol;
+      s2.connect(g); g.connect(master); s2.start(); voSrc = s2; s2.onended = () => { if (voSrc === s2) voSrc = null; };
+      Music.duck && Music.duck(Math.min(4, b.duration + .3));
+    }
     return {
+      voice, voPrefetch: urls => { if (on() && S.voices !== false && ensure()) voLoad(urls[0]); },
       resume, remake, ensure, _ctx: () => ctx, _files: files,
       play(name, arg) {
         if (!on() || (G && G.skip)) return;
@@ -2156,7 +2211,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const a = el, p = a.play(); if (p && p.catch) p.catch(() => { });
       fade(a, VOL[want], 1400);
     }
-    return { sync };
+    function duck(sec) {        // baja la música mientras habla un personaje (en iPhone el volumen de música no se puede cambiar: ahí no hace nada)
+      const a = el, k = cur; if (!a || !k) return;
+      fade(a, VOL[k] * .35, 200, () => setTimeout(() => { if (el === a) fade(a, VOL[k], 700); }, sec * 1000));
+    }
+    return { sync, duck };
   })();
   ["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => Music.sync(), { passive: true }));
   document.addEventListener("visibilitychange", () => Music.sync());
@@ -2173,6 +2232,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const info = td.info;
     ensureSlots();
     const g = E.newGame(chk.deck, td.deck, { names: [S.player || "Tú", info.boss ? "Jefe" : "Rival"], ai: [false, true], aiLevel: [1, info.aiLevel], banners: [S.deckSlots[S.slot].banner || null, null] });
+    VO_SAID.clear();
     G = { g, kind, floor, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false };
     SFX.play("shuffle");
@@ -2343,6 +2403,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const aDie = deaths.includes(attName), bDie = deaths.includes(blkName);
     tickerSet(aDie && bDie ? `🤝 Empate: caen ${attName} y ${blkName}` : bDie ? `💀 ${attName} (${as}) destruye a ${blkName} (${bs})`
       : aDie ? `💀 ${blkName} (${bs}) destruye a ${attName} (${as})` : "Nadie cae");
+    if (bDie && !aDie && it.att.card.tier !== "legendario") sayLine(it.att.card, "leg", "k" + (it.att.inst && it.att.inst.iid), { vol: .95 });
+    else if (aDie && !bDie && it.blk && it.blk.card.tier !== "legendario") sayLine(it.blk.card, "leg", "k" + (it.blk.inst && it.blk.inst.iid), { vol: .95 });
     await Promise.all([aDie ? destroyEl(A, it.atkSide, it.att.card) : null, bDie ? destroyEl(B, di, it.blk.card) : null]);
     if (G !== GG) return;
     showView(adjust(post || view, di, acc), logs.last);
@@ -2506,6 +2568,25 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.5)`, opacity: 0 }], { duration: 900, easing: "ease-in-out" }).then(() => { e.remove(); const v = VX(); if (v) v.coin(tr.cx, tr.cy); });
     pulse(tgt);
   }
+  /* voz del personaje que baja (por ahora solo LoL: Riot publica las frases; Cosmere y anime no tienen fuente libre) */
+  const VO_BASE = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
+  /* Cosmere: voces propias (grabadas por el usuario), tres frases por personaje: invocación, selección y legendaria */
+  const COS_VO = { 5000001: "kelsier", 5000002: "kelsier", 5000003: "vin", 5000004: "vin", 5000005: "vin", 5000006: "sazed", 5000007: "sazed", 5000020: "wayne",
+    5000023: "kaladin", 5000024: "kaladin", 5000025: "shallan", 5000026: "shallan", 5000027: "dalinar", 5000028: "dalinar", 5000029: "jasnah", 5000030: "jasnah",
+    5000031: "adolin", 5000053: "hoid", 5000054: "hoid" };
+  const cosVo = (card, kind) => card && COS_VO[card.id] ? [`voices/${COS_VO[card.id]}_${kind}.m4a`] : null;
+  const VO_SAID = new Set();          // frases "una vez por partida" ya dichas (por carta)
+  function sayLine(card, kind, key, o) {
+    const u = cosVo(card, kind); if (!u) return false;
+    if (key) { if (VO_SAID.has(key)) return false; VO_SAID.add(key); }
+    SFX.voice(u, o); return true;
+  }
+  function voiceUrls(card) {
+    if (cosVo(card, "inv")) return cosVo(card, card.tier === "legendario" ? "leg" : "inv");
+    if (!card || card.source !== "lol" || !(card.id > 10000000)) return null;
+    const champ = Math.floor((card.id - 10000000) / 1000);
+    return [`${VO_BASE}es_mx/v1/champion-choose-vo/${champ}.ogg`, `${VO_BASE}default/v1/champion-choose-vo/${champ}.ogg`];
+  }
   function fxSummon(pi, pv, v) {
     const had = new Set(pv.players[pi].allies.map(a => a.inst.iid));
     for (const a of v.players[pi].allies) {
@@ -2514,6 +2595,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const r = rel(el), ap = $("#app").getBoundingClientRect();
       const sy = pi === 0 ? ap.height - 90 : 30, sx = ap.width / 2;
       const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), v = VX();
+      { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), 260 * mult()); }
       // cae desde arriba, golpea la mesa y se asienta; el círculo rúnico y la columna de luz salen de abajo
       anim(el, [{ transform: `translate(${(sx - r.cx) * .3}px,${-120}px) scale(${legend ? 1.7 : 1.4})`, opacity: 0 },
         { transform: "translate(0,-8px) scale(1.12)", opacity: 1, offset: .45 },
@@ -2648,10 +2730,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* ----- dibujo de la mesa ----- */
   function renderGame(animTicker) {
     const view = $("#view"), v = liveView(), g = G.g;
+    harvestImgs(view);
     const oldHand = view.querySelector(".hand");
     if (oldHand) G.handScroll = oldHand.scrollLeft;
     G.svNew = {}; G.links = []; G.pops = G.pops || {}; G.synNew = new Set(); G.synFlash = false;
     try { missionsWatchBoard(g); } catch (e) { }
+    try { for (const x of g.players[0].hand) { const vu = voiceUrls(x.card); if (vu) SFX.voPrefetch(vu); } } catch (e) { }
     const mine = v.players[0];
     const live = !G.view;
     const myTurn = live && v.active === 0 && v.phase === "main" && !G.busy;
@@ -2808,7 +2892,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       hand, actions);
     if (G.mode === "block" && live) { const bs = blockSheet(); if (G.sheetShown) bs.style.animation = "none"; G.sheetShown = true; game.append(bs); }
     else G.sheetShown = false;
-    view.replaceChildren(game);
+    view.replaceChildren(game); IMG_POOL.clear();
     hand.scrollLeft = G.handScroll;
     G.sv = G.svNew; G.synPrev = G.synNew;
     if (G.synFlash) { SFX.play("heal"); haptic("soft"); }
@@ -2890,7 +2974,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (G.mode === "target" && G.pending && G.pending.targets.includes(iid)) return doPlay(G.pending.iid, iid);
     if (G.mode === "attack" && pi === 0) {
       if (!E.readyAttackers(G.g, 0).includes(iid)) return allyDetail(pi, a);
-      G.sel.has(iid) ? G.sel.delete(iid) : G.sel.add(iid); setTicker(); return renderGame();
+      if (G.sel.has(iid)) G.sel.delete(iid); else { G.sel.add(iid); sayLine(a.card, "sel", "s" + G.g.turn + ":" + iid); }
+      setTicker(); return renderGame();
     }
     allyDetail(pi, a);
   }
@@ -3062,7 +3147,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (st.kind === "attack") {
       const foe = $("#view .zone.enemy"), me = $("#view .zone.me");
       if (foe && st.py <= foe.getBoundingClientRect().bottom + 8) {
-        if (!G.sel.has(st.iid)) { G.mode = "attack"; G.sel.add(st.iid); haptic("medium"); SFX.play("alert"); setTicker(); renderGame(); }
+        if (!G.sel.has(st.iid)) { G.mode = "attack"; G.sel.add(st.iid); haptic("medium"); SFX.play("alert"); { const me = G.g.players[0].allies.find(x => x.inst.iid === st.iid); if (me) sayLine(me.card, "sel", "s" + G.g.turn + ":" + st.iid); } setTicker(); renderGame(); }
       } else if (me && G.sel.has(st.iid) && st.py >= me.getBoundingClientRect().top) {
         G.sel.delete(st.iid); haptic("light"); setTicker(); renderGame();
       }

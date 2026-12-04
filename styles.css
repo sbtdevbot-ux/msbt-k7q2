@@ -1382,3 +1382,12 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .card .art:not(.ok):not(.err)::after { animation: none; background: url("art/reverso.jpg") center / cover; }
 .mesa-forja .mesa-fx::after { animation-timing-function: steps(10); }
 .game.mesa-forja::before { animation: lavao 4s steps(12) infinite; }
+
+/* ===== v10 · fluidez definitiva: en la partida no hay brillos que "respiren" en bucle (con muchas cartas se sumaban 120 veces por segundo) ===== */
+.game .card.t-legendario:not(.compact)::after { animation: none; opacity: .3; }
+.game .hc.combo.can::after { animation: none; opacity: .7; }
+.game .card .sn.up, .game .card .sn.down { animation: none !important; }
+.game .card .mk, .game .card .sn .plus, .game .card .bro-plus, .game .pc-n { animation: none !important; }
+.game.mesa-forja::before, .game .mesa-forja .mesa-fx::after, .mesa-forja .mesa-fx::after { animation: none; }
+.mesa-sakura .mesa-fx i:nth-child(n+8), .mesa-tormenta .mesa-fx i:nth-child(n+12) { display: none; }
+#vfx.idle { visibility: hidden; }

@@ -20,7 +20,7 @@
     if (r.width !== W || r.height !== H || d !== DPR) { W = r.width; H = r.height; DPR = d; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
     return cx;
   }
-  function add(p) { if (RM) return p; if (P.length > CAP) P.splice(0, P.length - CAP); p.t = 0; P.push(p); if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } return p; }
+  function add(p) { if (RM) return p; if (P.length > CAP) P.splice(0, P.length - CAP); p.t = 0; P.push(p); if (!running) { running = true; if (cv) cv.classList.remove("idle"); last = performance.now(); requestAnimationFrame(loop); } return p; }
   function loop(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now);
     ensure(); cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
@@ -29,7 +29,7 @@
       if (p.t >= p.life) { P.splice(i, 1); continue; }
       cx.save(); try { p.draw(dt, Math.min(1, Math.max(0, p.t / p.life))); } catch (e) { P.splice(i, 1); } cx.restore();
     }
-    if (P.length) requestAnimationFrame(loop); else { running = false; cx.clearRect(0, 0, W, H); }
+    if (P.length) requestAnimationFrame(loop); else { running = false; cx.clearRect(0, 0, W, H); cv.classList.add("idle"); }      // sin efectos: el lienzo se oculta y no cuesta nada
   }
   /* brillos pre-dibujados (un canvas chico por color): drawImage es mucho más barato que el difuminado o un gradiente por cuadro */
   const SPR = {};
