@@ -129,6 +129,7 @@
   // humo suave
   function smoke(x, y, o = {}) {
     const n = o.n || 8;
+    if (puffs(x, y, { tex: /^(70,20|60,50)/.test(o.color || "") ? "dark" : "smoke", n, w: 30, up: 1.4, size: (o.size || 1) * .8, alpha: .6 })) return;
     for (let i = 0; i < n; i++) {
       const p = { x: x + rnd(-20, 20), y: y + rnd(-10, 10), vx: rnd(-40, 40), vy: rnd(-60, -15), r: rnd(14, 26) * (o.size || 1), life: rnd(.8, 1.4), col: o.color || "60,50,70" };
       p.draw = (dt, k) => {
@@ -298,11 +299,63 @@
   // polvo que sale hacia los lados al aterrizar
   function dust(x, y, o = {}) {
     const n = o.n || 8, w = o.w || 60;
+    if (ok("burstDust")) {        // polvo real: dos estallidos aplastados hacia los lados + bocanadas
+      const sz = w * 1.25 * (o.size || 1);
+      burst(x - w * .28, y + 4, { size: sz, flat: .55, flip: true, life: .85, alpha: .9 });
+      burst(x + w * .28, y + 4, { size: sz, flat: .55, life: .85, alpha: .9 });
+      puffs(x, y, { tex: "dust", n: Math.max(4, n), w, side: true, flat: .7, size: (o.size || 1) * w / 70, alpha: .7 });
+      return;
+    }
     for (let i = 0; i < n; i++) {
       const dir = i % 2 ? 1 : -1, p = { x: x + dir * rnd(0, w * .3), y: y + rnd(-4, 4), vx: dir * rnd(60, 190), vy: rnd(-40, -10), r: rnd(10, 18) * (o.size || 1), life: rnd(.6, 1) };
       p.draw = (dt, k) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; cx.globalAlpha = .8 * (1 - k); blit(smokeSprite("150,135,120"), p.x, p.y, p.r * (1 + k * 1.4)); };
       add(p);
     }
+  }
+
+  /* ---------- humo real (Unity Labs, CC0: simulaciones de Houdini) ---------- */
+  const TEX = {}, TEX_SRC = { dust: "art/fx_dust.webp", smoke: "art/fx_smoke.webp", dark: "art/fx_smoke_dark.webp",
+    burstDust: "art/fx_burst_dust.webp", burstSmoke: "art/fx_burst_smoke.webp", column: "art/fx_column.webp" };
+  function preload() { for (const [k, src] of Object.entries(TEX_SRC)) if (!TEX[k]) { const im = new Image(); im.decoding = "async"; im.src = src; TEX[k] = im; } }
+  const ok = k => TEX[k] && TEX[k].complete && TEX[k].naturalWidth > 0;
+  // bocanadas: trozos de nube real que crecen, giran y se desvanecen
+  function puffs(x, y, o = {}) {
+    const key = o.tex || "dust"; if (!ok(key)) return false;
+    const im = TEX[key], n = o.n || 8, T = 96, w = o.w || 40;
+    for (let i = 0; i < n; i++) {
+      const dir = o.side ? (i % 2 ? 1 : -1) : rnd(-1, 1), tile = (Math.random() * 8) | 0;
+      const p = { x: x + dir * rnd(0, w * .35), y: y + rnd(-6, 6), vx: dir * rnd(40, 170) * (o.speed || 1), vy: -rnd(10, 60) * (o.up || 1), rot: rnd(0, 6.28), vr: rnd(-1.2, 1.2),
+        s0: rnd(.35, .6) * (o.size || 1), life: rnd(.7, 1.2) * (o.life || 1), a: o.alpha || .85 };
+      p.draw = (dt, k) => {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2.4 * dt; p.vy *= 1 - 1.5 * dt; p.rot += p.vr * dt;
+        const sc = p.s0 * (1 + k * 1.3), A = (k < .15 ? k / .15 : 1 - (k - .15) / .85) * p.a;
+        cx.globalAlpha = Math.max(0, A); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(sc, sc * (o.flat || 1));
+        cx.drawImage(im, tile * T, 0, T, T, -T / 2, -T / 2, T, T);
+      };
+      add(p);
+    }
+    return true;
+  }
+  // estallido de humo animado (25 cuadros de la explosión sin fuego)
+  function burst(x, y, o = {}) {
+    const key = o.tex === "smoke" ? "burstSmoke" : "burstDust"; if (!ok(key)) return false;
+    const im = TEX[key], T = 128, size = o.size || 120, flip = o.flip ? -1 : 1, rot = o.rot || 0, sy = o.flat || 1;
+    add({ life: o.life || .9, draw(dt, k) {
+      const f = Math.min(24, (k * 25) | 0), A = (k > .6 ? 1 - (k - .6) / .4 : 1) * (o.alpha || 1);
+      cx.globalAlpha = A; cx.translate(x, y); cx.rotate(rot); cx.scale(flip * size / T, size / T * sy);
+      cx.drawImage(im, (f % 5) * T, ((f / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T);
+    } });
+    return true;
+  }
+  // columna de humo que sube (una carta que muere)
+  function column(x, y, o = {}) {
+    if (!ok("column")) return false;
+    const im = TEX.column, w = o.w || 70, hh = o.h || 140, t0 = rnd(0, 32);
+    add({ life: o.life || 1.4, draw(dt, k) {
+      const f = ((t0 + k * 40) | 0) % 32, A = (k < .2 ? k / .2 : 1 - (k - .2) / .8) * (o.alpha || .75);
+      cx.globalAlpha = Math.max(0, A); cx.drawImage(im, (f % 16) * 64, ((f / 16) | 0) * 128, 64, 128, x - w / 2, y - hh - k * 30, w, hh);
+    } });
+    return true;
   }
 
   /* ---------- cámara ---------- */
@@ -339,6 +392,7 @@
       if (pw > 1.2) slash(x, y, { pal: pk, len: 70 * pw, thick: 9, angle: ang - Math.PI / 2 + rnd(-.4, .4), life: .3 });
       sparks(x, y, { pal: pk, n: Math.round(18 * pw), speed: 330 * pw, life: .7, angle: ang, spread: Math.PI * 1.2 });
       ring(x, y, { pal: pk, r: 52 * pw, w: 6, squash: .55, life: .4 });
+      burst(x, y + 8, { tex: pk === "sombra" ? "smoke" : "dust", size: 70 * pw, life: .7, alpha: .55, flip: Math.random() < .5 });
       if (pk === "relampago") bolt(x, y - 110, x + rnd(-14, 14), y, {});
       if (pk === "hielo") sparks(x, y, { pal: "hielo", n: 14, speed: 300, gravity: 200, size: 1.6 });
       if (pk === "dragon" || pk === "fuego") embers(x, y, { pal: "fuego", n: 20, w: 50 });
@@ -350,7 +404,7 @@
       ring(x, y, { pal: "fuego", r: 80 * pw, w: 9, squash: .5, life: .5 });
       sparks(x, y, { pal: "fuego", n: Math.round(24 * pw), speed: 380 * pw, life: .75, angle: -Math.PI / 2, spread: Math.PI * 1.5 });
       debris(x, y, { n: Math.round(9 * pw) });
-      smoke(x, y, { n: 8, size: pw * .9 });
+      if (!burst(x, y + 10, { tex: "smoke", size: 150 * pw, life: 1, alpha: .85 })) smoke(x, y, { n: 8, size: pw * .9 });
       embers(x, y, { pal: "fuego", n: 14, w: 60 });
     },
     death(el, o = {}) {
@@ -358,7 +412,8 @@
       shatter(r, img, { pal: o.pal || "fuego", force: o.force || 1 });
       flare(r.cx, r.cy, { pal: o.pal || "fuego", r: 55, life: .3 });
       embers(r.cx, r.cy, { pal: "fuego", n: 22, w: r.w, h: r.h });
-      smoke(r.cx, r.cy, { n: 10 });
+      if (!column(r.cx, r.y + r.h * .9, { w: r.w * 1.3, h: r.h * 1.5, life: 1.6, alpha: .7 })) smoke(r.cx, r.cy, { n: 10 });
+      burst(r.cx, r.cy + r.h * .3, { tex: "smoke", size: r.w * 1.6, life: .9, alpha: .6 });
     },
     summon(el, o = {}) {
       if (!el) return; const r = o.rect || rel(el), pk = o.pal || "academia", big = !!o.legend, ep = !!o.epic;
@@ -370,7 +425,7 @@
     coin(x, y) { ensure(); flare(x, y, { pal: "oro", r: 40 }); sparks(x, y, { pal: "oro", n: 14, speed: 260, gravity: 500 }); ring(x, y, { pal: "oro", r: 40, w: 5 }); },
     spell(x, y, pk) { ensure(); runeCircle(x, y, { pal: pk, r: 110, squash: 1, life: 1.1 }); flare(x, y, { pal: pk, r: 160, life: .7 }); sparks(x, y, { pal: pk, n: 30, speed: 420, gravity: 0 }); },
     heal(x, y) { ensure(); embers(x, y, { pal: "soporte", n: 26, w: 80, h: 40, up: 1.3 }); flare(x, y, { pal: "soporte", r: 80, a: .6 }); },
-    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust,
+    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust, puffs, burst, column, preload,
     clear() { P.length = 0; },
     init: ensure,
   };

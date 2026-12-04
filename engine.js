@@ -284,7 +284,7 @@
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
-    if (g.turn === 2 && LUCKY_COIN) { p.goldUsed = -LUCKY_COIN; log(g, `🍀 ${p.name} usa la Moneda de la suerte: +${LUCKY_COIN} oro este turno`, pi); }
+    if (g.turn === 2 && LUCKY_COIN) { p.goldUsed = -LUCKY_COIN; log(g, `🍀 Moneda de la suerte: ${p.name} tiene +${LUCKY_COIN} oro este turno`, pi); }
     if (!first) draw(g, pi, 1 + hasTotem(p, "totem_saber") + (g.turn === 2 ? SECOND_DRAW : 0));   // quien juega segundo roba 1 extra en su primer turno
     else if (hasTotem(p, "totem_saber")) draw(g, pi, 1);
   }
