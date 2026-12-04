@@ -327,11 +327,11 @@ test("7a. validateDeck rechaza menos de 8 aliados", () => {
   assert.strictEqual(r.ok, false);
   assert.ok(r.errors.some(e => /al menos 8/.test(e)), r.errors.join(" / "));
 });
-test("7b. validateDeck rechaza más de 20 cartas que no son oro", () => {
-  const cards = aliadosN(8).concat(objs([101, 101, 101, 102, 102, 102, 103, 103, 103, 104, 104, 104, 105]));
+test("7b. validateDeck rechaza más de E.MAX_NON_GOLD cartas que no son oro", () => {
+  const cards = aliadosN(8).concat(objs([101, 101, 101, 102, 102, 102, 103, 103, 103, 104, 104, 104, 105, 105, 105]));
   const r = E.validateDeck(cards);
   assert.strictEqual(r.ok, false);
-  assert.ok(r.errors.some(e => /Máximo 20/.test(e)), r.errors.join(" / "));
+  assert.ok(r.errors.some(e => new RegExp(`Máximo ${E.MAX_NON_GOLD}`).test(e)), r.errors.join(" / "));
 });
 test("7c. validateDeck rechaza aliados repetidos", () => {
   const cards = aliadosN(7).concat([mkCard({ id: 7777 }), mkCard({ id: 7777 })]);
