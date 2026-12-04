@@ -459,7 +459,7 @@
     const canBuy = Object.entries(MESAS).some(([id, x]) => !S.mesas.includes(id) && x.price && S.points >= x.price);
     return h("button", { class: "plaque pl-mesas", id: "home-mesas", onclick: () => go("mesas") },
       h("span", { class: "pl-art pl-mesabg" }, mesaPreview(S.mesa)), h("span", { class: "pl-shade" }),
-      h("span", { class: "pl-mesa-props", "data-noicon": "" }, PROP_GLYPH[m.props[0]], PROP_GLYPH[m.props[1]]),
+      h("span", { class: "pl-mesa-props", "data-noicon": "" }, propFig(m.props[0], "pf"), propFig(m.props[1], "pf")),
       txt("Mesas", `${m.name} · ${own} de ${all} desbloqueadas`),
       h("span", { class: "pl-go" }, canBuy ? "¡Nueva! ›" : "Ver ›"), canBuy ? h("span", { class: "badge" }, "!") : null, ...frame());
   }
@@ -1269,6 +1269,58 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (m.pass) return `Pase ${m.pass[0] === "premium" ? "Premium" : "gratis"} · nivel ${m.pass[1]}`;
     return "⭐ " + fmt(m.price);
   }
+  /* adornos de la mesa dibujados como figuras (SVG), no como botones */
+  const PROP_SVG = {
+    candle: `<defs><linearGradient id="pfw" x1="0" x2="1"><stop offset="0" stop-color="#b89a62"/><stop offset=".35" stop-color="#fff3d6"/><stop offset="1" stop-color="#a8854e"/></linearGradient><radialGradient id="pff" cx=".5" cy=".75" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffd35a"/><stop offset="1" stop-color="#ff6a1a"/></radialGradient><linearGradient id="pfb" x1="0" x2="1"><stop offset="0" stop-color="#7a4a12"/><stop offset=".5" stop-color="#f2c46a"/><stop offset="1" stop-color="#6a3c0e"/></linearGradient></defs>
+      <ellipse cx="24" cy="44" rx="15" ry="3" fill="#0008"/><path d="M10 40q14 7 28 0v2q-14 7-28 0z" fill="#5a3410"/><ellipse cx="24" cy="40" rx="14" ry="4" fill="url(#pfb)"/>
+      <path d="M18 17h12v22q-6 2.5-12 0z" fill="url(#pfw)"/><ellipse cx="24" cy="17" rx="6" ry="1.8" fill="#fff6de"/><path d="M28.5 17q1.8 5 .2 9q-1.6-4-1.4-9z" fill="#fff3d6"/>
+      <path d="M24 17v-3" stroke="#2a1a10" stroke-width="1.3"/><g class="fl"><path d="M24 2C30 8 29 13 24 14.5C19 13 18 8 24 2Z" fill="url(#pff)"/><path d="M24 7.5c2 3 2 5.2 0 6.3c-2-1.1-2-3.3 0-6.3z" fill="#fffbe8"/></g>`,
+    hourglass: `<defs><linearGradient id="phw" x1="0" x2="0" y2="1"><stop offset="0" stop-color="#a06a3a"/><stop offset="1" stop-color="#5a3418"/></linearGradient></defs>
+      <ellipse cx="24" cy="45" rx="15" ry="2.6" fill="#0008"/><rect x="12" y="9" width="2.6" height="31" fill="#6b3f1f"/><rect x="33.4" y="9" width="2.6" height="31" fill="#6b3f1f"/>
+      <path d="M16 10h16c0 9-6 11-6 14s6 5 6 14H16c0-9 6-11 6-14s-6-5-6-14z" fill="#cfefff2a" stroke="#e8f6ffaa" stroke-width="1"/>
+      <path d="M18.6 14.5h10.8c-1 4-4 6.2-5.4 8.4c-1.4-2.2-4.4-4.4-5.4-8.4z" fill="#f2c46a"/><rect x="23.6" y="23" width=".8" height="10" fill="#f2c46a" class="sand"/><path d="M17.5 38c2-5 4.8-6 6.5-6s4.5 1 6.5 6z" fill="#e0a94a"/>
+      <path d="M18.5 12c0 5 2 7 3 8" stroke="#fff9" fill="none" stroke-width="1"/><rect x="9" y="5" width="30" height="5" rx="2" fill="url(#phw)"/><rect x="9" y="38" width="30" height="5" rx="2" fill="url(#phw)"/>`,
+    mug: `<defs><linearGradient id="pmw" x1="0" x2="1"><stop offset="0" stop-color="#5a3418"/><stop offset=".4" stop-color="#b87a42"/><stop offset="1" stop-color="#4a2a12"/></linearGradient></defs>
+      <ellipse cx="22" cy="44" rx="14" ry="2.8" fill="#0008"/><path d="M32 19h4q6 0 6 6v4q0 6-6 6h-4" fill="none" stroke="#5a3418" stroke-width="4"/><rect x="11" y="15" width="22" height="27" rx="3" fill="url(#pmw)"/>
+      <rect x="10.5" y="19" width="23" height="2.6" fill="#9aa0a8"/><rect x="10.5" y="35" width="23" height="2.6" fill="#9aa0a8"/><path d="M14 22v12M18 22v12" stroke="#0003"/>
+      <path d="M10 16q1-6 7-4q2-4 7-2q4-3 7 1q5 0 3.5 5q-1 2.5-3 1v4q-1 2-2.4 0v-3H11q-2.5 0-1-2z" fill="#fff8ec"/><circle cx="16" cy="11.5" r="1.2" fill="#fff"/>`,
+    dice: `<defs><linearGradient id="pdi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#d9ccb0"/></linearGradient></defs>
+      <ellipse cx="24" cy="43" rx="17" ry="3" fill="#0008"/><g transform="translate(5 21) rotate(-12)"><rect x="1.5" y="2" width="19" height="19" rx="4" fill="#9a8a6a"/><rect width="19" height="19" rx="4" fill="url(#pdi)"/>
+      <g fill="#8a1020"><circle cx="5" cy="5" r="2"/><circle cx="14" cy="5" r="2"/><circle cx="9.5" cy="9.5" r="2"/><circle cx="5" cy="14" r="2"/><circle cx="14" cy="14" r="2"/></g></g>
+      <g transform="translate(24 13) rotate(16)"><rect x="1.5" y="2" width="18" height="18" rx="4" fill="#9a8a6a"/><rect width="18" height="18" rx="4" fill="url(#pdi)"/><g fill="#1a1a2a"><circle cx="4.5" cy="4.5" r="1.9"/><circle cx="9" cy="9" r="1.9"/><circle cx="13.5" cy="13.5" r="1.9"/></g></g>`,
+    brazier: `<defs><linearGradient id="pbi" x1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a6a74"/><stop offset="1" stop-color="#1e1e24"/></linearGradient><radialGradient id="pbf" cx=".5" cy=".9" r=".8"><stop offset="0" stop-color="#fff6c0"/><stop offset=".4" stop-color="#ffb02e"/><stop offset="1" stop-color="#ff3b1a"/></radialGradient></defs>
+      <ellipse cx="24" cy="45" rx="15" ry="2.6" fill="#0008"/><path d="M15 32l-5 12M33 32l5 12M24 34v10" stroke="#24242a" stroke-width="2.6"/>
+      <g class="fl"><path d="M24 4c6 7 7 12 5 17c3-2 4-5 4-7c3 5 2 10-1 12H16c-3-2-4-7-1-12c0 2 1 5 4 7c-2-5-1-10 5-17z" fill="url(#pbf)"/><path d="M24 14c2.5 3 3 6 1.5 10h-3c-1.5-4-1-7 1.5-10z" fill="#fff8d8"/></g>
+      <path d="M8 24h32q-2 11-16 11T8 24z" fill="url(#pbi)"/><ellipse cx="24" cy="24" rx="16" ry="3" fill="#4a4a54"/><ellipse cx="24" cy="24" rx="13" ry="2" fill="#ff6a1a"/>`,
+    gong: `<defs><radialGradient id="pgb" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#d09a3a"/><stop offset="1" stop-color="#6a4410"/></radialGradient></defs>
+      <ellipse cx="24" cy="45" rx="18" ry="2.6" fill="#0008"/><path d="M7 45V8M41 45V8" stroke="#6b3f1f" stroke-width="3.2"/><rect x="4" y="5" width="40" height="4.5" rx="2" fill="#8a5428"/>
+      <path d="M17 9l3 6M31 9l-3 6" stroke="#c9a55a" stroke-width="1.2"/><g class="gg"><circle cx="24" cy="27" r="12.5" fill="url(#pgb)"/><circle cx="24" cy="27" r="8.5" fill="none" stroke="#0003"/><circle cx="24" cy="27" r="3.2" fill="#ffe39a"/></g>`,
+    lantern: `<defs><radialGradient id="plr" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#ffe7a0"/><stop offset=".45" stop-color="#ff5a3a"/><stop offset="1" stop-color="#8a1010"/></radialGradient></defs>
+      <path d="M24 1v7" stroke="#222" stroke-width="1.2"/><rect x="17" y="8" width="14" height="3" rx="1" fill="#2a1a10"/><ellipse cx="24" cy="24" rx="13" ry="14" fill="url(#plr)" class="lg"/>
+      <path d="M24 10v28M17.5 11q-6 13 0 26M30.5 11q6 13 0 26" stroke="#0003" fill="none"/><rect x="17" y="37" width="14" height="3" rx="1" fill="#2a1a10"/><path d="M24 40v7" stroke="#ffd24a" stroke-width="2.2"/>`,
+    bell: `<defs><linearGradient id="pbe" x1="0" x2="1"><stop offset="0" stop-color="#7fc6ff"/><stop offset=".4" stop-color="#e8f8ff"/><stop offset="1" stop-color="#4a8acc"/></linearGradient></defs>
+      <path d="M24 1v8" stroke="#c9a55a" stroke-width="1.2"/><g class="bw"><path d="M24 8c-8 0-11 8-11 16c0 6-3 8-4 10h30c-1-2-4-4-4-10c0-8-3-16-11-16z" fill="url(#pbe)" opacity=".92"/><ellipse cx="24" cy="34" rx="15" ry="2" fill="#bfe6ff"/>
+      <circle cx="24" cy="37" r="2.5" fill="#c9a55a"/><path d="M24 39q-2 4 0 8" stroke="#ff8fbf" stroke-width="3" fill="none"/><path d="M18 14q-2 5-2 10" stroke="#fffb" fill="none"/></g>`,
+    sphere: `<defs><radialGradient id="pso" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#f0fdff"/><stop offset=".4" stop-color="#4ad0ff"/><stop offset="1" stop-color="#0a2a6a"/></radialGradient><linearGradient id="psb" x1="0" x2="1"><stop offset="0" stop-color="#6a4410"/><stop offset=".5" stop-color="#e0b04a"/><stop offset="1" stop-color="#5a3a0c"/></linearGradient></defs>
+      <ellipse cx="24" cy="45" rx="13" ry="2.6" fill="#0008"/><path d="M13 44h22l-3-7H16z" fill="url(#psb)"/><circle cx="24" cy="22" r="14" fill="url(#pso)" class="orb"/>
+      <path d="M15 25q9-9 18 0M17 30q7 5 14 0" stroke="#bff8ffaa" fill="none"/><ellipse cx="19" cy="15.5" rx="5" ry="2.8" fill="#fffa" transform="rotate(-25 19 15.5)"/>`,
+    rod: `<defs><linearGradient id="prm" x1="0" x2="1"><stop offset="0" stop-color="#5a6070"/><stop offset=".5" stop-color="#d8dee8"/><stop offset="1" stop-color="#4a505e"/></linearGradient><linearGradient id="prc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8fbff"/><stop offset="1" stop-color="#3a8aff"/></linearGradient></defs>
+      <ellipse cx="24" cy="45" rx="8" ry="2" fill="#0008"/><rect x="22.4" y="15" width="3.2" height="29" rx="1.6" fill="url(#prm)"/><path d="M21.5 30h5M21.5 33h5M21.5 36h5" stroke="#3a2a1a" stroke-width="1.6"/>
+      <path d="M24 2l6.5 8.5L24 17l-6.5-6.5z" fill="url(#prc)"/><g class="zap" stroke="#cff6ff" stroke-width="1.4" fill="none" stroke-linejoin="round"><path d="M31 6l5-1-2 4 5-1"/><path d="M17 7l-5-2 2 4-5-1"/></g>`,
+    anvil: `<defs><linearGradient id="pai" x1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a8e9a"/><stop offset=".35" stop-color="#3a3c46"/><stop offset="1" stop-color="#1a1a20"/></linearGradient></defs>
+      <ellipse cx="24" cy="44" rx="19" ry="2.8" fill="#0009"/><path d="M8 34h30l3 8H5z" fill="url(#pai)"/><path d="M15 24h16l3 10H12z" fill="#2c2d35"/>
+      <path d="M4 13h30q8 0 11-5q0 8-9 11h-3v5H11q-6-3-7-11z" fill="url(#pai)"/><path d="M5 13.4h29q6 0 9-3.4" stroke="#d8dce6" stroke-width="1.2" fill="none"/>
+      <rect x="30" y="7" width="3" height="6" rx="1" fill="#1a1a20"/><path d="M20 10l6 0" stroke="#ffb02e" stroke-width="1.6" class="hot"/>`,
+    eye: `<defs><radialGradient id="pei" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#fff6b0"/><stop offset=".45" stop-color="#ffb02e"/><stop offset="1" stop-color="#b8300a"/></radialGradient><linearGradient id="pes" x1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1a10"/><stop offset="1" stop-color="#1e0604"/></linearGradient><clipPath id="pec"><path d="M4 24q20-17 40 0q-20 17-40 0z"/></clipPath></defs>
+      <path d="M1 24q23-24 46 0q-23 24-46 0z" fill="url(#pes)"/><path d="M6 15l4 3M12 11l3 4M36 11l-3 4M42 15l-4 3" stroke="#8a2a14" stroke-width="1.6"/>
+      <g clip-path="url(#pec)"><path d="M4 24q20-17 40 0q-20 17-40 0z" fill="#2a0a06"/><circle cx="24" cy="24" r="11" fill="url(#pei)"/><ellipse cx="24" cy="24" rx="2.2" ry="9.5" fill="#120404" class="pup"/><circle cx="20" cy="19.5" r="2" fill="#fffd"/>
+      <path class="lid" d="M2 24q22-20 44 0V0H2z" fill="url(#pes)"/></g><path d="M4 24q20-17 40 0M4 24q20 17 40 0" stroke="#ff6a1a77" stroke-width="1.2" fill="none"/>`,
+  };
+  function propFig(id, cls = "mp-g") {
+    const sp = document.createElement("span"); sp.className = cls; sp.setAttribute("data-noicon", "");
+    if (PROP_SVG[id]) sp.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${PROP_SVG[id]}</svg>`; else sp.textContent = PROP_GLYPH[id] || "✨";
+    return sp;
+  }
   const PROP_GLYPH = { candle: "🕯️", hourglass: "⏳", mug: "🍺", dice: "🎲", brazier: "🔥", gong: "🔔", lantern: "🏮", bell: "🎐", sphere: "💎", rod: "⚡", anvil: "⚒️", eye: "👁️" };
   const PROP_FX = {    // [partícula, sonido, clase de la mesa que se enciende]
     candle: ["✨", "fire"], hourglass: ["⏳", "gem"], mug: ["🫧", "coin"], dice: ["🎲", "play"], brazier: ["🔥", "fire"], gong: ["〰️", "block"],
@@ -1288,8 +1340,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const n = h("div", { class: "mfx " + cls, "data-noicon": "", style: `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;` + (extra || "") });
     document.body.append(n); setTimeout(() => n.remove(), 1800); return n;
   }
+  const BURST_PAL = { "✦": "oro", "✨": "academia", "🔥": "fuego", "⚡": "relampago", "〰️": "academia", "🫧": "hielo", "⏳": "academia" };
   function burst(glyph, n, x, y, spread) {
     if (RM) return;
+    if (BURST_PAL[glyph] && window.VFX) {          // chispas de luz en vez de emojis
+      const a = $("#app").getBoundingClientRect(), px = x - a.left, py = y - a.top, pk = BURST_PAL[glyph];
+      VFX.flare(px, py, { pal: pk, r: 30 + spread * .2, life: .35 }); VFX.sparks(px, py, { pal: pk, n: n * 2, speed: 160 + spread * 2, angle: -Math.PI / 2, spread: Math.PI * 1.4, gravity: 420 });
+      if (pk === "fuego") VFX.embers(px, py, { pal: "fuego", n, w: 30 });
+      return;
+    }
     for (let i = 0; i < n; i++) {
       const s = h("div", { class: "mspark", "data-noicon": "", style: `left:${x}px;top:${y}px;--dx:${(Math.random() - .5) * spread}px;--dy:${-20 - Math.random() * spread}px;--r:${(Math.random() - .5) * 300}deg` }, glyph);
       document.body.append(s); setTimeout(() => s.remove(), 1100);
@@ -1323,7 +1382,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function mesaProp(id, side) {
     const steps = PROP_STEPS[id] || 1;
-    const b = h("button", { class: `mprop p-${id} ${side}`, "aria-label": "Adorno de la mesa", "data-noicon": "" }, h("span", { class: "mp-g" }, PROP_GLYPH[id] || "✨"),
+    const b = h("button", { class: `mprop p-${id} ${side}`, "aria-label": "Adorno de la mesa", "data-noicon": "" }, propFig(id),
       steps > 1 ? h("i", { class: "mp-ch", style: `--p:${((PROPST.n[id] || 0) % steps) / steps}` }) : null);
     if (id === "candle" && PROPST.n.candle % 2 === 1) { b.classList.add("off"); requestAnimationFrame(() => { const g = b.closest(".game"); if (g) g.classList.add("mfx-dark"); }); }
     b.addEventListener("click", e => {
@@ -1358,7 +1417,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function mesaPreview(id) {
     const m = MESAS[id];
     return h("div", { class: `mesa-prev game mesa-${id}`, "data-noicon": "" }, mesaFx(id),
-      h("div", { class: "zone enemy" }), h("div", { class: "mp-mid" }, h("span", { class: "mprop sm" }, h("span", { class: "mp-g" }, PROP_GLYPH[m.props[0]])), h("span", { class: "mprop sm" }, h("span", { class: "mp-g" }, PROP_GLYPH[m.props[1]]))),
+      h("div", { class: "zone enemy" }), h("div", { class: "mp-mid" }, h("span", { class: "mprop sm" }, propFig(m.props[0])), h("span", { class: "mprop sm" }, propFig(m.props[1]))),
       h("div", { class: "zone me" }));
   }
   function screenMesas() {
@@ -2245,8 +2304,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); SFX.play("heavy");
         if (v) { v.impact(ix, iy, { pal: pk, power: as, angle: Math.atan2(uy, ux) }); v.screenFlash("#fff", .18, 140); }
         camShake(Math.min(16, 5 + as * 1.3), 360);
-        anim(B, [{ transform: "translate(0,0) rotate(0)", filter: "brightness(1)" }, { transform: `translate(${ux * 14}px,${uy * 14}px) rotate(${ux > 0 ? 5 : -5}deg)`, filter: "brightness(2.4)", offset: .2 },
-          { transform: `translate(${ux * 6}px,${uy * 6}px) rotate(${ux > 0 ? -2 : 2}deg)`, filter: "brightness(1.2)", offset: .55 }, { transform: "translate(0,0) rotate(0)", filter: "brightness(1)" }], { duration: 460, easing: "ease-out" });
+        anim(B, [{ transform: "translate(0,0) rotate(0)" }, { transform: `translate(${ux * 14}px,${uy * 14}px) rotate(${ux > 0 ? 5 : -5}deg)`, offset: .2 },
+          { transform: `translate(${ux * 6}px,${uy * 6}px) rotate(${ux > 0 ? -2 : 2}deg)`, offset: .55 }, { transform: "translate(0,0) rotate(0)" }], { duration: 460, easing: "ease-out" });
       } else {
         SFX.play("castle"); haptic(di === 0 ? 70 : 0);
         if (v) { v.castleHit(ix, iy, { power: as }); if (di === 0) v.vignette(); else v.screenFlash("#ffb070", .2, 180); }
@@ -2434,10 +2493,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const sy = pi === 0 ? ap.height - 90 : 30, sx = ap.width / 2;
       const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), v = VX();
       // cae desde arriba, golpea la mesa y se asienta; el círculo rúnico y la columna de luz salen de abajo
-      anim(el, [{ transform: `translate(${(sx - r.cx) * .3}px,${-120}px) scale(${legend ? 1.7 : 1.4}) rotateX(35deg)`, opacity: 0, filter: "brightness(3)" },
-        { transform: "translate(0,-8px) scale(1.12)", opacity: 1, filter: "brightness(1.8)", offset: .45 },
-        { transform: "translate(0,4px) scale(.94)", filter: "brightness(1.1)", offset: .62 }, { transform: "translate(0,-2px) scale(1.03)", offset: .8 },
-        { transform: "translate(0,0) scale(1)", opacity: 1, filter: "brightness(1)" }], { duration: legend ? 1000 : 760, easing: "cubic-bezier(.3,.7,.4,1)" });
+      anim(el, [{ transform: `translate(${(sx - r.cx) * .3}px,${-120}px) scale(${legend ? 1.7 : 1.4})`, opacity: 0 },
+        { transform: "translate(0,-8px) scale(1.12)", opacity: 1, offset: .45 },
+        { transform: "translate(0,4px) scale(.94)", offset: .62 }, { transform: "translate(0,-2px) scale(1.03)", offset: .8 },
+        { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: legend ? 1000 : 760, easing: "cubic-bezier(.3,.7,.4,1)" });
       if (v) { v.summon(el, { pal: pk, legend, epic }); setTimeout(() => camShake(legend ? 12 : epic ? 7 : 3, legend ? 520 : 300), (legend ? 450 : 340) * mult()); if (legend) v.screenFlash("#ffe7a0", .3, 300); }
       else glowAt(el, "#ffd24a");
       if (legend) callout(el, "★ LEGENDARIA ★");

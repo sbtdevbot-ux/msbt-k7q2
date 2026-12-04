@@ -7,7 +7,7 @@
   let cv = null, cx = null, host = null, W = 0, H = 0, DPR = 1, running = false, last = 0;
   const P = [];          // partículas y efectos: { kind, ..., t, life, draw(dt) }
   const LOW = (navigator.hardwareConcurrency || 4) <= 4;
-  const CAP = LOW ? 420 : 900, SB = LOW ? .4 : 1;      // en celulares modestos, menos difuminado (es lo que más cuesta)
+  const CAP = LOW ? 420 : 900;
 
   function ensure(container) {
     if (container && host !== container) { host = container; if (cv) cv.remove(); cv = null; }
@@ -16,7 +16,7 @@
       cv = document.createElement("canvas"); cv.id = "vfx"; cv.setAttribute("aria-hidden", "true");
       host.append(cv); cx = cv.getContext("2d");
     }
-    const r = host.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+    const r = host.getBoundingClientRect(), d = Math.min(1.5, window.devicePixelRatio || 1);
     if (r.width !== W || r.height !== H || d !== DPR) { W = r.width; H = r.height; DPR = d; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
     return cx;
   }
@@ -31,6 +31,20 @@
     }
     if (P.length) requestAnimationFrame(loop); else { running = false; cx.clearRect(0, 0, W, H); }
   }
+  /* brillos pre-dibujados (un canvas chico por color): drawImage es mucho más barato que el difuminado o un gradiente por cuadro */
+  const SPR = {};
+  function glowSprite(col) {
+    if (SPR[col]) return SPR[col];
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "#fff"); g.addColorStop(.18, col); g.addColorStop(.5, col + "55"); g.addColorStop(1, col + "00");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (SPR[col] = c);
+  }
+  function smokeSprite(rgb) {
+    const k = "s" + rgb; if (SPR[k]) return SPR[k];
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, `rgba(${rgb},.5)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (SPR[k] = c);
+  }
+  const blit = (img, x, y, r) => cx.drawImage(img, x - r, y - r, r * 2, r * 2);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ease = k => 1 - Math.pow(1 - k, 3);
 
@@ -65,9 +79,8 @@
   function flare(x, y, o = {}) {
     const c = pal(o.pal), r = o.r || 90;
     add({ life: o.life || .38, draw(dt, k) {
-      const rr = r * (.6 + ease(k) * .7), g = cx.createRadialGradient(x, y, 0, x, y, rr);
-      g.addColorStop(0, c[0]); g.addColorStop(.25, c[1]); g.addColorStop(1, "rgba(0,0,0,0)");
-      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = (1 - k) * (o.a || 1); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, rr, 0, 7); cx.fill();
+      const rr = r * (.6 + ease(k) * .7);
+      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = (1 - k) * (o.a || 1); blit(glowSprite(c[1]), x, y, rr); cx.globalAlpha *= .7; blit(glowSprite(c[0]), x, y, rr * .5);
     } });
   }
   // onda de choque
@@ -88,8 +101,9 @@
       const sweep = Math.min(1, k * 2.4), a1 = -1.15, a2 = a1 + 2.3 * sweep, R = len * .62;
       cx.translate(x, y); cx.rotate(ang); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = k < .4 ? 1 : 1 - (k - .4) / .6;
       const g = cx.createLinearGradient(-R, 0, R, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, c[0]); g.addColorStop(1, c[1]);
-      cx.fillStyle = g; cx.shadowColor = c[1]; cx.shadowBlur = SB * 22;
-      cx.beginPath(); cx.arc(0, 0, R, a1, a2); cx.arc(th * .9, 0, R - th, a2, a1, true); cx.closePath(); cx.fill();
+      cx.fillStyle = g;
+      cx.beginPath(); cx.arc(0, 0, R, a1, a2); cx.arc(th * .9, 0, Math.max(1, R - th), a2, a1, true); cx.closePath(); cx.fill();
+      cx.globalAlpha *= .35; cx.beginPath(); cx.arc(0, 0, R + th * .5, a1, a2); cx.arc(th * 1.4, 0, Math.max(1, R - th * 1.6), a2, a1, true); cx.closePath(); cx.fill();
     } });
   }
   // brasas que suben titilando
@@ -100,8 +114,7 @@
       p.draw = (dt, k) => {
         p.x += (p.vx + Math.sin(p.t * 9 + p.ph) * 20) * dt; p.y += p.vy * dt;
         const a = (1 - k) * (.6 + .4 * Math.sin(p.t * 22 + p.ph));
-        cx.globalCompositeOperation = "lighter"; cx.globalAlpha = Math.max(0, a); cx.fillStyle = p.col; cx.shadowColor = p.col; cx.shadowBlur = SB * 8;
-        cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill();
+        cx.globalCompositeOperation = "lighter"; cx.globalAlpha = Math.max(0, a); blit(glowSprite(p.col), p.x, p.y, p.r * 3.2);
       };
       add(p);
     }
@@ -113,8 +126,7 @@
       const p = { x: x + rnd(-20, 20), y: y + rnd(-10, 10), vx: rnd(-40, 40), vy: rnd(-60, -15), r: rnd(14, 26) * (o.size || 1), life: rnd(.8, 1.4), col: o.color || "60,50,70" };
       p.draw = (dt, k) => {
         p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt; const rr = p.r * (1 + k * 1.6);
-        const g = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr); g.addColorStop(0, `rgba(${p.col},${.45 * (1 - k)})`); g.addColorStop(1, `rgba(${p.col},0)`);
-        cx.fillStyle = g; cx.beginPath(); cx.arc(p.x, p.y, rr, 0, 7); cx.fill();
+        cx.globalAlpha = .9 * (1 - k); blit(smokeSprite(p.col), p.x, p.y, rr);
       };
       add(p);
     }
@@ -135,12 +147,16 @@
   }
   // la carta se quiebra en triángulos con su propia imagen, que arden y caen
   function shatter(rect, img, o = {}) {
-    const c = pal(o.pal), cols = 4, rows = 5, cw = rect.w / cols, ch = rect.h / rows;
+    const c = pal(o.pal), cols = 3, rows = 4, cw = rect.w / cols, ch = rect.h / rows;
     const ok = img && img.complete && img.naturalWidth > 0;
     // recorte "cover" de la imagen dentro de la carta
     let sx = 0, sy = 0, sw = 1, sh = 1;
     if (ok) { const ir = img.naturalWidth / img.naturalHeight, cr = rect.w / rect.h; if (ir > cr) { sh = img.naturalHeight; sw = sh * cr; sx = (img.naturalWidth - sw) / 2; } else { sw = img.naturalWidth; sh = sw / cr; sy = (img.naturalHeight - sh) * .3; } }
     const ccx = rect.x + rect.w / 2, ccy = rect.y + rect.h / 2;
+    // la imagen se copia una vez al tamaño de la carta: cada trozo dibuja algo chico, no la imagen original entera
+    const pic = document.createElement("canvas"); pic.width = Math.max(1, Math.round(rect.w)); pic.height = Math.max(1, Math.round(rect.h)); const px = pic.getContext("2d");
+    if (ok) { try { px.drawImage(img, sx, sy, sw, sh, 0, 0, pic.width, pic.height); } catch (e) { } }
+    else { const g = px.createLinearGradient(0, 0, 0, rect.h); g.addColorStop(0, "#3a3150"); g.addColorStop(1, "#14101f"); px.fillStyle = g; px.fillRect(0, 0, rect.w, rect.h); }
     for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) for (let t = 0; t < 2; t++) {
       const x0 = q * cw, y0 = r * ch, j = () => rnd(-cw * .18, cw * .18);
       const pts = t ? [[x0, y0], [x0 + cw, y0], [x0 + cw + j(), y0 + ch]] : [[x0, y0], [x0 + cw + j(), y0 + ch], [x0, y0 + ch]];
@@ -153,11 +169,12 @@
         cx.translate(p.ox + p.mx + p.dx, p.oy + p.my + p.dy); cx.rotate(p.rot); cx.translate(-p.mx, -p.my);
         cx.beginPath(); cx.moveTo(p.pts[0][0], p.pts[0][1]); cx.lineTo(p.pts[1][0], p.pts[1][1]); cx.lineTo(p.pts[2][0], p.pts[2][1]); cx.closePath();
         cx.save(); cx.clip();
-        if (ok) cx.drawImage(img, sx, sy, sw, sh, 0, 0, rect.w, rect.h);
-        else { const g = cx.createLinearGradient(0, 0, 0, rect.h); g.addColorStop(0, "#3a3150"); g.addColorStop(1, "#14101f"); cx.fillStyle = g; cx.fillRect(0, 0, rect.w, rect.h); }
+        const bx = Math.max(0, Math.min(...p.pts.map(q => q[0])) - 2), by = Math.max(0, Math.min(...p.pts.map(q => q[1])) - 2);
+        const bw = Math.min(cw * 1.5 + 4, pic.width - bx), bh = Math.min(ch + 4, pic.height - by);
+        if (bw > 0 && bh > 0) cx.drawImage(pic, bx, by, bw, bh, bx, by, bw, bh);
         cx.fillStyle = `rgba(20,8,4,${Math.min(.6, k * .9)})`; cx.fillRect(0, 0, rect.w, rect.h);         // se carboniza
         cx.restore();
-        cx.globalCompositeOperation = "lighter"; cx.strokeStyle = c[1]; cx.shadowColor = c[2]; cx.shadowBlur = SB * 8; cx.lineWidth = 1.6; cx.globalAlpha = (1 - k); cx.stroke();
+        cx.globalCompositeOperation = "lighter"; cx.strokeStyle = c[1]; cx.lineWidth = 1.6; cx.globalAlpha = (1 - k); cx.stroke();
       };
       add(p);
     }
@@ -167,7 +184,7 @@
     const c = pal(o.pal), R = o.r || 70, sq = o.squash || .42;
     add({ life: o.life || 1.3, draw(dt, k) {
       const sc = k < .2 ? ease(k / .2) : 1, a = k < .7 ? 1 : 1 - (k - .7) / .3, rot = k * 2.2;
-      cx.translate(x, y); cx.scale(1, sq); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a; cx.shadowColor = c[1]; cx.shadowBlur = SB * 14;
+      cx.translate(x, y); cx.scale(1, sq); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a;
       cx.strokeStyle = c[1]; cx.lineWidth = 2.4; cx.beginPath(); cx.arc(0, 0, R * sc, 0, 7); cx.stroke();
       cx.lineWidth = 1.2; cx.beginPath(); cx.arc(0, 0, R * .78 * sc, 0, 7); cx.stroke();
       cx.rotate(rot); cx.strokeStyle = c[0]; cx.lineWidth = 1.6;
@@ -196,16 +213,17 @@
   }
   // rayos de luz que giran (legendarias)
   function godRays(x, y, o = {}) {
-    const c = pal(o.pal), R = o.r || 180, n = o.n || 10;
+    const c = pal(o.pal), R = o.r || 180, n = o.n || 10, sz = Math.ceil(R * 2);
+    const off = document.createElement("canvas"); off.width = off.height = sz; const ox = off.getContext("2d");      // se dibuja una vez y luego solo se gira
+    ox.translate(R, R); ox.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+      const an = i / n * Math.PI * 2, g = ox.createLinearGradient(0, 0, Math.cos(an) * R, Math.sin(an) * R);
+      g.addColorStop(0, c[0]); g.addColorStop(1, "rgba(0,0,0,0)"); ox.fillStyle = g; ox.beginPath(); ox.moveTo(0, 0);
+      ox.lineTo(Math.cos(an - .07) * R, Math.sin(an - .07) * R); ox.lineTo(Math.cos(an + .07) * R, Math.sin(an + .07) * R); ox.closePath(); ox.fill();
+    }
     add({ life: o.life || 1.2, draw(dt, k) {
       const a = k < .2 ? k / .2 : 1 - (k - .2) / .8;
-      cx.translate(x, y); cx.rotate(k * .8); cx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < n; i++) {
-        const an = i / n * Math.PI * 2, g = cx.createLinearGradient(0, 0, Math.cos(an) * R, Math.sin(an) * R);
-        g.addColorStop(0, c[0]); g.addColorStop(1, "rgba(0,0,0,0)");
-        cx.globalAlpha = a * .45; cx.fillStyle = g; cx.beginPath(); cx.moveTo(0, 0);
-        cx.lineTo(Math.cos(an - .07) * R, Math.sin(an - .07) * R); cx.lineTo(Math.cos(an + .07) * R, Math.sin(an + .07) * R); cx.closePath(); cx.fill();
-      }
+      cx.translate(x, y); cx.rotate(k * .8); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a * .45; cx.drawImage(off, -R, -R);
     } });
   }
   // rayo zigzag (relámpago)
@@ -216,7 +234,7 @@
     pts.push([x2, y2]);
     add({ life: o.life || .35, draw(dt, k) {
       cx.globalCompositeOperation = "lighter"; cx.globalAlpha = k < .15 ? 1 : (Math.random() < .3 ? .3 : 1) * (1 - k);
-      cx.shadowColor = c[2]; cx.shadowBlur = SB * 18; cx.lineJoin = "round";
+      cx.lineJoin = "round";
       for (const [lw, col] of [[7, c[2]], [3, c[1]], [1.4, c[0]]]) { cx.lineWidth = lw; cx.strokeStyle = col; cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.stroke(); }
     } });
   }
@@ -231,7 +249,7 @@
       if (lx != null && Math.hypot(x - lx, y - ly) > 4) {
         for (let i = 0; i < 3; i++) {
           const col = c[(Math.random() * 3) | 0], p = { x: x + rnd(-r.width * .3, r.width * .3), y: y + rnd(-r.height * .3, r.height * .3), r: rnd(2, 4.5), life: rnd(.25, .45) };
-          p.draw = (dt, k) => { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 1 - k; cx.fillStyle = col; cx.shadowColor = col; cx.shadowBlur = SB * 10; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - k * .5), 0, 7); cx.fill(); };
+          p.draw = (dt, k) => { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 1 - k; blit(glowSprite(col), p.x, p.y, p.r * 3 * (1 - k * .5)); };
           add(p);
         }
       }
@@ -242,20 +260,15 @@
   }
 
   /* ---------- cámara ---------- */
-  let shk = null;
+  /* temblor con Web Animations: corre en la tarjeta gráfica, no recalcula estilos cada cuadro */
+  const SHK = new WeakMap();
   function shake(el, power = 8, ms = 380) {
-    if (RM || !el) return;
-    const t0 = performance.now(), base = shk && shk.el === el ? shk : null;
-    shk = { el, power: Math.max(power, base ? base.power * .5 : 0), t0, ms };
-    const step = now => {
-      if (!shk || shk.el !== el) return;
-      const k = (now - shk.t0) / shk.ms;
-      if (k >= 1) { el.style.translate = ""; el.style.rotate = ""; shk = null; return; }
-      const p = shk.power * Math.pow(1 - k, 2);
-      el.style.translate = `${rnd(-p, p).toFixed(1)}px ${rnd(-p, p).toFixed(1)}px`; el.style.rotate = `${rnd(-p, p) * .06}deg`;
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    if (RM || !el || !el.animate) return;
+    const prev = SHK.get(el); if (prev) { try { prev.cancel(); } catch (e) { } }
+    const kf = [], n = 9;
+    for (let i = 0; i <= n; i++) { const p = power * Math.pow(1 - i / n, 2); kf.push({ transform: i === n ? "none" : `translate(${rnd(-p, p).toFixed(1)}px,${rnd(-p, p).toFixed(1)}px) rotate(${(rnd(-p, p) * .06).toFixed(2)}deg)` }); }
+    const an = el.animate(kf, { duration: ms, easing: "linear" }); SHK.set(el, an);
+    an.finished.then(() => SHK.delete(el)).catch(() => { });
   }
   // fogonazo de pantalla (blanco, rojo...)
   function screenFlash(color = "#fff", a = .35, ms = 220) {
@@ -265,10 +278,9 @@
   // viñeta roja en los bordes (golpe a tu castillo)
   function vignette(color = "255,40,60", ms = 700) {
     if (RM) return; ensure();
-    add({ life: ms / 1000, draw(dt, k) {
-      const g = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
-      g.addColorStop(0, `rgba(${color},0)`); g.addColorStop(1, `rgba(${color},${.55 * (1 - k)})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-    } });
+    const g = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
+    g.addColorStop(0, `rgba(${color},0)`); g.addColorStop(1, `rgba(${color},.55)`);
+    add({ life: ms / 1000, draw(dt, k) { cx.globalAlpha = 1 - k; cx.fillStyle = g; cx.fillRect(0, 0, W, H); } });
   }
 
   /* ---------- combos listos para usar ---------- */

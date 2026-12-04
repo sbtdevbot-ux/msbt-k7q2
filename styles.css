@@ -1313,5 +1313,65 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .fxe.float.clash { font-size: 30px; font-weight: 900; color: #fff; -webkit-text-stroke: 1.2px #1a1030;
   filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 10px rgba(255,210,120,.9)); }
 .fxe.float.heal { font-size: 40px; filter: drop-shadow(0 0 12px rgba(60,255,140,.9)); }
-.game .board .card { transform-style: preserve-3d; }
-.game .zone { perspective: 700px; }
+
+
+
+/* ===== v9b · fluidez: nada que repinte toda la pantalla en bucle (solo opacidad y transform) ===== */
+.game.mesa-forja::before { animation: lavao 3.4s ease-in-out infinite; }
+@keyframes lavao { 50% { opacity: .75; } }
+.game.mesa-forja .zone, .game.mesa-tormenta .zone { animation: none; }
+.mesa-forja .mesa-fx i { display: none; }                    /* sin puntitos naranjos */
+.mesa-forja .mesa-fx::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -8%; height: 38%; pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 100%, #ff5a1a55, #ff5a1a18 55%, #0000 75%); animation: lavabr 4.2s ease-in-out infinite; }
+@keyframes lavabr { 0%, 100% { opacity: .55; transform: scaleY(.92); } 50% { opacity: 1; transform: scaleY(1.05); } }
+.card .sn.up:not(.pop), .card .sn.down:not(.pop) { animation: gempulse 1.9s ease-in-out infinite; filter: drop-shadow(0 0 1.2cqw var(--gl)) drop-shadow(0 .8cqw .8cqw #000c); }
+@keyframes gempulse { 50% { transform: scale(1.08); } }
+.card.t-legendario .fgem { animation: none; }
+.hc.combo.can .card .cf { animation: none; box-shadow: 0 0 0 2px #ffd24a, 0 0 16px 4px #ffd24acc, 0 3px 10px #000b; }
+.hc.combo.can { position: relative; }
+.hc.combo.can::after { content: ""; position: absolute; inset: 0; border-radius: 7px; pointer-events: none; box-shadow: 0 0 0 2px #fff3b0, 0 0 26px 8px #ffd24a; opacity: 0; animation: comboo 1.6s ease-in-out infinite; }
+@keyframes comboo { 50% { opacity: .9; } }
+.card.tgt { animation: tgtS 1s ease-in-out infinite; box-shadow: 0 0 0 3px #3ddc84, 0 0 14px 4px #3ddc84; }
+.card.tgt.enemy { animation-name: tgtS; box-shadow: 0 0 0 3px #ff5c6c, 0 0 16px 4px #ff5c6c; }
+@keyframes tgtS { 50% { transform: scale(1.07); } }
+#vfx { will-change: transform; }
+
+/* ===== v9c · adornos de la mesa como figuras (no botones) ===== */
+.mprop { width: 50px; height: 50px; border-radius: 0; background: none !important; box-shadow: none !important; border: 0; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.mprop .mp-g { display: block; width: 46px; height: 46px; font-size: 26px; text-align: center; filter: drop-shadow(0 3px 3px #000b); animation: none !important; transform-origin: 50% 90%; }
+.mprop .mp-g svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mprop:active .mp-g { transform: scale(.92); }
+.mprop.hit, .mprop.full { animation: none; }
+.mprop.hit .mp-g { animation: figHit .7s cubic-bezier(.3, 1.8, .5, 1) !important; }
+@keyframes figHit { 25% { transform: translateY(-10px) scale(1.18) rotate(-8deg); } 55% { transform: translateY(0) scale(.94, 1.06) rotate(5deg); } 80% { transform: scale(1.03) rotate(-2deg); } }
+.mprop.full .mp-g { animation: figFull .9s ease-out !important; }
+@keyframes figFull { 30% { transform: translateY(-14px) scale(1.35); } 100% { transform: none; } }
+.mprop::after { content: ""; position: absolute; left: 50%; top: 52%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #ffe39a99, #ffb02e33 45%, #0000 70%); }
+.mprop.hit::after, .mprop.full::after { animation: figGlow .8s ease-out; }
+@keyframes figGlow { 15% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.5); } }
+.mprop .mp-ch { inset: auto; left: 18%; right: 18%; bottom: -3px; height: 3px; border-radius: 3px; -webkit-mask: none; mask: none;
+  background: linear-gradient(90deg, #ffd56a calc(var(--p, 0) * 100%), #ffffff22 0); box-shadow: 0 0 4px #000; }
+.mprop.off .mp-g { filter: grayscale(.7) brightness(.55) drop-shadow(0 3px 3px #000b); }
+.mprop.off .fl { display: none; }
+/* vida propia de cada figura (solo transform/opacity) */
+.mp-g .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flk 1.1s ease-in-out infinite; }
+@keyframes flk { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 30% { transform: scale(.94, 1.1) rotate(3deg); } 60% { transform: scale(1.04, .95) rotate(-1deg); } }
+.mp-g .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: blink 5s ease-in-out infinite; }
+@keyframes blink { 0%, 90%, 100% { transform: scaleY(0); } 94% { transform: scaleY(1.05); } }
+.mp-g .pup { transform-box: fill-box; transform-origin: 50% 50%; animation: pupil 7s ease-in-out infinite; }
+@keyframes pupil { 0%, 40%, 100% { transform: translateX(0) scaleX(1); } 50%, 70% { transform: translateX(3px) scaleX(.8); } 80% { transform: translateX(-3px); } }
+.mp-g .lg { animation: lglow 3s ease-in-out infinite; } @keyframes lglow { 50% { opacity: .82; } }
+.mp-g .orb { animation: lglow 2.6s ease-in-out infinite; }
+.mp-g .zap { animation: zap 1.8s steps(1) infinite; } @keyframes zap { 0%, 60% { opacity: 0; } 62%, 70% { opacity: 1; } 72%, 80% { opacity: 0; } 82% { opacity: 1; } 86%, 100% { opacity: 0; } }
+.mp-g .bw { transform-box: view-box; transform-origin: 24px 2px; animation: sway 3.4s ease-in-out infinite; } @keyframes sway { 50% { transform: rotate(6deg); } 0%, 100% { transform: rotate(-5deg); } }
+.mp-g .gg { transform-box: fill-box; transform-origin: 50% 0; }
+.mprop.hit .mp-g .gg { animation: gswing .8s ease-out; } @keyframes gswing { 20% { transform: rotate(8deg); } 50% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
+.mp-g .hot { animation: lglow 1.6s ease-in-out infinite; }
+.mp-g .sand { animation: lglow 1s linear infinite; }
+.mesa-prev .mprop.sm { width: 28px; height: 28px; } .mesa-prev .mprop.sm .mp-g { width: 28px; height: 28px; filter: drop-shadow(0 2px 2px #000a); }
+.mesa-prev .mprop.sm::after { display: none; }
+.pl-mesa-props .pf { display: inline-block; width: 22px; height: 22px; vertical-align: middle; filter: drop-shadow(0 1px 2px #000a); }
+.pl-mesa-props .pf svg { width: 100%; height: 100%; }
+.pl-mesa-props { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .mp-g .fl, .mp-g .lid, .mp-g .pup, .mp-g .lg, .mp-g .orb, .mp-g .zap, .mp-g .bw, .mp-g .hot, .mp-g .sand { animation: none !important; } }
