@@ -339,6 +339,14 @@
     }
   }
 
+  // la moneda del oro, dibujada una vez a 64 px (el SVG no se re-dibuja en cada cuadro)
+  const COINS = {};
+  function coinSprite(src) {
+    if (COINS[src]) return COINS[src];
+    const o = { c: document.createElement("canvas"), ok: false }; o.c.width = o.c.height = 64; COINS[src] = o;
+    const im = new Image(); im.onload = () => { try { o.c.getContext("2d").drawImage(im, 0, 0, 64, 64); o.ok = true; } catch (e) { } }; im.src = src;
+    return o;
+  }
   /* ---------- humo real (Unity Labs, CC0: simulaciones de Houdini) ---------- */
   const TEX = {}, TEX_SRC = { dust: "art/fx_dust.webp", smoke: "art/fx_smoke.webp", dark: "art/fx_smoke_dark.webp",
     burstDust: "art/fx_burst_dust.webp", burstSmoke: "art/fx_burst_smoke.webp", column: "art/fx_column.webp",
@@ -350,7 +358,7 @@
       const warm = () => { try { warmC = warmC || document.createElement("canvas"); warmC.width = warmC.height = 2; warmC.getContext("2d").drawImage(im, 0, 0, 2, 2); } catch (e) { } };   // se decodifica antes de usarla (sin tirón la primera vez)
       if (im.decode) im.decode().then(warm).catch(() => { }); else im.onload = warm;
     }
-    setTimeout(() => { try { baseNoise(104, 148); } catch (e) { } }, 300);      // el ruido del fuego también se prepara antes
+    setTimeout(() => { try { baseNoise(104, 148); coinSprite("art/coinm_0.svg"); } catch (e) { } }, 300);      // el ruido del fuego también se prepara antes
   }
   const ok = k => TEX[k] && TEX[k].complete && TEX[k].naturalWidth > 0;
   // bocanadas: trozos de nube real que crecen, giran y se desvanecen
@@ -431,7 +439,7 @@
   /* ---------- la carta como imagen (para quemarla o cortarla) ---------- */
   function cardSnap(rect, img) {
     const w = 104, hh = 148, sc = w / rect.w;      // tamaño fijo: el ruido del fuego se reutiliza
-    const c = document.createElement("canvas"); c.width = w; c.height = hh; const x = c.getContext("2d", { willReadFrequently: true });      // se lee en CPU: evita la espera de la GPU
+    const c = document.createElement("canvas"); c.width = w; c.height = hh; const x = c.getContext("2d");
     const rr = Math.min(10 * sc, w * .08);
     x.beginPath(); if (x.roundRect) x.roundRect(0, 0, w, hh, rr); else x.rect(0, 0, w, hh); x.closePath();
     x.fillStyle = "#1a1426"; x.fill(); x.save(); x.clip();
@@ -481,10 +489,14 @@
   function burnAway(el, o = {}) {
     if (!el) return;
     const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img), w = base.width, hh = base.height;
-    const src = base.getContext("2d").getImageData(0, 0, w, hh).data;
+    /* Ojo: las imágenes de LoL, AniList y Coppermind vienen de otros sitios, así que NO se puede leer sus píxeles
+       (getImageData daba error y la carta desaparecía sin animación). Por eso el fuego se arma con dos máscaras
+       propias (qué queda en pie y el filo encendido) y la carta solo se dibuja, nunca se lee. */
     const corners = [[0, 1], [1, 1], [0, 0], [1, 0], [.5, 1.1]], c0 = corners[(Math.random() * corners.length) | 0];
     const N = noiseField(w, hh, c0[0], c0[1]);
-    const out = document.createElement("canvas"); out.width = w; out.height = hh; const ox = out.getContext("2d"), id = ox.createImageData(w, hh), D = id.data;
+    const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = hh; return c; };
+    const out = mk(), ox = out.getContext("2d"), mC = mk(), mx = mC.getContext("2d"), eC = mk(), ex = eC.getContext("2d");
+    const mI = mx.createImageData(w, hh), M = mI.data, eI = ex.createImageData(w, hh), Ed = eI.data;
     const life = o.life || 1.15, EDGE = .07;
     let lastTh = -1;
     add({ life, draw(dt, k) {
@@ -493,19 +505,23 @@
         lastTh = th;
         for (let i = 0, p = 0; i < N.length; i++, p += 4) {
           const n = N[i];
-          if (n < th) { D[p + 3] = 0; continue; }
+          if (n < th) { M[p + 3] = 0; Ed[p + 3] = 0; continue; }
+          M[p + 3] = 255;
           const e = n - th;
-          if (e < EDGE) {                       // filo encendido: blanco-amarillo → naranja → rojo oscuro (carbón)
-            const q = e / EDGE;
-            const r0 = q < .35 ? 255 : q < .7 ? 255 : 120 + (1 - q) * 300, g0 = q < .35 ? 240 - q * 200 : q < .7 ? 150 - (q - .35) * 250 : 40, b0 = q < .35 ? 160 - q * 400 : 20;
-            const m = q > .7 ? (q - .7) / .3 : 0;          // al final del filo se mezcla con la carta chamuscada
-            D[p] = r0 * (1 - m) + src[p] * .35 * m; D[p + 1] = g0 * (1 - m) + src[p + 1] * .3 * m; D[p + 2] = b0 * (1 - m) + src[p + 2] * .25 * m; D[p + 3] = 255;
-          } else {
-            const ch = e < EDGE * 2.2 ? .45 + (e - EDGE) / (EDGE * 1.2) * .55 : 1;     // chamuscado junto al filo
-            D[p] = src[p] * ch; D[p + 1] = src[p + 1] * ch; D[p + 2] = src[p + 2] * ch; D[p + 3] = src[p + 3];
-          }
+          if (e < EDGE) {                       // filo encendido: blanco-amarillo → naranja → carbón
+            const q = e / EDGE, m = q > .7 ? (q - .7) / .3 : 0;
+            const r0 = q < .7 ? 255 : 120 + (1 - q) * 300, g0 = q < .35 ? 240 - q * 200 : q < .7 ? 150 - (q - .35) * 250 : 40, b0 = q < .35 ? 160 - q * 400 : 20;
+            Ed[p] = r0 * (1 - m) + 28 * m; Ed[p + 1] = g0 * (1 - m) + 16 * m; Ed[p + 2] = b0 * (1 - m) + 10 * m; Ed[p + 3] = 255 * (1 - m * .45);
+          } else if (e < EDGE * 2.2) {           // chamuscado junto al filo
+            const ch = .45 + (e - EDGE) / (EDGE * 1.2) * .55;
+            Ed[p] = 20; Ed[p + 1] = 10; Ed[p + 2] = 6; Ed[p + 3] = (1 - ch) * 255;
+          } else Ed[p + 3] = 0;
         }
-        ox.putImageData(id, 0, 0);
+        mx.putImageData(mI, 0, 0); ex.putImageData(eI, 0, 0);
+        ox.globalCompositeOperation = "copy"; ox.drawImage(base, 0, 0);
+        ox.globalCompositeOperation = "destination-in"; ox.drawImage(mC, 0, 0);
+        ox.globalCompositeOperation = "source-atop"; ox.drawImage(eC, 0, 0);
+        ox.globalCompositeOperation = "source-over";
       }
       cx.globalAlpha = 1; cx.drawImage(out, r.x, r.y, r.w, r.h);
     } });
@@ -650,7 +666,23 @@
       if (big || ep) godRays(r.cx, r.cy, { pal: big ? "oro" : pk, r: big ? 230 : 150, n: big ? 14 : 9 });
       setTimeout(() => { ring(r.cx, r.y + r.h * .95, { pal: pk, r: r.w * 1.2, squash: .35 }); smoke(r.cx, r.y + r.h, { n: big ? 12 : 6, color: "120,110,140" }); sparks(r.cx, r.y + r.h * .9, { pal: pk, n: big ? 36 : 16, speed: 360, angle: -Math.PI / 2, spread: Math.PI * 1.1, gravity: 700 }); }, 260);
     },
-    coin(x, y) { ensure(); flare(x, y, { pal: "oro", r: 40 }); sparks(x, y, { pal: "oro", n: 14, speed: 260, gravity: 500 }); ring(x, y, { pal: "oro", r: 40, w: 5 }); },
+    // una moneda que vuela girando hasta la reserva (dibujada en el lienzo: fluida, sin emoji que el celular re-dibuje)
+    coinFly(from, to, src, done) {
+      ensure(); const im = coinSprite(src || "art/coinm_0.svg");
+      const dur = .62, sx = from.x, sy = from.y, ex = to.x, ey = to.y, peak = Math.min(sy, ey) - 70;
+      add({ life: dur, draw(dt, k) {
+        const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const x = sx + (ex - sx) * e, y = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * peak + e * e * ey;
+        const sc = (k < .2 ? .5 + k / .2 * .9 : 1.4 - (k - .2) / .8 * .75), spin = Math.cos(k * Math.PI * 5);
+        const R = 15 * sc;
+        cx.globalAlpha = .35; blit(glowSprite("#ffcf4a"), x, y, R * 2.2);
+        cx.globalAlpha = 1; cx.translate(x, y); cx.scale(Math.max(.08, Math.abs(spin)), 1);
+        if (im.ok) cx.drawImage(im.c, -R, -R, R * 2, R * 2);
+        if (k > .97 && done) { const d = done; done = null; d(); }
+      } });
+      setTimeout(() => { if (done) { const d = done; done = null; d(); } }, dur * 1000 + 80);
+    },
+    coin(x, y) { ensure(); flare(x, y, { pal: "oro", r: 26, life: .3 }); sparks(x, y, { pal: "oro", n: 10, speed: 200, gravity: 500 }); },
     spell(x, y, pk) {            // un hechizo: la carta se deshace en humo real (sin círculos ni rayos)
       ensure();
       if (!burst(x, y + 40, { tex: "smoke", size: 260, life: 1.2, alpha: .8 })) smoke(x, y, { n: 10, size: 1.4 });

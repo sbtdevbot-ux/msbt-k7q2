@@ -2434,7 +2434,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     SFX.play(banish ? "blade" : "destroy");
     await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
-    if (v) { v.death(el, { banish }); camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
+    if (v) { try { v.death(el, { banish }); } catch (e) { console.warn(e); } camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
     el.style.visibility = "hidden";
     await wait(banish ? 520 : 650);
   }
@@ -2650,13 +2650,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function fxGold(pi, pv) {
     const strip = document.querySelector(pi === 0 ? "#strip-me .coins" : "#strip-foe .coins"); if (!strip) return;
-    const coins = strip.querySelectorAll(".coin"), tgt = coins[coins.length - 1] || strip, tr = rel(tgt);
+    const coins = strip.querySelectorAll(".coin:not(.luck)"), tgt = coins[coins.length - 1] || strip, tr = rel(tgt);
     const a = $("#app").getBoundingClientRect(), from = pi === 0 ? { x: a.width / 2, y: a.height - 80 } : { x: a.width * .6, y: 40 };
-    const e = spawn("coinfx", "🪙", from.x, from.y);
-    anim(e, [{ transform: "scale(.6) rotate(0)", opacity: 0 }, { transform: "scale(1.4) rotate(120deg)", opacity: 1, offset: .25 },
-      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.8) rotate(360deg)`, opacity: 1, offset: .9 },
-      { transform: `translate(${tr.cx - from.x}px,${tr.cy - from.y}px) scale(.5)`, opacity: 0 }], { duration: 900, easing: "ease-in-out" }).then(() => { e.remove(); const v = VX(); if (v) v.coin(tr.cx, tr.cy); });
-    pulse(tgt);
+    const m = /url\("?([^")]+)"?\)/.exec(tgt.style && tgt.style.backgroundImage || ""), v = VX();
+    if (!v || !v.coinFly) { pulse(tgt); return; }
+    tgt.style.opacity = "0";           // la moneda de la reserva aparece cuando llega la que vuela
+    v.coinFly(from, { x: tr.cx, y: tr.cy }, m ? m[1] : null, () => {
+      tgt.style.opacity = ""; v.coin(tr.cx, tr.cy);
+      anim(tgt, [{ transform: "scale(1.5)" }, { transform: "scale(.9)", offset: .6 }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
+    });
   }
   /* voz del personaje que baja (por ahora solo LoL: Riot publica las frases; Cosmere y anime no tienen fuente libre) */
   const VO_BASE = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
