@@ -1391,3 +1391,12 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .game.mesa-forja::before, .game .mesa-forja .mesa-fx::after, .mesa-forja .mesa-fx::after { animation: none; }
 .mesa-sakura .mesa-fx i:nth-child(n+8), .mesa-tormenta .mesa-fx i:nth-child(n+12) { display: none; }
 #vfx.idle { visibility: hidden; }
+
+/* ===== v11 · presentación de legendarias ===== */
+.lgx { position: absolute; inset: 0; z-index: 58; pointer-events: none; perspective: 900px; }
+.lgx-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, #1a1030cc, #05030cf0 70%); }
+.lgx-card { position: absolute; left: 50%; top: 42%; width: 190px; margin: -138px 0 0 -95px; transform-style: preserve-3d; filter: drop-shadow(0 0 22px #ffd24acc) drop-shadow(0 10px 20px #000); }
+.lgx-card .card { width: 100%; }
+.lgx-tag { position: absolute; left: 0; right: 0; top: calc(42% + 150px); text-align: center; font-family: "Cinzel", serif; color: #fff3d0; text-shadow: 0 0 12px #ffb02e, 0 2px 0 #000; }
+.lgx-tag small { display: block; font-size: 13px; letter-spacing: 4px; color: #ffd56a; }
+.lgx-tag b { display: block; font-size: 24px; font-weight: 900; margin-top: 2px; }

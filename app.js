@@ -161,7 +161,7 @@
     return m ? `https://uploads.coppermind.net/thumb/${m[1]}/400px-${m[1]}` : u;
   }
   const IMG_POOL = new Map();          // <img> ya cargadas del dibujo anterior: se mueven al nuevo en vez de crearlas (no se vuelven a decodificar)
-  function harvestImgs(root) { IMG_POOL.clear(); if (!root) return; for (const im of root.querySelectorAll("img.ok")) { const k = im.getAttribute("src"); if (!IMG_POOL.has(k)) IMG_POOL.set(k, []); IMG_POOL.get(k).push(im); } }
+  function harvestImgs(root) { IMG_POOL.clear(); if (!root || root.__patched) return; for (const im of root.querySelectorAll("img.ok")) { const k = im.getAttribute("src"); if (!IMG_POOL.has(k)) IMG_POOL.set(k, []); IMG_POOL.get(k).push(im); } }
   function imgFor(card, lazy, big) {      // el respaldo solo se ve si la imagen falla; si ya cargó antes, aparece al tiro (sin parpadeo)
     const orig = card.image, small = big ? orig : smallSrc(orig), src0 = IMG_BAD.has(small) ? orig : small;
     const pool = IMG_POOL.get(src0); if (pool && pool.length) { const im = pool.pop(); im.style.cssText = ""; return im; }
@@ -188,7 +188,31 @@
     return null;
   }
   const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
+  /* Caché de cartas: armar una carta cuesta ~4 ms en un celular (gemas, marco, textos); si se ve igual que antes,
+     se copia la ya armada (copiar es nativo y casi gratis) y se le pone la misma imagen ya cargada del dibujo anterior. */
+  const CE = new Map();
   function cardEl(card, opts = {}) {
+    if (!card || opts.big || opts.lazy || (opts.pops && Object.keys(opts.pops).length)) return cardElBuild(card, opts);
+    const key = (card.id || card.name) + "|" + (card.image || "") + "|" + JSON.stringify([opts.compact, opts.str, opts.dual, opts.broPlus, opts.costNow, opts.hideCredit, opts.extra, opts.count]);
+    const c = CE.get(key);
+    if (c) {
+      const el = c.cloneNode(true), im = el.querySelector("img[data-src]");
+      if (im) {
+        const src = im.getAttribute("data-src"), pool = IMG_POOL.get(src);
+        if (pool && pool.length) { const live = pool.pop(); live.style.cssText = ""; im.replaceWith(live); }
+        else { im.removeAttribute("data-src"); im.src = src; }
+      }
+      return el;
+    }
+    const el = cardElBuild(card, opts), art = el.querySelector(".art");
+    if (!art || art.classList.contains("ok") || art.classList.contains("err") || !art.querySelector("img")) {      // solo se guardan cartas con su imagen ya lista
+      const keep = el.cloneNode(true), im = keep.querySelector(".art img");
+      if (im) { im.setAttribute("data-src", im.getAttribute("src")); im.removeAttribute("src"); }
+      CE.set(key, keep); if (CE.size > 400) CE.delete(CE.keys().next().value);
+    }
+    return el;
+  }
+  function cardElBuild(card, opts = {}) {
     const isAlly = card.type === "aliado";
     const cls = ["card", "t-" + card.tier, isAlly ? "ally src-" + card.source : "obj t-" + card.type, card.type === "oro" && GOLD_ART[card.id] ? "oro-art" : "", opts.compact ? "compact" : "", opts.big ? "big" : "", opts.extra || ""];
     const el = h("div", { class: cls.join(" ") });
@@ -2500,8 +2524,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         await wait(700);
       } else if (/ invoca a /.test(t)) {
         showView(v, f.logN);
-        if (fxOn()) { const sm = t.match(/ invoca a (.+?) \(/), sa = sm && findAllyByName(v, sm[1]); SFX.play(sa && sa.a.card.role === "dano" ? "unsheathe" : "play"); fxSummon(f.who, pv, v); }
-        await wait(1300);
+        if (fxOn()) { const sm = t.match(/ invoca a (.+?) \(/), sa = sm && findAllyByName(v, sm[1]); SFX.play(sa && sa.a.card.role === "dano" ? "unsheathe" : "play"); await fxSummon(f.who, pv, v); await wait(500); }
+        else await wait(1300);
       } else if (/ ataca con /.test(t)) {
         const mine = f.who === 0, n = v.attack ? v.attack.attackers.length : 1;
         tickerSet(mine ? `⚔️ ¡Atacas con ${n} aliado${n > 1 ? "s" : ""}!` : "⚔️ ¡El rival va a atacar!");
@@ -2587,24 +2611,69 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const champ = Math.floor((card.id - 10000000) / 1000);
     return [`${VO_BASE}es_mx/v1/champion-choose-vo/${champ}.ogg`, `${VO_BASE}default/v1/champion-choose-vo/${champ}.ogg`];
   }
-  function fxSummon(pi, pv, v) {
+  /* Invocación (estilo Hearthstone): la energía se junta en el hueco, se abre un portal de luz, la carta sale disparada y
+     aterriza con onda de choque y polvo. Las legendarias primero se presentan en grande en el centro y después caen a su lugar. */
+  async function fxSummon(pi, pv, v) {
+    const GG = G, ownWas = G.own; G.own = false;          // la invocación se ve a velocidad normal aunque sea tuya
+    try { return await fxSummonRun(pi, pv, v); } finally { if (G === GG) G.own = ownWas; }
+  }
+  async function fxSummonRun(pi, pv, v) {
     const had = new Set(pv.players[pi].allies.map(a => a.inst.iid));
     for (const a of v.players[pi].allies) {
       if (had.has(a.inst.iid)) continue;
       const el = boardEl(a.inst.iid); if (!el) continue;
-      const r = rel(el), ap = $("#app").getBoundingClientRect();
-      const sy = pi === 0 ? ap.height - 90 : 30, sx = ap.width / 2;
-      const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), v = VX();
-      { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), 260 * mult()); }
-      // cae desde arriba, golpea la mesa y se asienta; el círculo rúnico y la columna de luz salen de abajo
-      anim(el, [{ transform: `translate(${(sx - r.cx) * .3}px,${-120}px) scale(${legend ? 1.7 : 1.4})`, opacity: 0 },
-        { transform: "translate(0,-8px) scale(1.12)", opacity: 1, offset: .45 },
-        { transform: "translate(0,4px) scale(.94)", offset: .62 }, { transform: "translate(0,-2px) scale(1.03)", offset: .8 },
-        { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: legend ? 1000 : 760, easing: "cubic-bezier(.3,.7,.4,1)" });
-      if (v) { v.summon(el, { pal: pk, legend, epic, rect: r }); setTimeout(() => camShake(legend ? 12 : epic ? 7 : 3, legend ? 520 : 300), (legend ? 450 : 340) * mult()); if (legend) v.screenFlash("#ffe7a0", .3, 300); }
-      else glowAt(el, "#ffd24a");
-      if (legend) callout(el, "★ LEGENDARIA ★");
+      const r = rel(el), legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), vx = VX();
+      { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult()); }
+      if (!vx) { anim(el, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400 }); glowAt(el, "#ffd24a"); continue; }
+      el.style.opacity = "0";
+      if (legend) await legendShowcase(a.card, pk, r);
+      if (G && G.skip) { el.style.opacity = ""; continue; }
+      // 1) la energía se junta y aparece el círculo
+      vx.converge(r.cx, r.cy + r.h * .15, { pal: pk, n: legend ? 16 : epic ? 34 : 22, r: r.w * 1.5, dur: .34 * mult() + .05 });
+      vx.runeCircle(r.cx, r.y + r.h * .92, { pal: pk, r: r.w * (legend ? .95 : .75) });
+      await wait(legend ? 80 : 240);
+      // 2) portal de luz y la carta sale disparada
+      vx.pillar(r.cx, r.y + r.h, { pal: pk, w: r.w * 1.25, h: r.h + 260, life: .6 });
+      vx.flare(r.cx, r.cy, { pal: pk, r: r.w * 1.1, life: .32 });
+      el.style.opacity = "";
+      const D = legend ? 480 : 560;
+      const pa = anim(el, legend
+        ? [{ transform: "translateY(-150px) scale(1.9)", opacity: .2 }, { transform: "translateY(6px) scale(.92)", opacity: 1, offset: .5 }, { transform: "translateY(-3px) scale(1.04)", offset: .75 }, { transform: "translate(0,0) scale(1)", opacity: 1 }]
+        : [{ transform: "translateY(26px) scale(.3)", opacity: 0 }, { transform: "translateY(-16px) scale(1.16)", opacity: 1, offset: .55 }, { transform: "translateY(3px) scale(.96)", offset: .78 }, { transform: "translate(0,0) scale(1)", opacity: 1 }],
+        { duration: D, easing: "cubic-bezier(.2,.9,.3,1)" });
+      // 3) aterrizaje: onda de choque, polvo, chispas (y en legendarias, fogonazo y escombros)
+      setTimeout(() => {
+        if (G && G.skip) return;
+        vx.ring(r.cx, r.y + r.h * .95, { pal: pk, r: r.w * (legend ? 2.6 : 1.5), w: legend ? 14 : 8, squash: .32, life: legend ? .7 : .5 });
+        vx.dust(r.cx, r.y + r.h * .98, { w: r.w, n: legend ? 14 : 8, size: legend ? 1.4 : 1 });
+        vx.sparks(r.cx, r.y + r.h * .9, { pal: pk, n: legend ? 40 : 18, speed: legend ? 520 : 330, angle: -Math.PI / 2, spread: Math.PI * 1.2, gravity: 800 });
+        if (legend || epic) vx.godRays(r.cx, r.cy, { pal: legend ? "oro" : pk, r: legend ? 240 : 150, n: legend ? 14 : 9 });
+        if (legend) { vx.screenFlash("#fff3c0", .35, 260); vx.debris(r.cx, r.y + r.h, { n: 12 }); }
+        camShake(legend ? 14 : epic ? 7 : 3, legend ? 560 : 320);
+        if (pi === 0 || legend) haptic(legend ? 90 : 25);
+      }, D * .5 * mult());
+      await pa;
     }
+  }
+  /* presentación de una legendaria: pantalla oscura, la carta grande girando con rayos dorados, y luego vuela a su hueco */
+  async function legendShowcase(card, pk, r) {
+    if (G && G.skip) return;
+    const app = $("#app"), a = app.getBoundingClientRect(), vx = VX();
+    const dim = h("div", { class: "lgx-dim" }), big = cardEl(card, { hideCredit: true });
+    const box = h("div", { class: "lgx-card" }, big), tag = h("div", { class: "lgx-tag" }, h("small", null, "★ LEGENDARIA ★"), h("b", null, card.name));
+    const wrap = h("div", { class: "lgx", "data-noicon": "" }, dim, box, tag); app.append(wrap);
+    const cxp = a.width / 2, cyp = a.height * .42;
+    SFX.play("gemdeep");
+    if (vx) { vx.godRays(cxp, cyp, { pal: "oro", r: 300, n: 16, life: 1.5 }); vx.flare(cxp, cyp, { pal: "oro", r: 200, life: .6 }); vx.sparks(cxp, cyp, { pal: "oro", n: 40, speed: 420, gravity: 0, life: 1.2 }); }
+    anim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
+    anim(tag, [{ opacity: 0, transform: "translateY(16px) scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.2)" });
+    await anim(box, [{ transform: "scale(.2) rotateY(180deg)", opacity: 0 }, { transform: "scale(1.08) rotateY(0deg)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 640, easing: "cubic-bezier(.2,.9,.3,1)" });
+    await wait(700);
+    if (G && G.skip) { wrap.remove(); return; }
+    const br = box.getBoundingClientRect(), sc = r.w / br.width, dx = (r.cx + a.left) - (br.left + br.width / 2), dy = (r.cy + a.top) - (br.top + br.height / 2);
+    anim(tag, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 }); anim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 });
+    await anim(box, [{ transform: "scale(1)" }, { transform: `translate(${dx}px,${dy - 150}px) scale(${sc * 1.9})`, opacity: .6 }], { duration: 300, easing: "cubic-bezier(.5,0,.8,.4)" });
+    wrap.remove();
   }
 
   async function runBurst(fn, opts = {}) {
@@ -2728,11 +2797,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
 
   /* ----- dibujo de la mesa ----- */
-  function renderGame(animTicker) {
+  let _vw = 0; const VIEW_W = () => _vw || (_vw = ($("#view") || document.body).clientWidth || 390);
+  window.addEventListener("resize", () => { _vw = 0; }, { passive: true });
+  const RG = window.__rg = { n: 0, ms: 0, max: 0 };       // medición liviana del redibujo (se ve en la consola: __rg)
+  function renderGame(animTicker) { const t0 = performance.now(); try { return renderGameIn(animTicker); } finally { const d = performance.now() - t0; RG.n++; RG.ms += d; if (d > RG.max) RG.max = d; } }
+  function renderGameIn(animTicker) {
     const view = $("#view"), v = liveView(), g = G.g;
     harvestImgs(view);
-    const oldHand = view.querySelector(".hand");
-    if (oldHand) G.handScroll = oldHand.scrollLeft;
     G.svNew = {}; G.links = []; G.pops = G.pops || {}; G.synNew = new Set(); G.synFlash = false;
     try { missionsWatchBoard(g); } catch (e) { }
     try { for (const x of g.players[0].hand) { const vu = voiceUrls(x.card); if (vu) SFX.voPrefetch(vu); } } catch (e) { }
@@ -2782,7 +2853,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       else if (G.mode === "target") el.classList.add("faded");
       if (G.mode === "attack" && pi === 0 && !ready.includes(iid)) el.classList.add("faded");
       if (attackers.includes(iid) && pi === v.active) el.classList.add("atk");
-      el.addEventListener("click", () => onAllyTap(pi, a));
+      el.addEventListener("click", () => { const vv = liveView(), cur = vv && vv.players[pi].allies.find(x => x.inst.iid === iid); onAllyTap(pi, cur || a); });
       return el;
     };
     const board = pi => {
@@ -2843,14 +2914,14 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     };
     const hand = h("div", { class: "hand", id: "hand" });
     const n = mine.hand.length;
-    const hw = window.innerHeight < 760 ? 72 : 92, avail = Math.min(view.clientWidth || 390, 480) - 36;
+    const hw = window.innerHeight < 760 ? 72 : 92, avail = Math.min(VIEW_W(), 480) - 36;
     const gap = n * hw <= avail ? 6 : -Math.min(30, (n * hw - avail) / Math.max(1, n - 1));
     mine.hand.forEach((inst, i) => {
       const chk = live && g.phase === "main" && g.active === 0 ? E.canPlay(g, 0, inst.iid) : { ok: false };
       const mid = (n - 1) / 2, rot = (i - mid) * 3, dy = Math.abs(i - mid) * 2;
       const bk = (v.players[0].banner || ""), ic = inst.card;
       const combo = ic.type === "aliado" && ((E.costOf(v, 0, ic) < ic.cost) || (bk.startsWith("arch:") && C.archetypesOf(ic).includes(bk.slice(5))) || (bk.startsWith("id:") && ic.race === bk.slice(3)) || (bk.startsWith("fr:") && ic.source === bk.slice(3)));
-      const hc = h("div", { class: `hc ${chk.ok ? "can" : "cant"}${combo ? " combo" : ""}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
+      const hc = h("div", { "data-hiid": inst.iid, class: `hc ${chk.ok ? "can" : "cant"}${combo ? " combo" : ""}`, style: `transform:rotate(${rot}deg) translateY(${dy}px);margin-right:${gap}px`, "data-iid": inst.iid },
         cardEl(inst.card, { compact: true, hideCredit: true, broPlus: inst.card.type === "aliado" ? E.wouldGetBonus(v, 0, inst.card) : 0, costNow: inst.card.type === "oro" ? null : E.costOf(v, 0, inst.card) }));
       hc.addEventListener("click", () => onHandTap(inst));
       hand.append(hc);
@@ -2872,7 +2943,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     } else if (G.mode === "attack") {
       actions.append(
         h("button", { class: "btn ghost", id: "btn-cancel-attack", onclick: () => { G.mode = "main"; G.sel.clear(); setTicker(); renderGame(); } }, "Cancelar"),
-        h("button", { class: "btn ghost", id: "btn-all", onclick: () => { ready.forEach(i => G.sel.add(i)); setTicker(); renderGame(); } }, "Todos"),
+        h("button", { class: "btn ghost", id: "btn-all", onclick: () => { E.readyAttackers(G.g, 0).forEach(i => G.sel.add(i)); setTicker(); renderGame(); } }, "Todos"),
         h("button", { class: "btn red", id: "btn-confirm-attack", disabled: !G.sel.size, onclick: confirmAttack }, `⚔️ Atacar (${G.sel.size})`));
     } else if (G.mode === "target") {
       actions.append(h("button", { class: "btn ghost", id: "btn-cancel-target", onclick: () => { G.mode = "main"; G.pending = null; setTicker(); renderGame(); } }, "Cancelar jugada"));
@@ -2892,11 +2963,47 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       hand, actions);
     if (G.mode === "block" && live) { const bs = blockSheet(); if (G.sheetShown) bs.style.animation = "none"; G.sheetShown = true; game.append(bs); }
     else G.sheetShown = false;
-    view.replaceChildren(game); IMG_POOL.clear();
-    hand.scrollLeft = G.handScroll;
+    const old = view.firstElementChild;
+    if (old && old.classList.contains("game") && !view.__noPatch) { patchNode(old, game, 5, true); view.__patched = true; }
+    else { view.replaceChildren(game); view.__patched = true; }
+    IMG_POOL.clear();
+    { const hd = view.querySelector(".hand");          // la mano guarda su desplazamiento sola (sin medirla en cada dibujo)
+      if (hd && !hd.__sc) { hd.__sc = 1; hd.scrollLeft = G.handScroll || 0; hd.addEventListener("scroll", () => { G.handScroll = hd.scrollLeft; }, { passive: true }); } }
     G.sv = G.svNew; G.synPrev = G.synNew;
     if (G.synFlash) { SFX.play("heal"); haptic("soft"); }
     if (G.links.length && !RM) drawBroLinks(G.links.splice(0));
+  }
+  /* Redibujo sin tirones: en vez de cambiar todo el tablero, se deja intacto lo que se ve igual (isEqualNode es nativo y rápido)
+     y solo se reemplaza lo que cambió. Así el celular no recalcula estilos ni posiciones de 250 elementos en cada jugada. */
+  /* solo se entra en contenedores "mudos" (sin acciones propias); todo lo demás (cartas, botones) se deja tal cual si es idéntico o se reemplaza entero,
+     así nunca queda un botón viejo apuntando a otra carta */
+  const PATCH_IN = /^(zone|board|hand|tickrow|strip|syn-row|coins|sanct|who|sub2|totems|sps)$/;
+  function patchNode(o, n, depth, isRoot) {
+    if (isRoot) { if (o.className !== n.className) o.className = n.className; return patchKids(o, n, depth); }
+    if (o.isEqualNode(n)) return;
+    const kind = (n.className && typeof n.className === "string") ? n.className.split(" ")[0] : "";
+    if (depth > 0 && o.tagName === n.tagName && o.className === n.className && PATCH_IN.test(kind) && o.children.length === n.children.length && o.childNodes.length === n.childNodes.length) {
+      for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name);
+      for (const at of n.attributes) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+      const oc = [...o.childNodes], nc = [...n.childNodes];
+      for (let i = 0; i < oc.length; i++) {
+        if (oc[i].nodeType === 1 && nc[i].nodeType === 1) patchNode(oc[i], nc[i], depth - 1, false);
+        else if (oc[i].nodeType === 3 && nc[i].nodeType === 3) { if (oc[i].data !== nc[i].data) oc[i].data = nc[i].data; }
+        else if (!oc[i].isEqualNode(nc[i])) oc[i].replaceWith(nc[i]);
+      }
+      return;
+    }
+    o.replaceWith(n);
+  }
+  function patchKids(o, n, depth) {          // la raíz: puede cambiar la cantidad de hijos (aparece la hoja de bloqueo)
+    const on = [...o.children], nn = [...n.children];
+    for (let i = 0; i < nn.length; i++) {
+      const oc = on[i], nc = nn[i];
+      if (!oc) { o.append(nc); continue; }
+      if (oc.tagName === nc.tagName && oc.className.split(" ")[0] === nc.className.split(" ")[0]) patchNode(oc, nc, depth - 1, false);
+      else oc.replaceWith(nc);
+    }
+    for (let i = nn.length; i < on.length; i++) on[i].remove();
   }
   /* Hermandad que se activa: un instante, un hilo de luz entre las cartas del mismo grupo */
   function drawBroLinks(list) {

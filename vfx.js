@@ -259,6 +259,29 @@
     return () => { on = false; };
   }
 
+  // energía que se junta en un punto (espiral hacia adentro), antes de una invocación
+  function converge(x, y, o = {}) {
+    const c = pal(o.pal), n = o.n || 24, R = o.r || 120, dur = o.dur || .35;
+    for (let i = 0; i < n; i++) {
+      const a0 = rnd(0, Math.PI * 2), r0 = R * rnd(.7, 1.15), spin = rnd(1.2, 2.2) * (Math.random() < .5 ? -1 : 1), col = c[(Math.random() * 2) | 0], sz = rnd(2, 4.2), d = dur * rnd(.75, 1);
+      add({ life: d, draw(dt, k) {
+        const e = k * k, rr = r0 * (1 - e), an = a0 + spin * e, px = x + Math.cos(an) * rr, py = y + Math.sin(an) * rr * .6;
+        const tx = x + Math.cos(an - .18) * (rr + 14), ty = y + Math.sin(an - .18) * (rr + 14) * .6;
+        cx.globalCompositeOperation = "lighter"; cx.globalAlpha = Math.min(1, k * 3) * .9; cx.strokeStyle = col; cx.lineWidth = sz * .55; cx.lineCap = "round";
+        cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(px, py); cx.stroke(); blit(glowSprite(col), px, py, sz * 2.6);
+      } });
+    }
+  }
+  // polvo que sale hacia los lados al aterrizar
+  function dust(x, y, o = {}) {
+    const n = o.n || 8, w = o.w || 60;
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1, p = { x: x + dir * rnd(0, w * .3), y: y + rnd(-4, 4), vx: dir * rnd(60, 190), vy: rnd(-40, -10), r: rnd(10, 18) * (o.size || 1), life: rnd(.6, 1) };
+      p.draw = (dt, k) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; cx.globalAlpha = .8 * (1 - k); blit(smokeSprite("150,135,120"), p.x, p.y, p.r * (1 + k * 1.4)); };
+      add(p);
+    }
+  }
+
   /* ---------- cámara ---------- */
   /* temblor con Web Animations: corre en la tarjeta gráfica, no recalcula estilos cada cuadro */
   const SHK = new WeakMap();
@@ -324,7 +347,7 @@
     coin(x, y) { ensure(); flare(x, y, { pal: "oro", r: 40 }); sparks(x, y, { pal: "oro", n: 14, speed: 260, gravity: 500 }); ring(x, y, { pal: "oro", r: 40, w: 5 }); },
     spell(x, y, pk) { ensure(); runeCircle(x, y, { pal: pk, r: 110, squash: 1, life: 1.1 }); flare(x, y, { pal: pk, r: 160, life: .7 }); sparks(x, y, { pal: pk, n: 30, speed: 420, gravity: 0 }); },
     heal(x, y) { ensure(); embers(x, y, { pal: "soporte", n: 26, w: 80, h: 40, up: 1.3 }); flare(x, y, { pal: "soporte", r: 80, a: .6 }); },
-    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette,
+    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust,
     clear() { P.length = 0; },
     init: ensure,
   };

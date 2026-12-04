@@ -250,7 +250,7 @@
   function startTurn(g, first = false) {
     g.turn++;
     const pi = g.active, p = g.players[pi];
-    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false;
+    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
@@ -407,6 +407,8 @@
       if (c.effect === "oro_guerrero" && p.allies.length) {
         const best = p.allies.slice().sort((x, y) => strength(g, pi, y, "atk") - strength(g, pi, x, "atk"))[0];
         best.temp += 2; log(g, `⚔️ ${best.card.name} gana +2 este turno`, pi);
+      } else if (c.effect === "oro_guerrero") {            // sin aliados: el +2 espera al próximo que bajes este turno
+        p.warriorPending = (p.warriorPending || 0) + 2; log(g, `⚔️ El próximo aliado que bajes este turno gana +2`, pi);
       } else if (c.effect === "oro_sabio") { p.goldUsed += 1; draw(g, pi, 1); }
       else if (c.effect === "oro_sanador") { if (returnFromCem(p, 1)) log(g, `💧 ${p.name} devuelve 1 carta al castillo`, pi); }
       return { ok: true };
@@ -416,6 +418,7 @@
     if (c.type === "aliado") {
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };
       p.allies.push(ally);
+      if (p.warriorPending) { ally.temp += p.warriorPending; log(g, `⚔️ ${c.name} recibe el +${p.warriorPending} del Oro Guerrero`, pi); p.warriorPending = 0; }
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);
       const mt = metal(c);
       if ((mt === "bendaleo" || mt === "nacido") && ally.sick) { ally.sick = false; log(g, `${mt === "nacido" ? "🌫️ Nacido de la Bruma" : "⏩ Bendaleo"}: ${c.name} entra listo para atacar`, pi); }

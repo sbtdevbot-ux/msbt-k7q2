@@ -71,7 +71,7 @@ function runSim() {
     } catch (e) { out.crashes.push({ ...rec, what: "al armar la partida: " + e.message }); continue; }
     rec.starter = g.active;
     try {
-      if (countCards(g) !== 60) flag("cartas", 0, `hay ${countCards(g)} cartas al empezar`);
+      if (countCards(g) !== 2 * E.DECK_SIZE) flag("cartas", 0, `hay ${countCards(g)} cartas al empezar`);
       for (const p of g.players) {
         if (p.hand.length !== 6 || !p.hand.some(x => x.card.type === "oro"))
           flag("mano", 0, `mano inicial de ${p.hand.length} cartas, con oro: ${p.hand.some(x => x.card.type === "oro")}`);
@@ -82,7 +82,7 @@ function runSim() {
         const r = E.aiTurn(g, pi);
         const turn = g.turn;
         if (r === "noop") { flag("parada", turn, "aiTurn devolvió noop (nadie puede jugar el turno)"); break; }
-        if (countCards(g) !== 60) { flag("cartas", turn, `hay ${countCards(g)} cartas tras el turno del jugador ${pi}`); break; }
+        if (countCards(g) !== 2 * E.DECK_SIZE) { flag("cartas", turn, `hay ${countCards(g)} cartas tras el turno del jugador ${pi}`); break; }
         for (let q = 0; q < 2; q++) if (E.gold(g, q) < 0) flag("oro", turn, `oro negativo del jugador ${q}: ${E.gold(g, q)}`);
         const grow = g.players[pi].reserve.length - before[pi];
         if (grow > 1) flag("oro", turn, `el jugador ${pi} bajó ${grow} oros en un turno`);
@@ -109,7 +109,7 @@ function simFail(kind) {
 }
 
 // ================= 1. Conservación =================
-test("1. Conservación: 60 cartas tras cada turno (1000 partidas IA vs IA)", () => {
+test("1. Conservación: 2 mazos completos tras cada turno (1000 partidas IA vs IA)", () => {
   const msg = simFail("cartas");
   assert.ok(!msg, msg);
   assert.strictEqual(SIM.games.length, SIM_GAMES, "no se jugaron las 1000 partidas");
@@ -206,7 +206,7 @@ test("5d. Aliado imbloqueable ignora el bloqueo", () => {
 });
 test("5e. Arma Lanza Celeste vuelve imbloqueable al aliado equipado", () => {
   const g = freshGame();
-  const A = ally(g, 0, { str: 1, weapons: [C.OBJECTS[114]] }), B = ally(g, 1, { str: 5 });
+  const A = ally(g, 0, { str: 1, role: "tanque", weapons: [C.OBJECTS[114]] }), B = ally(g, 1, { str: 5 });  // tanque: sin Maestro de armas
   const r = combat(g, A, B);
   assert.strictEqual(r.damage, 2, "1 de fuerza + 1 de la Lanza, sin bloqueo");
 });
@@ -344,12 +344,12 @@ test("7d. validateDeck rechaza más de 3 copias de un objeto", () => {
   assert.strictEqual(r.ok, false);
   assert.ok(r.errors.some(e => /Máximo 3 copias/.test(e)), r.errors.join(" / "));
 });
-test("7e. validateDeck rellena con oro hasta 30 cartas", () => {
+test("7e. validateDeck rellena con oro hasta completar el mazo", () => {
   const r = E.validateDeck(aliadosN(8).concat(objs([101, 101, 101, 102, 102, 102, 103, 103, 104, 104])));
   assert.strictEqual(r.ok, true, r.errors.join(" / "));
-  assert.strictEqual(r.deck.length, 30);
-  assert.strictEqual(r.gold, 12);
-  assert.strictEqual(r.deck.filter(c => c.type === "oro").length, 12);
+  assert.strictEqual(r.deck.length, E.DECK_SIZE);
+  assert.strictEqual(r.gold, E.DECK_SIZE - 18);
+  assert.strictEqual(r.deck.filter(c => c.type === "oro").length, E.DECK_SIZE - 18);
 });
 
 // ================= 8. Balance =================
