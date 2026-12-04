@@ -315,7 +315,8 @@
 
   /* ---------- humo real (Unity Labs, CC0: simulaciones de Houdini) ---------- */
   const TEX = {}, TEX_SRC = { dust: "art/fx_dust.webp", smoke: "art/fx_smoke.webp", dark: "art/fx_smoke_dark.webp",
-    burstDust: "art/fx_burst_dust.webp", burstSmoke: "art/fx_burst_smoke.webp", column: "art/fx_column.webp" };
+    burstDust: "art/fx_burst_dust.webp", burstSmoke: "art/fx_burst_smoke.webp", column: "art/fx_column.webp",
+    flame: "art/fx_flame.webp", fireball: "art/fx_fireball.webp", cut: "art/fx_cut.webp" };     // fuego: Unity Labs (CC0) · tajo: Kenney Particle Pack (CC0)
   let warmC = null;
   function preload() {
     for (const [k, src] of Object.entries(TEX_SRC)) if (!TEX[k]) {
@@ -366,6 +367,24 @@
       if (t > .02 && f1 !== f0) { cx.globalAlpha = A * t; cx.drawImage(im, (f1 % 5) * T, ((f1 / 5) | 0) * T, T, T, -T / 2, -T * .62, T, T); }
     } });
     return true;
+  }
+  // fogonazo de fuego real (FireBall01, 25 cuadros sobre negro: se suma con "lighter")
+  function fireball(x, y, o = {}) {
+    if (!ok("fireball")) return false;
+    const im = TEX.fireball, T = 96, size = o.size || 120;
+    add({ life: o.life || .7, draw(dt, k) {
+      const ff = Math.min(24, k * 24.99), f0 = ff | 0, f1 = Math.min(24, f0 + 1), t = ff - f0, A = o.alpha || .9;
+      cx.globalCompositeOperation = "lighter"; cx.translate(x, y);
+      cx.globalAlpha = A * (1 - t); cx.drawImage(im, (f0 % 5) * T, ((f0 / 5) | 0) * T, T, T, -size / 2, -size / 2, size, size);
+      if (t > .02 && f1 !== f0) { cx.globalAlpha = A * t; cx.drawImage(im, (f1 % 5) * T, ((f1 / 5) | 0) * T, T, T, -size / 2, -size / 2, size, size); }
+    } });
+    return true;
+  }
+  // una llamita real (Flame02, 24 cuadros en bucle) apoyada en (x,y)
+  function flameAt(x, y, h, A, t) {
+    const im = TEX.flame, TW = 56, TH = 96, w = h * TW / TH, ff = t * 30, f0 = (ff | 0) % 24, f1 = (f0 + 1) % 24, q = ff - (ff | 0);
+    cx.globalAlpha = A * (1 - q); cx.drawImage(im, (f0 % 8) * TW, ((f0 / 8) | 0) * TH, TW, TH, x - w / 2, y - h * .92, w, h);
+    cx.globalAlpha = A * q; cx.drawImage(im, (f1 % 8) * TW, ((f1 / 8) | 0) * TH, TW, TH, x - w / 2, y - h * .92, w, h);
   }
   // columna de humo que sube (una carta que muere)
   function column(x, y, o = {}) {
@@ -468,6 +487,25 @@
       embers(ex, ey, { pal: "fuego", n: 2, w: 20, h: 8 });
     } });
     column(r.cx, r.y + r.h * .95, { w: r.w * 1.25, h: r.h * 1.4, life: life + .5, alpha: .65 });
+    // llamas reales que van montadas sobre el filo que avanza
+    if (ok("flame")) {
+      const F = [];
+      for (let tries = 0; F.length < 9 && tries < 200; tries++) {
+        const i = (Math.random() * w) | 0, j = (Math.random() * hh) | 0, n = N[j * w + i];
+        if (n < .08 || n > .92) continue;
+        if (F.some(f => Math.abs(f.n - n) < .05 && Math.hypot(f.i - i, f.j - j) < 18)) continue;
+        F.push({ i, j, n, t0: rnd(0, 1), hs: rnd(.75, 1.15) });
+      }
+      add({ life, draw(dt, k) {
+        const th = -0.05 + k * 1.12; cx.globalCompositeOperation = "lighter";
+        for (const f of F) {
+          const d = th - f.n; if (d < -.02 || d > .3) continue;           // la llama nace cuando el filo pasa y se apaga detrás
+          const A = d < .04 ? (d + .02) / .06 : 1 - (d - .04) / .26;
+          flameAt(r.x + f.i / w * r.w, r.y + f.j / hh * r.h, r.w * .55 * f.hs * (.7 + A * .3), Math.max(0, A) * .95, f.t0 + k * life);
+        }
+      } });
+    }
+    fireball(r.x + c0[0] * r.w * .85 + r.w * .075, r.y + Math.min(1, c0[1]) * r.h * .85 + r.h * .075, { size: r.w * 1.1, life: .6, alpha: .8 });
   }
   /* desterrar: un tajo limpio parte la carta en dos y las mitades se separan y caen */
   function slashSplit(el, o = {}) {
@@ -490,6 +528,18 @@
         cx.beginPath(); poly.forEach((p, j) => j ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath(); cx.clip();
         cx.drawImage(base, 0, 0, r.w, r.h); cx.restore();
       });
+      // tajo real (Kenney): estela de la hoja + arco del espadazo + destello en el corte
+      if (ok("cut") && k < cutT + .3) {
+        const T = 128, im = TEX.cut, q = Math.min(1, k / cutT), fade = k < cutT ? 1 : 1 - (k - cutT) / .3;
+        cx.save(); cx.globalCompositeOperation = "lighter";
+        cx.translate(r.cx, r.cy); cx.rotate(ang + Math.PI / 2);
+        cx.globalAlpha = fade; cx.drawImage(im, 0, 0, T, T, -r.w * .45, -L * .85, r.w * .9, L * 1.7 * q);          // estela larga a lo largo del corte
+        cx.globalAlpha = fade * .8; cx.drawImage(im, 2 * T, 0, T, T, -L * .2 + (1 - q) * 30, -L * .7, L * .55, L * 1.4);  // arco del espadazo
+        cx.restore();
+        if (k > cutT * .7) { const fq = Math.min(1, (k - cutT * .7) / .3), fs = r.w * (1.2 + fq * .8);
+          cx.save(); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = Math.max(0, 1 - fq); cx.translate(r.cx, r.cy); cx.rotate(ang);
+          cx.drawImage(im, T, 0, T, T, -fs, -fs * .5, fs * 2, fs); cx.restore(); }
+      }
       // la línea del corte: fina y rápida (sin halo exagerado)
       if (k < cutT + .18) {
         const q = Math.min(1, k / cutT), fade = k < cutT ? 1 : 1 - (k - cutT) / .18;
@@ -578,7 +628,7 @@
       puffs(x, y + 20, { tex: "smoke", n: 10, w: 120, up: 1.2, size: 1.3, alpha: .55 });
     },
     heal(x, y) { ensure(); embers(x, y, { pal: "soporte", n: 26, w: 80, h: 40, up: 1.3 }); flare(x, y, { pal: "soporte", r: 80, a: .6 }); },
-    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust, puffs, burst, column, preload, burnAway, slashSplit,
+    bolt, sparks, flare, ring, slash, embers, smoke, debris, shatter, runeCircle, pillar, godRays, trail, shake, screenFlash, vignette, converge, dust, puffs, burst, column, fireball, preload, burnAway, slashSplit,
     clear() { P.length = 0; },
     init: ensure,
   };
