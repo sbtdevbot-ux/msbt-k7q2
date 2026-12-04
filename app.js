@@ -1191,7 +1191,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const cards = deckCards(), chk = E.validateDeck(cards), nonGold = cards.filter(c => c.type !== "oro").length, spec = cards.length - nonGold;
     const wrap = h("div", null, h("h1", { class: "title" }, "🛠️ Tu mazo"), deckSlotsBar());
     wrap.append(h("div", { class: "counter", id: "deck-counter" },
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/20 cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = ${E.DECK_SIZE}`),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/${E.MAX_NON_GOLD} cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = ${E.DECK_SIZE}`),
         chk.ok ? h("span", { class: "okmsg" }, "Listo ✓") : null),
       h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / 20 * 100)}%` }))));
     wrap.append(deckCurve(cards, spec + chk.gold));
@@ -1218,7 +1218,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (mode === "remove") { S.deck.splice(S.deck.indexOf(key), 1); save(); keepScroll(render); return; }
       const cur = deckCards();
       if (card.type === "oro") { if (cur.filter(c => c.type === "oro").length >= E.MAX_SPECIAL_GOLD) return toast(`Máximo ${E.MAX_SPECIAL_GOLD} oros especiales`); }
-      else if (cur.filter(c => c.type !== "oro").length >= E.MAX_NON_GOLD) return toast("Máximo 20 cartas que no sean oro");
+      else if (cur.filter(c => c.type !== "oro").length >= E.MAX_NON_GOLD) return toast(`Máximo ${E.MAX_NON_GOLD} cartas que no sean oro`);
       if (card.type !== "aliado" && S.deck.filter(k => k === key).length >= E.MAX_OBJ_COPIES) return toast(`Máximo ${E.MAX_OBJ_COPIES} copias de ${card.name}`);
       S.deck.push(key); save(); keepScroll(render);
     });
@@ -1718,7 +1718,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("li", null, "🚩 ", h("b", null, "Estandarte"), ": si tu mazo tiene 6+ aliados de un arquetipo, 5+ de una región o mundo, o 10+ de una franquicia, eliges uno en la pantalla Mazo y su efecto dura toda la partida (como el formato racial de Mitos)."),
       h("li", null, "📖 Las habilidades se leen con tres verbos: ", h("b", null, "Al bajar"), ", ", h("b", null, "Siempre"), " y ", h("b", null, "Al ser destruido"), "."),
       h("li", null, "🃏 Talismanes (efecto y al cementerio), Armas (se equipan a un aliado) y Tótems (efecto permanente, máximo 3)."),
-      h("li", null, "🛠️ Mazo: 20 cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta 30 se llena con oros básicos."),
+      h("li", null, `🛠️ Mazo: ${E.MAX_NON_GOLD} cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta ${E.DECK_SIZE} se llena con oros básicos. Al cambiar cartas al empezar, las que devuelves no te pueden volver a salir en ese cambio.`),
       h("li", null, "🔗 ", h("b", null, "Sinergias"), ": mira abajo la lista completa."));
   }
   function synergyList() {

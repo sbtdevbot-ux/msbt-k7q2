@@ -16,7 +16,7 @@
 (function (root) {
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
 
-  const DECK_SIZE = 40, MAX_NON_GOLD = 20, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
+  const DECK_SIZE = 40, MAX_NON_GOLD = 22, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
   const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 0, LUCKY_COIN = 1;      // quien juega segundo: +1 oro en su primer turno (Moneda de la suerte)
   const START_HAND = 6, MAX_HAND = 8, MAX_ALLIES = 6, MAX_TOTEMS = 3, MAX_ATTACKERS = 6;
 
@@ -152,8 +152,10 @@
     const out = iids && iids.length ? p.hand.filter(x => iids.includes(x.iid)) : p.hand.slice();
     if (!out.length) return { ok: false, reason: "Elige al menos una carta." };
     p.hand = p.hand.filter(x => !out.includes(x));
-    p.castle.push(...out); shuffle(p.castle, g.rng);
+    // como en Hearthstone: primero robas las nuevas y DESPUÉS vuelven las que cambiaste (no te pueden salir de nuevo)
+    shuffle(p.castle, g.rng);
     const fresh = p.castle.splice(0, out.length); p.hand.push(...fresh);
+    p.castle.push(...out); shuffle(p.castle, g.rng);
     if (!p.hand.some(x => x.card.type === "oro")) { const j = p.castle.findIndex(x => x.card.type === "oro"); if (j >= 0) { const k = p.hand.indexOf(fresh[fresh.length - 1]); p.castle.push(p.hand.splice(k, 1)[0]); p.hand.push(p.castle.splice(j, 1)[0]); } }
     p.mulled = true; log(g, `🔄 ${p.name} cambia ${out.length} carta${out.length > 1 ? "s" : ""}`, pi);
     return { ok: true, n: out.length };
