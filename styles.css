@@ -1355,23 +1355,30 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .mprop.off .mp-g { filter: grayscale(.7) brightness(.55) drop-shadow(0 3px 3px #000b); }
 .mprop.off .fl { display: none; }
 /* vida propia de cada figura (solo transform/opacity) */
-.mp-g .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flk 1.1s ease-in-out infinite; }
+.mp-g .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flk 1.2s steps(5) infinite; }      /* a saltos: la llama titila igual y se redibuja ~4 veces por segundo, no 120 */
 @keyframes flk { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 30% { transform: scale(.94, 1.1) rotate(3deg); } 60% { transform: scale(1.04, .95) rotate(-1deg); } }
-.mp-g .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: blink 5s ease-in-out infinite; }
-@keyframes blink { 0%, 90%, 100% { transform: scaleY(0); } 94% { transform: scaleY(1.05); } }
-.mp-g .pup { transform-box: fill-box; transform-origin: 50% 50%; animation: pupil 7s ease-in-out infinite; }
-@keyframes pupil { 0%, 40%, 100% { transform: translateX(0) scaleX(1); } 50%, 70% { transform: translateX(3px) scaleX(.8); } 80% { transform: translateX(-3px); } }
-.mp-g .lg { animation: lglow 3s ease-in-out infinite; } @keyframes lglow { 50% { opacity: .82; } }
-.mp-g .orb { animation: lglow 2.6s ease-in-out infinite; }
-.mp-g .zap { animation: zap 1.8s steps(1) infinite; } @keyframes zap { 0%, 60% { opacity: 0; } 62%, 70% { opacity: 1; } 72%, 80% { opacity: 0; } 82% { opacity: 1; } 86%, 100% { opacity: 0; } }
-.mp-g .bw { transform-box: view-box; transform-origin: 24px 2px; animation: sway 3.4s ease-in-out infinite; } @keyframes sway { 50% { transform: rotate(6deg); } 0%, 100% { transform: rotate(-5deg); } }
+.mp-g .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
+.mp-g.act .lid { animation: eyeblink .5s ease-in-out 2; }
+@keyframes eyeblink { 0%, 100% { transform: scaleY(0); } 45% { transform: scaleY(1.05); } }
+.mp-g .pup { transform-box: fill-box; transform-origin: 50% 50%; }
+.mp-g.act .pup { animation: pupil 1.3s ease-in-out; }
+@keyframes pupil { 0%, 100% { transform: none; } 30%, 55% { transform: translateX(3px) scaleX(.8); } 75% { transform: translateX(-3px); } }
+@keyframes lglow { 50% { opacity: .7; } }
+.mp-g.act .lg, .mp-g.act .orb, .mp-g.act .hot, .mp-g.act .sand { animation: lglow .7s ease-in-out 2; }
+.mp-g .zap { opacity: 0; } .mp-g.act .zap { animation: zap 1.3s steps(1); } @keyframes zap { 0%, 60% { opacity: 0; } 62%, 70% { opacity: 1; } 72%, 80% { opacity: 0; } 82% { opacity: 1; } 86%, 100% { opacity: 0; } }
+.mp-g .bw { transform-box: view-box; transform-origin: 24px 2px; } .mp-g.act .bw { animation: sway 1.4s ease-in-out; } @keyframes sway { 50% { transform: rotate(6deg); } 0%, 100% { transform: rotate(-5deg); } }
 .mp-g .gg { transform-box: fill-box; transform-origin: 50% 0; }
 .mprop.hit .mp-g .gg { animation: gswing .8s ease-out; } @keyframes gswing { 20% { transform: rotate(8deg); } 50% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
-.mp-g .hot { animation: lglow 1.6s ease-in-out infinite; }
-.mp-g .sand { animation: lglow 1s linear infinite; }
+
 .mesa-prev .mprop.sm { width: 28px; height: 28px; } .mesa-prev .mprop.sm .mp-g { width: 28px; height: 28px; filter: drop-shadow(0 2px 2px #000a); }
 .mesa-prev .mprop.sm::after { display: none; }
 .pl-mesa-props .pf { display: inline-block; width: 22px; height: 22px; vertical-align: middle; filter: drop-shadow(0 1px 2px #000a); }
 .pl-mesa-props .pf svg { width: 100%; height: 100%; }
 .pl-mesa-props { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .mp-g .fl, .mp-g .lid, .mp-g .pup, .mp-g .lg, .mp-g .orb, .mp-g .zap, .mp-g .bw, .mp-g .hot, .mp-g .sand { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mp-g .fl, .mp-g.act * { animation: none !important; } }
+
+/* ===== v9d · menos calor: nada de fondos que se mueven por posición (se redibujan a 120 Hz en iPhone) ===== */
+.sanct::before { animation: none; background-size: 100% 100%; }
+.card .art:not(.ok):not(.err)::after { animation: none; background: url("art/reverso.jpg") center / cover; }
+.mesa-forja .mesa-fx::after { animation-timing-function: steps(10); }
+.game.mesa-forja::before { animation: lavao 4s steps(12) infinite; }

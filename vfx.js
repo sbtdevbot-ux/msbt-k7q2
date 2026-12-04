@@ -315,7 +315,7 @@
       smoke(r.cx, r.cy, { n: 10 });
     },
     summon(el, o = {}) {
-      if (!el) return; const r = rel(el), pk = o.pal || "academia", big = !!o.legend, ep = !!o.epic;
+      if (!el) return; const r = o.rect || rel(el), pk = o.pal || "academia", big = !!o.legend, ep = !!o.epic;
       runeCircle(r.cx, r.y + r.h * .92, { pal: pk, r: r.w * (big ? .95 : .75) });
       pillar(r.cx, r.y + r.h, { pal: pk, w: r.w * 1.1, h: r.h + 220 });
       if (big || ep) godRays(r.cx, r.cy, { pal: big ? "oro" : pk, r: big ? 230 : 150, n: big ? 14 : 9 });

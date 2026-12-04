@@ -1316,7 +1316,19 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       <g clip-path="url(#pec)"><path d="M4 24q20-17 40 0q-20 17-40 0z" fill="#2a0a06"/><circle cx="24" cy="24" r="11" fill="url(#pei)"/><ellipse cx="24" cy="24" rx="2.2" ry="9.5" fill="#120404" class="pup"/><circle cx="20" cy="19.5" r="2" fill="#fffd"/>
       <path class="lid" d="M2 24q22-20 44 0V0H2z" fill="url(#pes)"/></g><path d="M4 24q20-17 40 0M4 24q20 17 40 0" stroke="#ff6a1a77" stroke-width="1.2" fill="none"/>`,
   };
+  /* cada tanto una figura "hace algo" (parpadea, mira, se mece): una clase por un momento en vez de animaciones eternas */
+  let figLife = 0;
+  function startFigLife() {
+    if (figLife || RM) return;
+    figLife = setInterval(() => {
+      if (document.hidden || UI.screen !== "game") return;
+      const figs = document.querySelectorAll("#view .mprop .mp-g"); if (!figs.length) return;
+      const f = figs[(Math.random() * figs.length) | 0]; f.classList.remove("act"); void f.offsetWidth; f.classList.add("act");
+      setTimeout(() => f.classList.remove("act"), 1400);
+    }, 3200);
+  }
   function propFig(id, cls = "mp-g") {
+    startFigLife();
     const sp = document.createElement("span"); sp.className = cls; sp.setAttribute("data-noicon", "");
     if (PROP_SVG[id]) sp.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${PROP_SVG[id]}</svg>`; else sp.textContent = PROP_GLYPH[id] || "✨";
     return sp;
@@ -1760,7 +1772,17 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (!el || !fxOn() || !el.animate) return Promise.resolve();
     const o = Object.assign({ duration: 400, easing: "ease-out", fill: "both" }, opt);
     o.duration *= mult();
-    try { return el.animate(kf, o).finished.catch(() => { }); } catch (e) { return Promise.resolve(); }
+    try {
+      const a = el.animate(kf, o), lastK = kf[kf.length - 1] || {};
+      // al terminar se suelta la animación (si no, cada carta animada queda "levantada" en la memoria gráfica toda la partida)
+      return a.finished.then(() => {
+        const t = String(lastK.transform || "none").replace(/\s+/g, "");
+        const ident = /^(none|translate\(0(px)?,0(px)?\)|translate\(0(px)?,0(px)?\)scale\(1\)|scale\(1\)|translate\(0(px)?,0(px)?\)rotate\(0(deg)?\)|translate\(0(px)?,0(px)?\)rotate\(0(deg)?\)scale\(1\)|translateY\(0(px)?\)scale\(1\)|scale\(1\)rotate\(0(deg)?\))$/.test(t);
+        if (!ident || (lastK.opacity != null && +lastK.opacity !== 1)) { try { a.commitStyles(); } catch (e) { } }
+        else if (el.style.transform) el.style.transform = "";
+        a.cancel();
+      }).catch(() => { });
+    } catch (e) { return Promise.resolve(); }
   }
   function rel(el) {
     const a = $("#app").getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -2497,7 +2519,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         { transform: "translate(0,-8px) scale(1.12)", opacity: 1, offset: .45 },
         { transform: "translate(0,4px) scale(.94)", offset: .62 }, { transform: "translate(0,-2px) scale(1.03)", offset: .8 },
         { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: legend ? 1000 : 760, easing: "cubic-bezier(.3,.7,.4,1)" });
-      if (v) { v.summon(el, { pal: pk, legend, epic }); setTimeout(() => camShake(legend ? 12 : epic ? 7 : 3, legend ? 520 : 300), (legend ? 450 : 340) * mult()); if (legend) v.screenFlash("#ffe7a0", .3, 300); }
+      if (v) { v.summon(el, { pal: pk, legend, epic, rect: r }); setTimeout(() => camShake(legend ? 12 : epic ? 7 : 3, legend ? 520 : 300), (legend ? 450 : 340) * mult()); if (legend) v.screenFlash("#ffe7a0", .3, 300); }
       else glowAt(el, "#ffd24a");
       if (legend) callout(el, "★ LEGENDARIA ★");
     }
@@ -3125,15 +3147,16 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       raf = requestAnimationFrame(frame);
       const dt = Math.min(250, now - (last || now)); last = now; dtS = dt / 1000;
       const g = G.g;
-      if (g.active !== 0 || g.phase === "over") { key = ""; ended = false; left = TURN_MS; started = false; return hide(); }
+      const nap = () => { cancelAnimationFrame(raf); raf = 0; setTimeout(() => { if (!raf && UI.screen === "game") raf = requestAnimationFrame(frame); }, 200); };   // sin mecha a la vista: revisa 5 veces por segundo, no 120
+      if (g.active !== 0 || g.phase === "over") { key = ""; ended = false; left = TURN_MS; started = false; nap(); return hide(); }
       const k = G.g.turn + ":" + G.g.active;
       if (k !== key) { key = k; left = TURN_MS; started = false; ended = false; hide(); }
-      if (S.timer === false || ended) return hide();
+      if (S.timer === false || ended) { nap(); return hide(); }
       if (counting()) {
         left -= dt;
         if (left <= 0) { left = 0; return expire(); }
       } else if (stopLoop) { stopLoop(); stopLoop = null; }
-      if (left > FUSE_MS) return hide();
+      if (left > FUSE_MS) { nap(); return hide(); }
       const sc = document.querySelector(".sanct"); if (!sc) return hide();
       ensureCv();
       if (!started) { started = true; SFX.play("fuse_start"); haptic("soft"); }
@@ -3322,8 +3345,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     size(); window.addEventListener("resize", size);
     let last = 0;
     const tick = t => {
+      if (document.hidden || UI.screen === "game") { setTimeout(() => requestAnimationFrame(tick), 600); return; }      // dormido durante la partida
       requestAnimationFrame(tick);
-      if (document.hidden || UI.screen === "game" || t - last < 33) return;
+      if (t - last < 33) return;
       const dt = Math.min(.1, (t - last) / 1000); last = t;
       c2.clearRect(0, 0, W, H);
       for (const p of P) {
