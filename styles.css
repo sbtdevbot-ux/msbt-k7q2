@@ -1420,3 +1420,11 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .theme-info small { opacity: .8; }
 .theme-prog { flex: 1; font-size: 12.5px; font-weight: 700; color: #ffd56a; } .theme-prog.ok { color: #6ff0a0; }
 .coins .coin.luck { display: inline-grid; place-items: center; font-size: 12px; background: radial-gradient(circle at 35% 30%, #d8ffd0, #3ec46d 60%, #1a6a3a) !important; box-shadow: 0 0 8px #6ff0a0aa; }
+
+/* ===== v13 · sin desenfoques (backdrop-filter): en iPhone obligan a recalcular el fondo en cada cuadro ===== */
+.overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #05040fe6; }
+.game.mesa-sakura .zone { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.cfbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: linear-gradient(180deg, #0d0b1afb, #151232f8); }
+.loader.spin { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.fondo-suave .game.mesa-clasico::before { background: linear-gradient(#000000a8, #000000a8), var(--fondo-suave) center 20% / cover no-repeat; filter: none; }
+html.fondo-suave .game.mesa-sakura::before { background: linear-gradient(#00000070, #00000070), var(--fondo-suave) center 20% / cover no-repeat; filter: none; }

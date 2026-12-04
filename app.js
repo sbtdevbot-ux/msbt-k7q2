@@ -1266,6 +1266,21 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return el;
   }
   // Barra: se ve al abrir la app mientras se cargan las imágenes principales.
+  /* fondo de la mesa "desenfocado" sin filtro: la imagen se achica a 64 px y el navegador la estira (queda suave sola).
+     Un filtro blur en vivo se recalculaba en cada temblor de pantalla. */
+  function softBackdrop() {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const w = 64, hh = Math.max(1, Math.round(64 * im.naturalHeight / im.naturalWidth)), c = document.createElement("canvas"); c.width = w; c.height = hh;
+        const x = c.getContext("2d"); x.drawImage(im, 0, 0, w, hh);
+        document.documentElement.style.setProperty("--fondo-suave", `url("${c.toDataURL("image/jpeg", .85)}")`);
+        document.documentElement.classList.add("fondo-suave");
+      } catch (e) { }
+    };
+    im.src = "art/fondo.jpg";
+  }
+  softBackdrop();
   function bootFinish() {
     const boot = document.getElementById("boot"); if (!boot) return;
     const fill = boot.querySelector(".ld-fill"), knob = boot.querySelector(".ld-knob");
