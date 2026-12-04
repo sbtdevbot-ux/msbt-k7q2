@@ -2576,7 +2576,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         await wait(1300);
       } else if (/ levanta el tótem /.test(t)) {
         showView(v, f.logN); SFX.play("play"); await wait(1300);
-      } else if (/ baja un oro/.test(t)) {
+      } else if (/^🪙 .+ baja .+ \(reserva \d+\)/.test(t)) {
         showView(v, f.logN);
         if (fxOn()) { SFX.play("gold"); fxGold(f.who, pv); }
         await wait(1300);
@@ -2650,7 +2650,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function fxGold(pi, pv) {
     const strip = document.querySelector(pi === 0 ? "#strip-me .coins" : "#strip-foe .coins"); if (!strip) return;
-    const coins = strip.querySelectorAll(".coin:not(.luck)"), tgt = coins[coins.length - 1] || strip, tr = rel(tgt);
+    const coins = strip.querySelectorAll(".coin[data-gold]"), tgt = coins[coins.length - 1] || strip, tr = rel(tgt);
     const a = $("#app").getBoundingClientRect(), from = pi === 0 ? { x: a.width / 2, y: a.height - 80 } : { x: a.width * .6, y: 40 };
     const m = /url\("?([^")]+)"?\)/.exec(tgt.style && tgt.style.backgroundImage || ""), v = VX();
     if (!v || !v.coinFly) { pulse(tgt); return; }
@@ -2833,7 +2833,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     let gold = 0, atk = 0, dmg = 0; const specs = [], summ = [], uses = [], eq = [], blocks = [], dead = new Set();
     for (const x of L) {
       const t = x.text; let m;
-      if (/ baja un oro/.test(t)) gold++;
+      if (/^🪙 .+ baja .+ \(reserva \d+\)/.test(t)) gold++;
       else if ((m = t.match(/ invoca a (.+)$/))) summ.push(m[1]);
       else if ((m = t.match(/ equipa (.+?) a (.+)$/))) eq.push(`${m[1]} a ${m[2]}`);
       else if (/ usa /.test(t) && x.who === 1) uses.push(t.replace(/^.+ usa /, ""));

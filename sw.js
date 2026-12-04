@@ -1,7 +1,7 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v33";
+const VERSION = "mitos-sbt-v34";
 const RUNTIME = "mitos-sbt-img-v1";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "cards.js", "catalog.js", "engine.js", "vfx.js",
@@ -13,7 +13,9 @@ const CORE = [
 ];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // cache: "reload" = baja cada archivo de nuevo desde GitHub; sin esto el celular podía guardar en la versión nueva
+  // un vfx.js/app.js viejo de su caché de 10 minutos (salía "v33" pero con efectos de la anterior)
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
