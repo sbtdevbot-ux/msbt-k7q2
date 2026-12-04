@@ -2688,30 +2688,27 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       el.style.opacity = "0";
       if (legend) await legendShowcase(a.card, pk, r);
       if (G && G.skip) { el.style.opacity = ""; continue; }
-      // 1) la energía se junta y aparece el círculo
-      vx.converge(r.cx, r.cy + r.h * .15, { pal: pk, n: legend ? 16 : epic ? 34 : 22, r: r.w * 1.5, dur: .34 * mult() + .05 });
-      vx.runeCircle(r.cx, r.y + r.h * .92, { pal: pk, r: r.w * (legend ? .95 : .75) });
-      await wait(legend ? 80 : 240);
-      // 2) portal de luz y la carta sale disparada
-      vx.pillar(r.cx, r.y + r.h, { pal: pk, w: r.w * 1.25, h: r.h + 260, life: .6 });
-      vx.flare(r.cx, r.cy, { pal: pk, r: r.w * 1.1, life: .32 });
+      // Sin rayos ni círculos: la carta cae con peso sobre la mesa. Primero aparece su sombra, que se achica y oscurece
+      // mientras la carta baja; al tocar la mesa levanta polvo y unas astillas, y todo tiembla un poco.
+      const sh = spawn("land-shadow", "", r.cx, r.y + r.h * .55, `width:${r.w * 1.5}px;height:${r.h * .9}px`);
+      anim(sh, [{ transform: "scale(1.9)", opacity: 0 }, { transform: "scale(1)", opacity: .85, offset: .82 }, { transform: "scale(1.05)", opacity: 0 }], { duration: legend ? 620 : 560, easing: "ease-in" }).then(() => sh.remove());
       el.style.opacity = "";
-      const D = legend ? 480 : 560;
-      const pa = anim(el, legend
-        ? [{ transform: "translateY(-150px) scale(1.9)", opacity: .2 }, { transform: "translateY(6px) scale(.92)", opacity: 1, offset: .5 }, { transform: "translateY(-3px) scale(1.04)", offset: .75 }, { transform: "translate(0,0) scale(1)", opacity: 1 }]
-        : [{ transform: "translateY(26px) scale(.3)", opacity: 0 }, { transform: "translateY(-16px) scale(1.16)", opacity: 1, offset: .55 }, { transform: "translateY(3px) scale(.96)", offset: .78 }, { transform: "translate(0,0) scale(1)", opacity: 1 }],
-        { duration: D, easing: "cubic-bezier(.2,.9,.3,1)" });
-      // 3) aterrizaje: onda de choque, polvo, chispas (y en legendarias, fogonazo y escombros)
+      const D = legend ? 440 : 420;
+      const pa = anim(el, [
+        { transform: `translateY(${legend ? -170 : -110}px) scale(${legend ? 1.7 : 1.35}) rotate(${pi === 0 ? -4 : 4}deg)`, opacity: 0 },
+        { transform: `translateY(${legend ? -150 : -95}px) scale(${legend ? 1.62 : 1.3}) rotate(${pi === 0 ? -3 : 3}deg)`, opacity: 1, offset: .15 },
+        { transform: "translateY(4px) scale(.95) rotate(0deg)", offset: .72 },
+        { transform: "translateY(-2px) scale(1.02)", offset: .86 },
+        { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: D, easing: "cubic-bezier(.55,0,.85,.35)" });
       setTimeout(() => {
         if (G && G.skip) return;
-        vx.ring(r.cx, r.y + r.h * .95, { pal: pk, r: r.w * (legend ? 2.6 : 1.5), w: legend ? 14 : 8, squash: .32, life: legend ? .7 : .5 });
-        vx.dust(r.cx, r.y + r.h * .98, { w: r.w, n: legend ? 14 : 8, size: legend ? 1.4 : 1 });
-        vx.sparks(r.cx, r.y + r.h * .9, { pal: pk, n: legend ? 40 : 18, speed: legend ? 520 : 330, angle: -Math.PI / 2, spread: Math.PI * 1.2, gravity: 800 });
-        if (legend || epic) vx.godRays(r.cx, r.cy, { pal: legend ? "oro" : pk, r: legend ? 240 : 150, n: legend ? 14 : 9 });
-        if (legend) { vx.screenFlash("#fff3c0", .35, 260); vx.debris(r.cx, r.y + r.h, { n: 12 }); }
-        camShake(legend ? 14 : epic ? 7 : 3, legend ? 560 : 320);
+        SFX.play(legend ? "heavy" : "thud");
+        vx.dust(r.cx, r.y + r.h * .96, { w: r.w, n: legend ? 16 : 9, size: legend ? 1.5 : 1.1 });
+        vx.debris(r.cx, r.y + r.h * .95, { n: legend ? 12 : 5 });
+        if (legend) { vx.ring(r.cx, r.y + r.h * .95, { pal: "oro", r: r.w * 2.2, w: 6, squash: .3, life: .5 }); vx.embers(r.cx, r.cy, { pal: "oro", n: 18, w: r.w, h: r.h * .6 }); }
+        camShake(legend ? 13 : epic ? 6 : 3, legend ? 520 : 280);
         if (pi === 0 || legend) haptic(legend ? 90 : 25);
-      }, D * .5 * mult());
+      }, D * .72 * mult());
       await pa;
     }
   }
@@ -2724,7 +2721,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const wrap = h("div", { class: "lgx", "data-noicon": "" }, dim, box, tag); app.append(wrap);
     const cxp = a.width / 2, cyp = a.height * .42;
     SFX.play("gemdeep");
-    if (vx) { vx.godRays(cxp, cyp, { pal: "oro", r: 300, n: 16, life: 1.5 }); vx.flare(cxp, cyp, { pal: "oro", r: 200, life: .6 }); vx.sparks(cxp, cyp, { pal: "oro", n: 40, speed: 420, gravity: 0, life: 1.2 }); }
+    if (vx) { vx.embers(cxp, cyp + 120, { pal: "oro", n: 26, w: 220, h: 40, up: 1.4 }); }
     anim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
     anim(tag, [{ opacity: 0, transform: "translateY(16px) scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.2)" });
     await anim(box, [{ transform: "scale(.2) rotateY(180deg)", opacity: 0 }, { transform: "scale(1.08) rotateY(0deg)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 640, easing: "cubic-bezier(.2,.9,.3,1)" });

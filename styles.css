@@ -1428,3 +1428,7 @@ h1 .ico.svg, h2 .ico.svg, h3 .ico.svg, .btn .ico.svg, .chip .ico.svg, #nav .ico.
 .loader.spin { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.fondo-suave .game.mesa-clasico::before { background: linear-gradient(#000000a8, #000000a8), var(--fondo-suave) center 20% / cover no-repeat; filter: none; }
 html.fondo-suave .game.mesa-sakura::before { background: linear-gradient(#00000070, #00000070), var(--fondo-suave) center 20% / cover no-repeat; filter: none; }
+/* sombra que se forma bajo la carta al bajar (invocación sin rayos) */
+.fxe.land-shadow { border-radius: 50%; background: radial-gradient(closest-side, #000000d0, #00000080 55%, #0000 100%); transform-origin: 50% 50%; }
+.lgx-card { filter: drop-shadow(0 12px 22px #000) drop-shadow(0 0 14px #ffb04a66); }
+.lgx-dim { background: radial-gradient(circle at 50% 42%, #2a1a10d9, #05030cf2 68%); }
