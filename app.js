@@ -815,7 +815,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         if (tg.on) { ax = tg.x; ay = tg.y; }
         else if (tg.gx != null) { ax = .5 + tg.gx; ay = .5 + tg.gy; }
         else { ax = .5 + Math.sin(t / 900) * .22; ay = .5 + Math.cos(t / 1300) * .16; }
-        tcur.x += (ax - tcur.x) * .16 || 0; tcur.y += (ay - tcur.y) * .16 || 0;
+        const kf = 1 - Math.pow(.84, Math.min(4, (t - (tcur.t || t)) / 16.67 || 1)); tcur.t = t;      // igual de suave a 60 y a 120 Hz
+        tcur.x += (ax - tcur.x) * kf || 0; tcur.y += (ay - tcur.y) * kf || 0;
         if (!tcur.init) { tcur.x = ax; tcur.y = ay; tcur.init = 1; }
         const ry = Math.max(-15, Math.min(15, (tcur.x - .5) * 30)), rx = Math.max(-15, Math.min(15, -(tcur.y - .5) * 30));
         tilt.style.setProperty("--rx", rx.toFixed(2) + "deg"); tilt.style.setProperty("--ry", ry.toFixed(2) + "deg");
@@ -2395,6 +2396,20 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     });
   }
   function skipAnim() { if (!G) return; G.skip = true; if (window.VFX) window.VFX.clear(); for (const f of [...G.skipFns]) f(); }
+  /* tras una muerte: las cartas que quedan se deslizan a su nuevo lugar (FLIP: se mide antes y después y se anima
+     solo con transform, que va en la tarjeta gráfica y se ve fluido a 60 o 120 Hz) */
+  function showViewFlip(v, n) {
+    const before = new Map();
+    if (fxOn()) for (const el of document.querySelectorAll("#view .board .card[data-iid]")) { const r = el.getBoundingClientRect(); before.set(el.dataset.iid, r); }
+    showView(v, n);
+    if (!before.size) return;
+    for (const el of document.querySelectorAll("#view .board .card[data-iid]")) {
+      const r0 = before.get(el.dataset.iid); if (!r0) continue;
+      const r = el.getBoundingClientRect(), dx = r0.left - r.left, dy = r0.top - r.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      anim(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "translate(0,0)" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }
   function showView(v, n) {
     G.view = v; if (n != null) G.logShown = n;
     if (!G.skip) renderGame(true);
@@ -2436,7 +2451,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const v = VX();
     if (v) { try { v.death(el, { banish }); } catch (e) { console.warn(e); } camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
     el.style.visibility = "hidden";
-    await wait(banish ? 520 : 650);
+    await wait(banish ? 480 : 520);
   }
 
   /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
@@ -2496,7 +2511,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     else if (aDie && !bDie && it.blk && it.blk.card.tier !== "legendario") sayLine(it.blk.card, "leg", "k" + (it.blk.inst && it.blk.inst.iid), { vol: .95 });
     await Promise.all([aDie ? destroyEl(A, it.atkSide, it.att.card) : null, bDie ? destroyEl(B, di, it.blk.card) : null]);
     if (G !== GG) return;
-    showView(adjust(post || view, di, acc), logs.last);
+    if (aDie || bDie) showViewFlip(adjust(post || view, di, acc), logs.last); else showView(adjust(post || view, di, acc), logs.last);
     if (!G.skip) { if (aDie) pulse(cemEl(it.atkSide)); if (bDie) pulse(cemEl(di)); }
     await wait(500);
   }
@@ -2602,7 +2617,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         const name = t.replace(/^☠️ /, "").replace(/ va al cementerio$/, ""), hit = findAllyByName(pv, name);
         const banish = G.banishNext; G.banishNext = false;
         if (hit && fxOn()) await destroyEl(boardEl(hit.a.inst.iid), hit.pi, hit.a.card, banish);
-        showView(v, f.logN);
+        showViewFlip(v, f.logN);
         if (hit && fxOn()) pulse(cemEl(hit.pi));
         await wait(600);
       } else if (/^💥/.test(t)) {

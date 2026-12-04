@@ -277,11 +277,13 @@
     if (RM || !el) return () => { };
     if (o.from && o.to) {          // camino conocido: se interpola, sin medir la carta en cada cuadro
       const c = pal(o.pal), t0 = performance.now(), dur = o.dur || 200, w = o.w || 40, hh = o.h || 56;
-      let on = true;
+      let on = true, lastT = t0, acc = 0;
       const tick = now => {
         if (!on) return;
         const k = Math.min(1, (now - t0) / dur), e = k * k, x = o.from.x + (o.to.x - o.from.x) * e, y = o.from.y + (o.to.y - o.from.y) * e;
-        for (let i = 0; i < 3; i++) {
+        acc += Math.min(.05, (now - lastT) / 1000) * 180; lastT = now;          // 180 chispas por segundo, a 60 o a 120 Hz
+        const nSp = acc | 0; acc -= nSp;
+        for (let i = 0; i < nSp; i++) {
           const col = c[(Math.random() * 3) | 0], p = { x: x + rnd(-w * .3, w * .3), y: y + rnd(-hh * .3, hh * .3), r: rnd(2, 4.5), life: rnd(.25, .45) };
           p.draw = (dt, kk) => { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 1 - kk; blit(glowSprite(col), p.x, p.y, p.r * 3 * (1 - kk * .5)); };
           add(p);
@@ -497,7 +499,7 @@
     const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = hh; return c; };
     const out = mk(), ox = out.getContext("2d"), mC = mk(), mx = mC.getContext("2d"), eC = mk(), ex = eC.getContext("2d");
     const mI = mx.createImageData(w, hh), M = mI.data, eI = ex.createImageData(w, hh), Ed = eI.data;
-    const life = o.life || 1.15, EDGE = .07;
+    const life = o.life || .8, EDGE = .07;
     let lastTh = -1;
     add({ life, draw(dt, k) {
       const th = -0.05 + k * 1.12;
