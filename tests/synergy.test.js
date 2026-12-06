@@ -221,4 +221,25 @@ t("Sobre de bienvenida: 12 aliados + sus objetos llenan las cartas jugables", ()
   const nA = Object.values(E.STARTER_ALLIES).reduce((a, b) => a + b, 0), nO = Object.values(E.STARTER_OBJECTS).reduce((a, b) => a + b, 0);
   assert.strictEqual(nA + nO, E.MAX_NON_GOLD);
 });
+t("Harry Potter: 52 cartas cargan con casa, escudo y arquetipos", () => {
+  const K = require("../catalog.js"), C = require("../cards.js");
+  const hp = Object.values(K.byId).filter(a => a.source === "hp");
+  assert.strictEqual(hp.length, 52);
+  assert.ok(hp.every(a => a.cost >= 1 && a.str >= 1 && /^art\/hp_\w+\.svg$/.test(a.image)));
+  const harry = K.byId[6000003], volde = K.byId[6000009], hermy = K.byId[6000004];
+  assert.ok(C.archetypesOf(harry).includes("relampago") && C.archetypesOf(volde).includes("sombra") && C.archetypesOf(hermy).includes("academia"));
+});
+t("Harry Potter: casas como Estandarte y Ejército de Dumbledore", () => {
+  const g = game(); g.active = 0; const p = g.players[0];
+  const gry = (id, o = {}) => ally(id, Object.assign({ source: "hp", race: "hp:Gryffindor", raceLabel: "Gryffindor" }, o));
+  const a = put(g, 0, gry(6100001)); put(g, 0, gry(6100002)); put(g, 0, gry(6100003));
+  p.banner = "id:hp:Gryffindor";
+  assert.ok(E.breakdown(g, 0, a, "atk").some(b => b.label === "Valentía"));
+  p.banner = "fr:hp"; assert.ok(E.breakdown(g, 0, a, "blk").some(b => b.label === "Ejército de Dumbledore"));
+  const h = put(g, 0, ally(6100004, { source: "hp", race: "hp:Hufflepuff" })); p.banner = "id:hp:Hufflepuff";
+  assert.ok(E.breakdown(g, 0, h, "blk").some(b => b.label === "Lealtad"));
+  const sl = put(g, 0, ally(6100005, { source: "hp", race: "hp:Slytherin" })); p.banner = "id:hp:Slytherin";
+  g.players[1].castle.push(...g.players[1].castle.slice(0, 5));
+  assert.ok(E.breakdown(g, 0, sl, "base").some(b => b.label === "Ambición"));
+});
 console.log(`\nSinergias: ${ok} pasaron, ${fail} fallaron.`); process.exit(fail ? 1 : 0);
