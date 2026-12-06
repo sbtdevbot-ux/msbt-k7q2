@@ -361,6 +361,8 @@
     if (idOn && c.race === "lol:Shurima") add("ident", "Ascensión", Math.min(2, Math.floor(p.cem.length / 5)));
     if (idOn && c.race === "lol:Ciudad de Bandle" && c.cost <= 2) add("ident", "Travesura", 1);
     if (idOn && c.race === "lol:Ixtal" && p.talisTurn) add("ident", "Elementalismo", 1);
+    if (idOn && c.race === "hp:Slytherin" && g.players[1 - pi] && p.castle.length < g.players[1 - pi].castle.length) add("ident", "Ambición", 1);
+    if (idOn && c.race === "hp:Ravenclaw" && p.hand.length >= 4) add("ident", "Ingenio", 1);
     if (c.role === "dano" && ally.weapons && ally.weapons.length) add("maestro", "Maestro de armas", 1);
     if (isArch(c, "mecha") && archOn(p, "mecha") && ally.weapons && ally.weapons.length) add("arch", "Sobrecarga", 1);
     const m = metal(c);
@@ -372,6 +374,7 @@
       add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
       if (c.source === "lol" && franchiseOn(p, "lol")) add("grieta", "Equipo de la Grieta", 1);
       if (idOn && c.race === "lol:Noxus") add("ident", "Fuerza Noxiana", 1);
+      if (idOn && c.race === "hp:Gryffindor") add("ident", "Valentía", 1);
       if (idOn && c.race === "cos:Scadrial") add("ident", "Alomancia", Math.min(2, p.talisTurn || 0));
       if (c.role === "dano" && hasRoles(p, "dano", "tanque")) add("lanza", "Punta de lanza", 1);
       if (isArch(c, "dragon") && archOn(p, "dragon")) add("arch", "Aliento de dragón", 1);
@@ -383,6 +386,8 @@
       if (c.abil.includes("guardian")) add("guardian", "Guardián", 2);
       if (hasGold(p, "oro_muralla")) add("muralla", "Oro Muralla", 1);
       if (idOn && c.race === "lol:Demacia") add("ident", "Valor de Demacia", 1);
+      if (idOn && c.race === "hp:Hufflepuff") add("ident", "Lealtad", 1);
+      if (c.source === "hp" && franchiseOn(p, "hp")) add("dumbledore", "Ejército de Dumbledore", 1);
       if (c.role === "tanque" && hasRoles(p, "tanque", "soporte")) add("escolta", "Escolta", 1);
       if (isArch(c, "hielo") && archOn(p, "hielo")) add("arch", "Escarcha", 1);
       if (m === "estano" || m === "nacido") add("metal", m === "nacido" ? "Nacido de la Bruma" : "Estaño", 1);

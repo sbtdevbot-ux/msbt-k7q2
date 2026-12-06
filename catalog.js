@@ -5,6 +5,9 @@
 (function (root) {
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
   const D = root.SBT_DATA || (typeof require !== "undefined" ? require("./data/cards_data.js") : null);
+  const HP = root.SBT_HP || (typeof require !== "undefined" ? require("./data/hp_data.js") : null);
+  // Dibujos de fans de DeviantArt: el servidor del juego pide la imagen con la API pública de DeviantArt (oEmbed)
+  const ART_PROXY = "https://mitos-sbt.sbtdevbot.workers.dev/arte?u=";
 
   const LOL_LOADING_BASE = "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/";
   const ANILIST_URL = "https://graphql.anilist.co";
@@ -14,7 +17,7 @@
   // Páginas de AniList según la rareza (igual que el bot: el puesto en el ranking da el valor)
   const ANIME_PAGES = { legendario: [1, 2], epico: [3, 10], raro: [11, 30], comun: [31, 100] };
   // Qué fuente sale en un sobre
-  const SOURCE_WEIGHTS = { anime: 45, lol: 40, cosmere: 15 };
+  const SOURCE_WEIGHTS = { anime: 40, lol: 35, cosmere: 12, hp: 13 };
 
   function tierOfValue(v) { return v >= 300 ? "legendario" : v >= 92 ? "epico" : v >= 45 ? "raro" : "comun"; }
 
@@ -33,6 +36,15 @@
       extra: "Cosmere · " + world + (book ? " · " + book : "") });
   }
 
+  function fromHp(row) {
+    const [id, name, group, crest, book, tier, value, role, student, art] = row;
+    const artist = art ? decodeURIComponent((art.match(/deviantart\.com\/([^/]+)\//) || [])[1] || "") : "";
+    return C.makeAlly({ id, name, source: "hp", race: "hp:" + group, raceLabel: group, tier, value, role,
+      image: art ? ART_PROXY + encodeURIComponent(art) : "art/hp_" + crest + ".svg",
+      credit: art ? `Arte: ${artist || "fan"} · DeviantArt` : "Escudo propio de Mitos SBT",
+      extra: "Harry Potter · " + group + " · " + book + (student ? " · alumno de Hogwarts" : "") });
+  }
+
   function fromAnime(c, rank) {
     const nodes = (c.media && c.media.nodes) || [];
     const t = nodes.length ? nodes[0].title : {};
@@ -44,10 +56,13 @@
   }
 
   const byId = {};
-  const byTier = { lol: {}, cosmere: {} };
+  const byTier = { lol: {}, cosmere: {}, hp: {} };
   if (D) {
     for (const r of D.lol) { const a = fromLol(r); byId[a.id] = a; (byTier.lol[a.tier] = byTier.lol[a.tier] || []).push(a); }
     for (const r of D.cosmere) { const a = fromCosmere(r); byId[a.id] = a; (byTier.cosmere[a.tier] = byTier.cosmere[a.tier] || []).push(a); }
+  }
+  if (HP) {
+    for (const r of HP.hp) { const a = fromHp(r); byId[a.id] = a; (byTier.hp[a.tier] = byTier.hp[a.tier] || []).push(a); }
   }
 
   async function animePage(page) {
@@ -77,7 +92,7 @@
           if (list.length) return pick(list, rng);
         }
       } catch (e) { /* sin internet o AniList caído: seguimos con lo que hay en el teléfono */ }
-      source = rng() < 0.75 ? "lol" : "cosmere";
+      source = rng() < 0.6 ? "lol" : rng() < 0.5 ? "cosmere" : "hp";
     }
     const list = byTier[source][tier] || byTier.lol[tier];
     return pick(list, rng);
@@ -85,11 +100,11 @@
 
   /* Aliado al azar sin internet (lo usa la Torre para los mazos del rival). */
   function offlineAlly(tier, rng = Math.random) {
-    const src = rng() < 0.8 ? "lol" : "cosmere";
+    const r = rng(), src = r < 0.7 ? "lol" : r < 0.85 ? "cosmere" : "hp";
     return pick(byTier[src][tier] || byTier.lol[tier], rng);
   }
 
-  const api = { fromLol, fromCosmere, fromAnime, randomAlly, offlineAlly, byId, byTier, tierOfValue, SOURCE_WEIGHTS };
+  const api = { fromLol, fromCosmere, fromHp, fromAnime, randomAlly, offlineAlly, byId, byTier, tierOfValue, SOURCE_WEIGHTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_CATALOG = api;
 })(typeof window !== "undefined" ? window : globalThis);

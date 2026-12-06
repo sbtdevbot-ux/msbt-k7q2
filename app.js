@@ -14,7 +14,7 @@
   const ICONS = { sword: "⚔️", shield: "🛡️", gold: "🪙", star: "⭐", castle: "🏰", grave: "🪦", tower: "🗼", pack: "🎁", home: "🏠", cards: "🃏", tools: "🛠️",
     practice: "🎯", crown: "👑", gem: "💎", lock: "🔒", check: "✓", spell: "📜", totem: "🚩", weapon: "🗡️", clock: "⏳", trophy: "🏆", skull: "💀", fire: "🔥", sparkle: "✨", pass: "🎖️", book: "📖",
     heal: "💚", ghost: "👻", hands: "🤝", sleep: "💤", sound: "🔊", mute: "🔇", clash: "💥", magic: "🔮", laurel: "🌿", rank: "🥇", random: "🎲" };
-  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
+  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_hp", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
   function icon(name, cls) {
     if (ICON_FILES.has(name)) return h("span", { class: "ico svg " + (cls || ""), "data-ic": name, style: `-webkit-mask-image:url(icons/ui/${name}.svg);mask-image:url(icons/ui/${name}.svg)` });
     return h("span", { class: "ico " + (cls || "") }, ICONS[name] || name);
@@ -80,7 +80,7 @@
       const o = JSON.parse(raw), d = DEF();
       // al cargar: las cartas de LoL y Cosmere toman imagen, splash y crédito actuales del catálogo
       for (const a of Object.values(o.allies || {})) {
-        if (a && (a.source === "lol" || a.source === "cosmere") && K.byId[a.id]) { const c = K.byId[a.id]; a.image = c.image; a.splash = c.splash || null; a.credit = c.credit; }
+        if (a && (a.source === "lol" || a.source === "cosmere" || a.source === "hp") && K.byId[a.id]) { const c = K.byId[a.id]; a.image = c.image; a.splash = c.splash || null; a.credit = c.credit; }
       }
       return Object.assign(d, o, { packs: Object.assign(d.packs, o.packs || {}), practice: Object.assign(d.practice, o.practice || {}),
         allies: o.allies || {}, objects: o.objects || {}, deck: Array.isArray(o.deck) ? o.deck : [] });
@@ -244,7 +244,7 @@
   }
   /* opts: compact, big, str (fuerza a mostrar), count, extra (clases), hideCredit */
   /* color del destello según la causa del cambio: dorado = Hermandad/Aura/Formación, color de franquicia = Grieta/Nakama, ámbar = Linaje */
-  const SRC_COLOR = { lol: "#35a7ff", anime: "#ff6fae", cosmere: "#b58cff" };
+  const SRC_COLOR = { lol: "#35a7ff", anime: "#ff6fae", cosmere: "#b58cff", hp: "#e0a33a" };
   function POP_COLOR(cause, src) {
     if (cause === "hermandad" || cause === "aura" || cause === "formacion") return "#ffd24a";
     if (cause === "grieta") return SRC_COLOR.lol;
@@ -1137,7 +1137,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       [["rareza", "Rareza"], ["nombre", "Nombre"], ["fuerza", "Fuerza"], ["coste", "Coste"]].map(([k, l]) => h("option", { value: k }, "Orden: " + l)));
     sortSel.value = f.sort || "rareza";
     sortSel.addEventListener("change", () => { f.sort = sortSel.value; draw(); });
-    const SRC_SHORT = { anime: "Anime", lol: "LoL", cosmere: "Cosmere" };
+    const SRC_SHORT = { anime: "Anime", lol: "LoL", cosmere: "Cosmere", hp: "Harry Potter" };
     const sep = () => h("i", { class: "cf-sep" });
     const bar = h("div", { class: "cfbar", id: "coll-bar" },
       h("div", { class: "cf-row" }, search, sortSel),
@@ -1784,7 +1784,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),

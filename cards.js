@@ -31,6 +31,7 @@
     anime:   { name: "Anime",   emoji: "🎌" },
     lol:     { name: "League of Legends", emoji: "🎮" },
     cosmere: { name: "Cosmere", emoji: "🌌" },
+    hp:      { name: "Harry Potter", emoji: "🪄" },
   };
 
   // Coste y fuerza por rareza: [opción baja, opción alta]; el valor decide cuál sale.
@@ -94,6 +95,7 @@
     [131, "Oro de Linaje: Anime",   "raro",  "🎌", "oro_anime",    "Mientras esté en tu reserva, tus aliados de anime tienen +1."],
     [132, "Oro de Linaje: LoL",     "raro",  "🎮", "oro_lol",      "Mientras esté en tu reserva, tus aliados de LoL tienen +1."],
     [133, "Oro de Linaje: Cosmere", "raro",  "🌌", "oro_cosmere",  "Mientras esté en tu reserva, tus aliados del Cosmere tienen +1."],
+    [139, "Oro de Linaje: Harry Potter", "raro", "🪄", "oro_hp",   "Mientras esté en tu reserva, tus aliados de Harry Potter tienen +1."],
     [134, "Oro del Clan",           "epico", "🤝", "oro_clan",     "Mientras esté en tu reserva, el bonus de Clan da +1 extra."],
     [135, "Oro Guerrero",           "comun", "⚔️", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno (si no tienes, el próximo que bajes)."],
     [136, "Oro Muralla",            "raro",  "🛡️", "oro_muralla",  "Mientras esté en tu reserva, tus aliados tienen +1 al bloquear."],
@@ -105,6 +107,7 @@
     lol:     { name: "Equipo de la Grieta", text: "Siempre: tus aliados de LoL tienen +1 al atacar." },
     anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
     cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
+    hp:      { name: "Ejército de Dumbledore", text: "Siempre: tus aliados de Harry Potter tienen +1 al bloquear." },
   };
   // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
@@ -123,25 +126,29 @@
     "lol:Ixtal":              { name: "Elementalismo",      emoji: "🌿", text: "Después de usar un talismán, tus aliados de Ixtal tienen +1 este turno." },
     "cos:Scadrial":           { name: "Alomancia",          emoji: "🔩", text: "Tus aliados de Scadrial tienen +1 al atacar por cada talismán que usaste este turno (máx. +2)." },
     "cos:Roshar":             { name: "Juramentos",         emoji: "⚡", text: "Cuando un aliado de Roshar sobrevive a un choque, gana +1 permanente (máx. +2)." },
+    "hp:Gryffindor":          { name: "Valentía",           emoji: "🦁", text: "Tus aliados de Gryffindor tienen +1 al atacar." },
+    "hp:Slytherin":           { name: "Ambición",           emoji: "🐍", text: "Tus aliados de Slytherin tienen +1 mientras tu castillo tenga menos cartas que el del rival." },
+    "hp:Ravenclaw":           { name: "Ingenio",            emoji: "🦅", text: "Tus aliados de Ravenclaw tienen +1 mientras tengas 4 o más cartas en la mano." },
+    "hp:Hufflepuff":          { name: "Lealtad",            emoji: "🦡", text: "Tus aliados de Hufflepuff tienen +1 al bloquear." },
     "cos:Nalthis":            { name: "Aliento",            emoji: "🌈", text: "Cuando entra un aliado de Nalthis, devuelve 1 carta de tu cementerio al castillo." },
   };
   /* Arquetipos: tipos que cruzan las tres franquicias (como las razas de Mitos y Leyendas: Dragón, Sombra…).
      Se reconocen por el nombre, la skin, el campeón, la serie o el mundo. Una carta puede tener más de uno. */
   const ARCHETYPES = {
     sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: Al ser destruido: cuando cae uno de tus aliados Sombra, el rival bota 1 carta.",
-      kw: /\b(shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
+      kw: /\b(voldemort|bellatrix|mortífagos?|greyback|nagini|tom riddle|lucius malfoy|quirrell|pettigrew|umbridge|shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
     relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: Al bajar: tus aliados Relámpago entran listos para atacar.",
-      kw: /\b(storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
+      kw: /\b(harry potter|storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
     dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: Siempre: tus aliados Dragón tienen +1 al atacar.",
-      kw: /\b(dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
+      kw: /\b(colacuerno|dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
     hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: Siempre: tus aliados Hielo tienen +1 al bloquear.",
       kw: /\b(ice|frost\w*|snow\w*|winter|glacial|cryo\w*|freez\w*|frozen|todoroki|esdeath|fullbuster|rukia|hitsugaya|aokiji|kuzan|lissandra|anivia|ashe|sejuani|nunu|braum|trundle)\b/i },
     estelar:   { name: "Estelar",    emoji: "✨", text: "Constelación: Al bajar: un aliado Estelar te hace robar 1 carta (una vez por turno).",
-      kw: /\b(star\w*|cosmic|celestial|dawnbringer|arcana|astral|galax\w*|sunlight|zoe|taric|leona|diana|pantheon|soraka|sailor moon|usagi|stardust|hoid|frieren|gurren lagann)\b/i },
+      kw: /\b(sirius black|fawkes|luna lovegood|star\w*|cosmic|celestial|dawnbringer|arcana|astral|galax\w*|sunlight|zoe|taric|leona|diana|pantheon|soraka|sailor moon|usagi|stardust|hoid|frieren|gurren lagann)\b/i },
     mecha:     { name: "Mecha",      emoji: "🤖", text: "Sobrecarga: Siempre: tus armas cuestan 1 menos y tus aliados Mecha con arma tienen +1.",
       kw: /\b(mecha|mech|project|pulsefire|battlecast|arcade|cyber\w*|robot\w*|android|program|gundam|evangelion|shinji|asuka|ayanami|elric|genos|alphonse|wax|wayne|marasi|hextech|fullmetal alchemist|code geass)\b/i },
     academia:  { name: "Academia",   emoji: "🎓", text: "Compañeros de clase: Siempre: tus aliados Academia tienen +1 por cada otro Academia en juego (hasta +2).",
-      kw: /\b(academy|academia|school|student|classroom|haikyu\w*|midoriya|bakugo|all might|koro|nagisa|kageyama|kuroko)\b/i },
+      kw: /\b(academy|academia|school|student|classroom|alumno de hogwarts|haikyu\w*|midoriya|bakugo|all might|koro|nagisa|kageyama|kuroko)\b/i },
   };
   /* Alomancia (Scadrial): cada alomante quema un metal con su propio efecto. Los Nacidos de la Bruma queman todos. */
   const METALS = {
@@ -209,6 +216,8 @@
           "Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.",
     anime: "Imágenes de personajes desde AniList (anilist.co). Cada personaje e ilustración pertenece a los " +
            "autores y estudios de su serie.",
+    hp: "Harry Potter y sus personajes © J. K. Rowling / Warner Bros. Proyecto de fans sin relación con ellos. " +
+        "Los escudos de las casas son dibujos propios del juego; los dibujos de fans llevan el nombre de su artista.",
     cosmere: "Cosmere © Brandon Sanderson / Dragonsteel. Ilustraciones de fans desde la Coppermind " +
              "(coppermind.net), con el nombre de su artista en cada carta. Uso no comercial.",
     fan: "Proyecto de fans gratuito y sin fines de lucro. No se vende ninguna carta.",
