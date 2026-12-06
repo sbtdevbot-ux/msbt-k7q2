@@ -202,4 +202,23 @@ t("Oro Guerrero sin aliados: el +2 pasa al próximo aliado que bajes ese turno",
   const a = p.allies.find(x => x.inst.iid === 7002); assert.strictEqual(a.temp, 2);
 });
 
+t("Mulligan: un oro que cambias nunca vuelve como oro", () => {
+  for (let k = 0; k < 40; k++) {
+    const g = game(); const p = g.players[0];
+    const gs = p.hand.filter(x => x.card.type === "oro"); if (!gs.length) continue;
+    const n0 = p.hand.length; E.mulligan(g, 0, gs.map(x => x.iid));
+    assert.strictEqual(p.hand.length, n0);
+    assert.ok(p.hand.slice(-gs.length).every(x => x.card.type !== "oro"), "volvió un oro");
+  }
+});
+t("Armar automático: si faltan objetos completa con aliados (no con oros)", () => {
+  const al = []; for (let i = 0; i < 30; i++) al.push(ally(9000 + i, { cost: 1 + (i % 5), str: 2 }));
+  const d = E.autoDeck(al, {});
+  assert.strictEqual(d.filter(c => c.type !== "oro").length, E.MAX_NON_GOLD);
+  assert.ok(E.validateDeck(d).ok);
+});
+t("Sobre de bienvenida: 12 aliados + sus objetos llenan las cartas jugables", () => {
+  const nA = Object.values(E.STARTER_ALLIES).reduce((a, b) => a + b, 0), nO = Object.values(E.STARTER_OBJECTS).reduce((a, b) => a + b, 0);
+  assert.strictEqual(nA + nO, E.MAX_NON_GOLD);
+});
 console.log(`\nSinergias: ${ok} pasaron, ${fail} fallaron.`); process.exit(fail ? 1 : 0);
