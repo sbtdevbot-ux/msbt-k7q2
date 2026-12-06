@@ -76,7 +76,7 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return DEF();
+      if (!raw) return Object.assign(DEF(), { gift38: true });   // partida nueva: el regalo de la v38 ya viene en el sobre de bienvenida
       const o = JSON.parse(raw), d = DEF();
       // al cargar: las cartas de LoL y Cosmere toman imagen, splash y crédito actuales del catálogo
       for (const a of Object.values(o.allies || {})) {
@@ -121,6 +121,32 @@
   }
   function setDeckFromCards(cards) { S.deck = cards.map(c => c.type === "aliado" ? aKey(c.id) : oKey(c.id)); }
   function deckCheck() { return E.validateDeck(deckCards()); }
+  /* cuántas cartas jugables le faltan al mazo y cuántas podrías sumar con tu colección */
+  function deckRoom() {
+    const cards = deckCards(), nonGold = cards.filter(c => c.type !== "oro").length, need = Math.max(0, E.MAX_NON_GOLD - nonGold);
+    if (!need) return { need: 0, can: 0 };
+    return { need, can: completeDeckCards(cards).filter(c => c.type !== "oro").length - nonGold };
+  }
+  function completeDeckCards(cards) {
+    const out = cards.slice(), nonGold = () => out.filter(c => c.type !== "oro").length;
+    const inDeck = new Set(out.filter(c => c.type === "aliado").map(c => c.id)), used = {};
+    for (const c of out) if (c.type !== "aliado") used[c.id] = (used[c.id] || 0) + 1;
+    // primero lo que elegiría "Armar automático" y después el resto de tus aliados, de los más baratos
+    const sugg = E.autoDeck(Object.values(S.allies), S.objects, null).filter(c => c.type !== "oro");
+    const extra = Object.values(S.allies).sort((a, b) => (a.cost - b.cost) || (b.str - a.str));
+    for (const c of sugg.concat(extra)) {
+      if (nonGold() >= E.MAX_NON_GOLD) break;
+      if (c.type === "aliado") { if (inDeck.has(c.id)) continue; inDeck.add(c.id); out.push(c); }
+      else { const n = used[c.id] || 0; if (n >= Math.min(E.MAX_OBJ_COPIES, S.objects[c.id] || 0)) continue; used[c.id] = n + 1; out.push(c); }
+    }
+    return out;
+  }
+  function completeDeck() {
+    const before = deckCards().filter(c => c.type !== "oro").length;
+    setDeckFromCards(completeDeckCards(deckCards())); ensureSlots(); S.deckSlots[S.slot].deck = S.deck.slice(); save();
+    const added = deckCards().filter(c => c.type !== "oro").length - before;
+    SFX.play("shuffle"); toast(added ? `Se sumaron ${added} carta${added > 1 ? "s" : ""}: ahora tienes ${E.DECK_SIZE - E.MAX_NON_GOLD + Math.max(0, E.MAX_NON_GOLD - before - added)} oros` : "No tienes más cartas para sumar"); render();
+  }
   function autoBuild(theme) {
     setDeckFromCards(E.autoDeck(Object.values(S.allies), S.objects, theme || null));
     try { ensureSlots(); const opts = E.bannerOptions(deckCards()); if (theme && opts.some(o => o.key === theme)) S.deckSlots[S.slot].banner = theme; } catch (e) { }
@@ -1193,7 +1219,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     wrap.append(h("div", { class: "counter", id: "deck-counter" },
       h("div", { class: "row" }, h("div", { class: "grow" }, h("b", { id: "deck-count" }, `${nonGold}/${E.MAX_NON_GOLD} cartas`), ` · ${spec} oros especiales (máx. ${E.MAX_SPECIAL_GOLD}) · ${chk.gold} oros básicos = ${E.DECK_SIZE}`),
         chk.ok ? h("span", { class: "okmsg" }, "Listo ✓") : null),
-      h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / 20 * 100)}%` }))));
+      h("div", { class: "meter" }, h("i", { style: `width:${Math.min(100, nonGold / E.MAX_NON_GOLD * 100)}%` }))));
+    const room = deckRoom();
+    if (room.need) wrap.append(h("div", { class: "row deck-fill", style: "gap:10px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:#2a1f0a;border:1px solid #c9a55a66" },
+      h("div", { class: "grow" }, h("b", null, `🪙 Tu mazo tiene ${room.need} oro${room.need > 1 ? "s" : ""} de más`),
+        h("small", { style: "display:block;opacity:.85;margin-top:2px" }, room.can ? `Con tu colección puedes sumar ${room.can} carta${room.can > 1 ? "s" : ""} jugable${room.can > 1 ? "s" : ""} y robar menos oros.` : "Consigue más cartas en sobres o en la Torre para bajar los oros.")),
+      room.can ? h("button", { class: "btn gold", onclick: completeDeck }, "Completar") : null));
     wrap.append(deckCurve(cards, spec + chk.gold));
     wrap.append(bannerPicker(cards));
     if (!chk.ok) wrap.append(h("div", { id: "deck-errors", style: "margin-top:8px" }, chk.errors.map(e => h("div", { class: "err" }, "⚠️ " + e))));
@@ -2368,7 +2399,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       SFX.play("shuffle"); sel.clear(); const nr = row(); rowEl.replaceWith(nr); rowEl = nr; btn.disabled = true; btn.textContent = "Cartas cambiadas ✓";
     } }, "Toca las que quieras cambiar");
     const ov = openOverlay(h("div", { class: "sheet center mull", "data-noicon": "" },
-      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, "Toca las cartas que no quieres: vuelven al castillo y robas otras. Solo una vez."), rowEl,
+      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, "Toca las cartas que no quieres: vuelven al castillo y robas otras. Cada oro que cambies se reemplaza por una carta que no es oro. Solo una vez."), rowEl,
       h("div", { class: "row", style: "gap:10px;margin-top:12px" }, btn, h("button", { class: "btn gold grow", id: "btn-keep", onclick: done }, "¡A jugar!"))));
     ov.dataset.sticky = "1";
   }
@@ -3645,6 +3676,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   })();
   if (!S.welcomed) UI.screen = "welcome";
   if (S.welcomed && !S.deck.length && Object.keys(S.allies).length) autoBuild();
+  if (S.welcomed && !S.gift38) {      // v38: el sobre de bienvenida ahora trae 3 objetos más; se los damos a quienes ya jugaban
+    S.objects[112] = (S.objects[112] || 0) + 2; S.objects[102] = (S.objects[102] || 0) + 1; S.gift38 = true; save();
+    const room = deckRoom();
+    setTimeout(() => toast(room.need ? `🎁 Regalo: 2 Escudos de Bronce y 1 Sanación. Tu mazo tiene ${room.need} oros de más: entra a Mazo › Completar` : "🎁 Regalo: 2 Escudos de Bronce y 1 Sanación"), 1800);
+  }
   render();
   bootFinish();
   if ("serviceWorker" in navigator && location.protocol !== "file:") {

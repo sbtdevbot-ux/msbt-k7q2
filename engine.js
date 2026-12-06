@@ -59,12 +59,24 @@
   }
 
   /* Arma un mazo automático con lo que hay en la colección: los mejores aliados y objetos. */
-  function autoDeck(allies, objects /* {id: cantidad} */, theme /* llave de temática, opcional */) {
+  function autoDeck(allies, objects, theme) { return fillWithAllies(autoDeckBase(allies, objects, theme), allies); }
+  /* Si no hay objetos suficientes para llegar a MAX_NON_GOLD, completa con los aliados que queden (los más baratos y fuertes primero),
+     para que el mazo no se rellene con oros de más. */
+  function fillWithAllies(cards, allies) {
+    const nonGold = () => cards.filter(c => c.type !== "oro").length;
+    if (nonGold() >= MAX_NON_GOLD) return cards;
+    const inDeck = new Set(cards.filter(c => c.type === "aliado").map(c => c.id));
+    const rest = allies.filter(a => !inDeck.has(a.id)).sort((a, b) => (a.cost - b.cost) || (b.str - a.str));
+    const add = [];
+    for (const a of rest) { if (nonGold() + add.length >= MAX_NON_GOLD) break; add.push(a); inDeck.add(a.id); }
+    return add.concat(cards);
+  }
+  function autoDeckBase(allies, objects /* {id: cantidad} */, theme /* llave de temática, opcional */) {
     if (theme) {          // con temática: primero todos los de la temática (por curva y fuerza), después los mejores del resto
       const inT = allies.filter(a => themesOf(a).includes(theme));
       if (inT.length) {
-        const base = autoDeck(inT, {}, null).filter(c => c.type === "aliado");
-        const rest = autoDeck(allies.filter(a => !base.includes(a)), objects, null);
+        const base = autoDeckBase(inT, {}, null).filter(c => c.type === "aliado");
+        const rest = autoDeckBase(allies.filter(a => !base.includes(a)), objects, null);
         const restA = rest.filter(c => c.type === "aliado"), restO = rest.filter(c => c.type !== "aliado");
         const pick = base.concat(restA).slice(0, Math.max(14, base.length));
         const nonGoldObjs = restO.filter(c => c.type !== "oro").slice(0, Math.max(0, MAX_NON_GOLD - pick.length));
@@ -151,14 +163,23 @@
   function mulligan(g, pi, iids) {
     const p = g.players[pi];
     if (p.mulled || g.turn > 2 || p.allies.length || p.goldUsed || p.playedGold) return { ok: false, reason: "Solo al empezar la partida." };
-    const out = iids && iids.length ? p.hand.filter(x => iids.includes(x.iid)) : p.hand.slice();
+    const picked = !!(iids && iids.length);
+    const out = picked ? p.hand.filter(x => iids.includes(x.iid)) : p.hand.slice();
     if (!out.length) return { ok: false, reason: "Elige al menos una carta." };
     p.hand = p.hand.filter(x => !out.includes(x));
-    // como en Hearthstone: primero robas las nuevas y DESPUÉS vuelven las que cambiaste (no te pueden salir de nuevo)
+    // como en Hearthstone: primero robas las nuevas y DESPUÉS vuelven las que cambiaste (no te pueden salir de nuevo).
+    // Cada oro que devuelves se cambia por una carta que NO es oro (si quedan); lo demás, al azar.
     shuffle(p.castle, g.rng);
-    const fresh = p.castle.splice(0, out.length); p.hand.push(...fresh);
+    const fresh = [];
+    for (const x of out) {
+      let j = 0;
+      if (picked && x.card.type === "oro") { j = p.castle.findIndex(y => y.card.type !== "oro"); if (j < 0) j = 0; }
+      if (p.castle.length) fresh.push(p.castle.splice(j, 1)[0]);
+    }
+    p.hand.push(...fresh);
     p.castle.push(...out); shuffle(p.castle, g.rng);
-    if (!p.hand.some(x => x.card.type === "oro")) { const j = p.castle.findIndex(x => x.card.type === "oro"); if (j >= 0) { const k = p.hand.indexOf(fresh[fresh.length - 1]); p.castle.push(p.hand.splice(k, 1)[0]); p.hand.push(p.castle.splice(j, 1)[0]); } }
+    // cambiar la mano entera (sin elegir): igual que la mano inicial, con al menos 1 oro
+    if (!picked && !p.hand.some(x => x.card.type === "oro")) { const j = p.castle.findIndex(x => x.card.type === "oro"); if (j >= 0) { p.castle.push(p.hand.pop()); p.hand.push(p.castle.splice(j, 1)[0]); } }
     p.mulled = true; log(g, `🔄 ${p.name} cambia ${out.length} carta${out.length > 1 ? "s" : ""}`, pi);
     return { ok: true, n: out.length };
   }
@@ -829,7 +850,7 @@
   function passLevel(pass) { return Math.min(PASS_LEVELS, Math.floor(((pass && pass.xp) || 0) / PASS_XP)); }
 
   // Objetos de regalo al empezar (para que el primer mazo tenga algo más que aliados)
-  const STARTER_OBJECTS = { 101: 2, 102: 1, 103: 2, 104: 1, 111: 2, 113: 1 };
+  const STARTER_OBJECTS = { 101: 2, 102: 2, 103: 2, 104: 1, 111: 2, 112: 2, 113: 1 };   // 12 objetos: con los 12 aliados llenan las 24 jugables
   const STARTER_ALLIES = { comun: 8, raro: 3, epico: 1 };   // sobre de bienvenida
 
   const api = {
