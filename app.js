@@ -73,6 +73,60 @@
   /* ---------------------------------------------------------------- guardado */
   const DEF = () => ({ v: 1, player: "", points: 0, allies: {}, objects: {}, deck: [], floor: 1,
     packs: { normal: 0, epico: 0, legendario: 0 }, pass: null, titles: [], title: "", dailyWin: "", practice: { date: "", n: 0 }, welcomed: false, sound: true, music: true, vib: true, speed: "normal", admin: false });
+  /* v43: dibujos de fans de DeviantArt para las cartas de Harry Potter. DeviantArt bloquea al servidor,
+     así que el celular le pide la imagen directo (oEmbed JSONP) y la guarda una semana. Sin imagen: escudo de la casa. */
+  const DEVART_KEY = "mitos_devart", DEVART_TTL = 7 * 864e5;
+  let DEVART = {}; try { DEVART = JSON.parse(localStorage.getItem(DEVART_KEY) || "{}") || {}; } catch (e) { DEVART = {}; }
+  const DEVART_THUMB = new Map();        // imagen grande -> miniatura (para cartas chicas)
+  function devartApply(c) {
+    const e = c && c.devart && DEVART[c.devart];
+    if (!e || !e.u) return false;
+    c.image = e.u; if (e.t) DEVART_THUMB.set(e.u, e.t);
+    if (e.a) c.credit = `Arte: ${String(e.a).slice(0, 60)} · DeviantArt`;
+    return true;
+  }
+  for (const c of Object.values(K.byId)) if (c.devart) devartApply(c);
+  function devartOne(key) {
+    return new Promise(res => {
+      const cb = "__da" + Math.random().toString(36).slice(2), sc = document.createElement("script");
+      let tm = 0;
+      const done = v => { clearTimeout(tm); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); res(v); };
+      tm = setTimeout(() => { window[cb] = () => { }; done(null); }, 12000);
+      window[cb] = d => done(d && typeof d === "object" ? d : null);
+      sc.onerror = () => done(null);
+      const [user, id] = key.split("/");
+      sc.src = "https://backend.deviantart.com/oembed?format=jsonp&callback=" + cb + "&url=" +
+        encodeURIComponent(`https://www.deviantart.com/${user}/art/x-${id}`);
+      document.head.append(sc);
+    });
+  }
+  let devartBusy = false;
+  async function devartRefresh() {
+    if (devartBusy || navigator.onLine === false) return; devartBusy = true;
+    try {
+      const now = Date.now();
+      const keys = [...new Set(Object.values(K.byId).filter(c => c.devart).map(c => c.devart))];
+      const todo = keys.filter(k => !DEVART[k] || now - (DEVART[k].at || 0) > (DEVART[k].u ? DEVART_TTL : 864e5));
+      let changed = 0;
+      for (let i = 0; i < todo.length; i += 4) {
+        const part = todo.slice(i, i + 4), res = await Promise.all(part.map(devartOne));
+        res.forEach((d, j) => {
+          const k = part[j];
+          if (!d) return;                                                     // sin respuesta: se reintenta la próxima vez
+          const ok = d.safety !== "adult" && /^https:\/\//.test(d.url || "") && (d.type === "photo" || d.type === "rich" || d.url);
+          DEVART[k] = ok ? { u: d.url, t: /^https:\/\//.test(d.thumbnail_url || "") ? d.thumbnail_url : "", a: d.author_name || k.split("/")[0], at: now } : { at: now };
+          changed++;
+        });
+      }
+      if (!changed) return;
+      try { localStorage.setItem(DEVART_KEY, JSON.stringify(DEVART)); } catch (e) { }
+      for (const c of Object.values(K.byId)) if (c.devart) { if (!devartApply(c)) { c.image = c.shield || c.image; } }
+      let mine = 0;
+      for (const a of Object.values(S.allies)) if (a && a.source === "hp" && K.byId[a.id]) { const c = K.byId[a.id]; if (a.image !== c.image) { a.image = c.image; a.credit = c.credit; mine++; } }
+      if (mine) save();
+      if (UI.screen !== "game") render();
+    } finally { devartBusy = false; }
+  }
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -222,6 +276,7 @@
   const IMG_OK = new Set(), IMG_BAD = new Set();     // v7: imágenes que ya cargaron (o fallaron) en esta sesión
   /* versión chica de la imagen para cartas normales (las originales de Coppermind llegan a 2000 px y el celular las decodifica en cada redibujo) */
   function smallSrc(u) {
+    if (DEVART_THUMB.has(u)) return DEVART_THUMB.get(u);       // v43: miniatura de DeviantArt
     const m = /^https:\/\/uploads\.coppermind\.net\/([^/]+\.(?:jpe?g|png|webp))$/i.exec(u || "");
     return m ? `https://uploads.coppermind.net/thumb/${m[1]}/400px-${m[1]}` : u;
   }
@@ -3942,6 +3997,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   render();
   bootFinish();
+  setTimeout(devartRefresh, 1500);      // v43: imágenes de Harry Potter desde DeviantArt
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* sin SW: igual funciona */ }));
   }

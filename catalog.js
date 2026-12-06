@@ -7,7 +7,6 @@
   const D = root.SBT_DATA || (typeof require !== "undefined" ? require("./data/cards_data.js") : null);
   const HP = root.SBT_HP || (typeof require !== "undefined" ? require("./data/hp_data.js") : null);
   // Dibujos de fans de DeviantArt: el servidor del juego pide la imagen con la API pública de DeviantArt (oEmbed)
-  const ART_PROXY = "https://mitos-sbt.sbtdevbot.workers.dev/arte?u=";
 
   const LOL_LOADING_BASE = "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/";
   const ANILIST_URL = "https://graphql.anilist.co";
@@ -38,11 +37,14 @@
 
   function fromHp(row) {
     const [id, name, group, crest, book, tier, value, role, student, art] = row;
-    const artist = art ? decodeURIComponent((art.match(/deviantart\.com\/([^/]+)\//) || [])[1] || "") : "";
-    return C.makeAlly({ id, name, source: "hp", race: "hp:" + group, raceLabel: group, tier, value, role,
-      image: art ? ART_PROXY + encodeURIComponent(art) : "art/hp_" + crest + ".svg",
-      credit: art ? `Arte: ${artist || "fan"} · DeviantArt` : "Escudo propio de Mitos SBT",
+    // art = "usuario/id" de DeviantArt: la app pide la imagen a DeviantArt (v43) y mientras tanto se ve el escudo de la casa
+    const artist = art ? art.split("/")[0] : "";
+    const a = C.makeAlly({ id, name, source: "hp", race: "hp:" + group, raceLabel: group, tier, value, role,
+      image: "art/hp_" + crest + ".svg",
+      credit: art ? `Arte: ${artist} · DeviantArt` : "Escudo propio de Mitos SBT",
       extra: "Harry Potter · " + group + " · " + book + (student ? " · alumno de Hogwarts" : "") });
+    a.shield = a.image; if (art) a.devart = art;
+    return a;
   }
 
   function fromAnime(c, rank) {
