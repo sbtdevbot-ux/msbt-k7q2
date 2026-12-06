@@ -16,8 +16,8 @@
 (function (root) {
   const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
 
-  const DECK_SIZE = 40, MAX_NON_GOLD = 22, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
-  const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 0, LUCKY_COIN = 1;      // quien juega segundo: +1 oro en su primer turno (Moneda de la suerte)
+  const DECK_SIZE = 40, MAX_NON_GOLD = 24, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
+  const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 0, LUCKY_COIN = 1, LUCK_LAST = 2, SECOND_HAND = 0;      // quien juega segundo: Moneda de la suerte, +1 oro solo en su primer turno (LUCK_LAST)
   const START_HAND = 6, MAX_HAND = 8, MAX_ALLIES = 6, MAX_TOTEMS = 3, MAX_ATTACKERS = 6;
 
   // ---------------- utilidades ----------------
@@ -129,6 +129,8 @@
     });
     for (const p of g.players) drawStartingHand(g, p);
     g.active = opts.first != null ? opts.first : (rng() < 0.5 ? 0 : 1);
+    if (LUCKY_COIN) { const p2 = g.players[1 - g.active]; p2.luck = LUCKY_COIN; log(g, `🍀 Moneda de la suerte: ${p2.name} tiene +${LUCKY_COIN} oro en su primer turno`, 1 - g.active); }
+    if (SECOND_HAND) { const p2 = g.players[1 - g.active]; for (let k = 0; k < SECOND_HAND && p2.castle.length; k++) p2.hand.push(p2.castle.shift()); }   // quien juega segundo parte con más cartas
     // Oro inicial (como en Mitos y Leyendas): cada uno parte con oro ya en su reserva, sacado del castillo.
     // Quien juega segundo recibe uno más para compensar que el otro parte.
     for (let i = 0; i < 2; i++) {
@@ -274,19 +276,25 @@
     return card.cost || 0;
   }
 
+  function goldBase(p) { return p.reserve.length + hasTotem(p, "totem_oro") + (multiverseOn(p) ? 1 : 0); }
   function gold(g, pi) {
     const p = g.players[pi];
-    return p.reserve.length + hasTotem(p, "totem_oro") + (multiverseOn(p) ? 1 : 0) - p.goldUsed;
+    return goldBase(p) + (p.luck || 0) - p.goldUsed;
+  }
+  // la Moneda de la suerte se gasta sola cuando pagas más de lo que tienes en la reserva (una vez por partida)
+  function spendLuck(g, pi) {
+    const p = g.players[pi];
+    if (p.luck && p.goldUsed > goldBase(p)) { p.luck = 0; p.goldUsed -= 1; log(g, `🍀 ${p.name} gasta la Moneda de la suerte`, pi); }
   }
 
   function startTurn(g, first = false) {
     g.turn++;
     const pi = g.active, p = g.players[pi];
+    if (p.luck && g.turn > LUCK_LAST) { p.luck = 0; log(g, `🍀 Se acabó la Moneda de la suerte de ${p.name}`, pi); }
     p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
-    if (g.turn === 2 && LUCKY_COIN) { p.goldUsed = -LUCKY_COIN; log(g, `🍀 Moneda de la suerte: ${p.name} tiene +${LUCKY_COIN} oro este turno`, pi); }
     if (!first) draw(g, pi, 1 + hasTotem(p, "totem_saber") + (g.turn === 2 ? SECOND_DRAW : 0));   // quien juega segundo roba 1 extra en su primer turno
     else if (hasTotem(p, "totem_saber")) draw(g, pi, 1);
   }
@@ -447,11 +455,11 @@
         best.temp += 2; log(g, `⚔️ ${best.card.name} gana +2 este turno`, pi);
       } else if (c.effect === "oro_guerrero") {            // sin aliados: el +2 espera al próximo que bajes este turno
         p.warriorPending = (p.warriorPending || 0) + 2; log(g, `⚔️ El próximo aliado que bajes este turno gana +2`, pi);
-      } else if (c.effect === "oro_sabio") { p.goldUsed += 1; draw(g, pi, 1); }
+      } else if (c.effect === "oro_sabio") { p.goldUsed += 1; spendLuck(g, pi); draw(g, pi, 1); }
       else if (c.effect === "oro_sanador") { if (returnFromCem(p, 1)) log(g, `💧 ${p.name} devuelve 1 carta al castillo`, pi); }
       return { ok: true };
     }
-    p.goldUsed += costOf(g, pi, c);
+    p.goldUsed += costOf(g, pi, c); spendLuck(g, pi);
     const findAlly = (pl, id) => pl.allies.find(a => a.inst.iid === id);
     if (c.type === "aliado") {
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };

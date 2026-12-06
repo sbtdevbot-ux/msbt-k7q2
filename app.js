@@ -2957,11 +2957,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const artMini = (card, cls, tip, fn) => h("button", { class: "mini " + cls, title: tip || card.name, onclick: fn || (() => openCard(card)),
       style: card.image ? `background-image:url("${card.image}")` : "" }, card.image ? null : card.emoji);
     const strip = pi => {
-      const p = v.players[pi], gl = E.gold(v, pi), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
+      const p = v.players[pi], gl = E.gold(v, pi) - (p.luck || 0), total = p.reserve.length + p.totems.filter(t => t.card.effect === "totem_oro").length;
       const coinEls = p.reserve.map((inst, i) => { const sp = inst.card.special;
         return h("span", { class: "coin" + (i < gl ? "" : " used") + (sp ? " sp t-" + inst.card.tier : ""), "data-gold": inst.card.id || "", style: `background-image:url("${inst.card.coin || "art/coinm_0.svg"}")`, title: sp ? inst.card.name : "Oro", role: "button", onclick: () => openCard(sp ? inst.card : C.ORO) }, null); });
       for (let i = p.reserve.length; i < total; i++) coinEls.push(h("span", { class: "coin" + (i < gl ? "" : " used"), role: "button", onclick: () => openCard(C.ORO), style: 'background-image:url("art/coinm_0.svg")' }));
-      for (let i = total; i < gl; i++) coinEls.push(h("span", { class: "coin luck", title: "Moneda de la suerte: +1 oro este turno", "data-noicon": "" }, "🍀"));
+      for (let i = total; i < gl; i++) coinEls.push(h("span", { class: "coin", "data-noicon": "" }, "✨"));          // oro extra (Multiverso)
+      if (p.luck) coinEls.push(h("span", { class: "coin luck", title: "Moneda de la suerte: +1 oro en tu primer turno", "data-noicon": "" }, "🍀"));
       const coins = h("div", { class: "coins", title: "Oro disponible" }, coinEls);
       if (!total) coins.append(h("span", { class: "muted nogold" }, "sin oro"));
       const pct = Math.max(0, Math.min(100, p.castle.length / E.DECK_SIZE * 100));
