@@ -1,0 +1,12 @@
+// Mitos SBT · servidor de salas 1 vs 1 (Cloudflare Workers + Durable Objects, plan gratis).
+// Cloudflare lo publica solo cada vez que cambia esta carpeta en GitHub (Workers Builds).
+{
+  "name": "mitos-sbt",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": {
+    "bindings": [{ "name": "SALAS", "class_name": "Sala" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }],
+  "observability": { "enabled": true }
+}
