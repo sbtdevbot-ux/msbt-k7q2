@@ -1176,7 +1176,7 @@ const MS = { wait: 15 * 60e3, mull: 45e3, turn: 100e3, block: 50e3, over: 10 * 6
 const MAX_MISSES = 3;                            // turnos seguidos sin jugar (se fue) → pierde
 
 const text = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").slice(0, n);
-const url = s => { s = text(s, 400); return /^https:\/\//.test(s) ? s : ""; };
+const url = s => { s = text(s, 1200); return /^https:\/\//.test(s) || /^art\/[\w.-]+$/.test(s) ? s : ""; };   // v43: links largos de DeviantArt y escudos locales
 const num = x => (Number.isSafeInteger(Number(x)) ? Number(x) : null);
 
 /* Las cartas llegan del teléfono: se rearman acá (fuerza, coste y habilidades las calcula el servidor). */
