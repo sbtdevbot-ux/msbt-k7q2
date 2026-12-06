@@ -252,7 +252,7 @@
     if (cause === "linaje") return "#ffa030";
     return null;
   }
-  const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
+  const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138, 139, 140].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
   /* Caché de cartas: armar una carta cuesta ~4 ms en un celular (gemas, marco, textos); si se ve igual que antes,
      se copia la ya armada (copiar es nativo y casi gratis) y se le pone la misma imagen ya cargada del dibujo anterior. */
   const CE = new Map();

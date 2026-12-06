@@ -88,6 +88,20 @@
     [122, "Muralla",            "totem",    "epico", 3, "🧱", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
     [123, "Estandarte de Guerra","totem",   "epico", 4, "🚩", "totem_guerra", "Tus aliados tienen +1 de fuerza al atacar."],
     [124, "Biblioteca Antigua", "totem",    "epico", 4, "📚", "totem_saber",  "Robas 1 carta extra al inicio de tu turno."],
+    // Harry Potter (ids 141+): funcionan en cualquier mazo; con un aliado de Harry Potter en juego rinden más (ver HP_OBJ_TEXT)
+    [141, "Expecto Patronum",   "talisman", "comun", 1, "🦌", "sanacion",     "Devuelve 3 cartas de tu cementerio al fondo de tu castillo."],
+    [142, "Accio",              "talisman", "comun", 2, "🪶", "refuerzos",    "Roba 2 cartas."],
+    [143, "Expelliarmus",       "talisman", "raro",  2, "✨", "rayo",         "Destruye un aliado rival de fuerza 3 o menos."],
+    [144, "Piedra de la Resurrección", "talisman", "raro", 3, "💎", "resurreccion", "Regresa a tu mano el último aliado de tu cementerio."],
+    [145, "Avada Kedavra",      "talisman", "epico", 4, "💚", "destierro",    "Destruye un aliado rival."],
+    [146, "Fuego Maldito",      "talisman", "epico", 4, "🔥", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
+    [151, "Varita de Acebo",    "arma",     "comun", 1, "🪄", "arma",         "El aliado equipado gana +1 de fuerza."],
+    [152, "Capa de Invisibilidad", "arma",  "raro",  2, "🧥", "arma",         "El aliado equipado es Imbloqueable."],
+    [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +3 al atacar."],
+    [154, "Varita de Saúco",    "arma",     "epico", 3, "🪄", "arma",         "El aliado equipado gana +2 al atacar y +2 al bloquear."],
+    [161, "Gringotts",          "totem",    "raro",  3, "🏦", "totem_oro",    "Tienes 1 oro extra cada turno."],
+    [162, "Sala de los Menesteres", "totem", "epico", 3, "🚪", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
+    [163, "Sombrero Seleccionador", "totem", "epico", 4, "🎩", "totem_saber", "Robas 1 carta extra al inicio de tu turno."],
   ];
   // Oros especiales: cuentan como oro (no ocupan los 20 cupos), máx. 3 copias y 8 en total por mazo.
   // [id, nombre, rareza, emoji, efecto, texto]
@@ -96,6 +110,7 @@
     [132, "Oro de Linaje: LoL",     "raro",  "🎮", "oro_lol",      "Mientras esté en tu reserva, tus aliados de LoL tienen +1."],
     [133, "Oro de Linaje: Cosmere", "raro",  "🌌", "oro_cosmere",  "Mientras esté en tu reserva, tus aliados del Cosmere tienen +1."],
     [139, "Oro de Linaje: Harry Potter", "raro", "🪄", "oro_hp",   "Mientras esté en tu reserva, tus aliados de Harry Potter tienen +1."],
+    [140, "Galeón de Gringotts", "comun", "🪙", "oro_sabio",   "Al bajarlo, robas 1 carta. Ese turno no paga nada."],
     [134, "Oro del Clan",           "epico", "🤝", "oro_clan",     "Mientras esté en tu reserva, el bonus de Clan da +1 extra."],
     [135, "Oro Guerrero",           "comun", "⚔️", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno (si no tienes, el próximo que bajes)."],
     [136, "Oro Muralla",            "raro",  "🛡️", "oro_muralla",  "Mientras esté en tu reserva, tus aliados tienen +1 al bloquear."],
@@ -195,15 +210,22 @@
   };
 
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
-  const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true] };
+  const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true],
+                   151: [1, 1, false], 152: [0, 0, true], 153: [3, 0, false], 154: [2, 2, false] };
+  // Objetos de Harry Potter: arte propio y un extra si hay un aliado de la saga
+  const HP_OBJ = new Set([141, 142, 143, 144, 145, 146, 151, 152, 153, 154, 161, 162, 163, 140]);
+  const HP_OBJ_TEXT = "Magia de Hogwarts: con un aliado de Harry Potter en juego, sus hechizos cuestan 1 menos y sus armas dan +1 más a los aliados de la saga.";
 
   const ORO = { id: 0, type: "oro", name: "Oro", tier: "comun", cost: 0, emoji: "🪙", image: "art/coin_0.svg", coin: "art/coinm_0.svg",
                 text: "Bájalo a tu reserva (1 por turno). Cada oro de la reserva paga 1 de coste por turno." };
 
   const OBJECTS = {};
   for (const [id, name, type, tier, cost, emoji, effect, text] of O) {
-    OBJECTS[id] = { id, type, name, tier, cost, emoji, effect, text,
-                    image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" };
+    OBJECTS[id] = HP_OBJ.has(id)
+      ? { id, type, name, tier, cost, emoji, effect, text: text + (type === "talisman" ? " ✨ Con un aliado de Harry Potter en juego cuesta 1 menos." : type === "arma" ? " ✨ En un aliado de Harry Potter da +1 más." : ""), hp: type === "talisman" || type === "arma",
+          image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" }
+      : { id, type, name, tier, cost, emoji, effect, text,
+          image: "art/obj_" + id + ".jpg", credit: "Arte: J. W. Bjerk · CC-BY 3.0" };
   }
   for (const [id, name, tier, emoji, effect, text] of GOLDS) {
     OBJECTS[id] = { id, type: "oro", special: true, name, tier, cost: 0, emoji, effect, text, image: "art/coin_" + id + ".svg", coin: "art/coinm_" + id + ".svg" };
@@ -223,7 +245,7 @@
     fan: "Proyecto de fans gratuito y sin fines de lucro. No se vende ninguna carta.",
   };
 
-  const api = { RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL, FRANCHISE, SYNERGY_TEXT, IDENTITIES,
+  const api = { HP_OBJ_TEXT, RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL, FRANCHISE, SYNERGY_TEXT, IDENTITIES,
                 ARCHETYPES, archetypesOf, METALS, ALLOMANCY, metalOf, FERUCHEMY, FERU_TEXT, makeAlly, hash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_CARDS = api;

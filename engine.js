@@ -297,7 +297,8 @@
   /* Coste real de una carta (Investidura del Cosmere abarata los talismanes). */
   function costOf(g, pi, card) {
     const p = g.players[pi];
-    if (card.type === "talisman" && franchiseOn(p, "cosmere")) return Math.max(0, card.cost - 1);
+    const hpMagic = card.hp && p.allies.some(a => a.card.source === "hp") ? 1 : 0;   // Magia de Hogwarts
+    if (card.type === "talisman") return Math.max(0, card.cost - (franchiseOn(p, "cosmere") ? 1 : 0) - hpMagic);
     if (card.type === "arma") return Math.max(0, card.cost - (hextechOn(p) ? 1 : 0) - (archOn(p, "mecha") ? 1 : 0));
     if (card.type === "aliado") return Math.max(card.cost ? 1 : 0, (card.cost || 0) - summonDiscount(p, card));
     return card.cost || 0;
@@ -331,7 +332,8 @@
     let s = 0, unb = false;
     for (const w of ally.weapons) {
       const [atk, blk, u] = C.WEAPON[w.card.id] || [0, 0, false];
-      s += mode === "blk" ? blk : mode === "atk" ? atk : Math.max(atk, 0);
+      const hp = w.card.hp && ally.card.source === "hp" ? 1 : 0;      // Magia de Hogwarts: arma de HP en aliado de HP
+      s += (mode === "blk" ? blk : mode === "atk" ? atk : Math.max(atk, 0)) + hp;
       unb = unb || u;
     }
     return { s, unb };
