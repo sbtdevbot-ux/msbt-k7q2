@@ -221,11 +221,11 @@ t("Sobre de bienvenida: 12 aliados + sus objetos llenan las cartas jugables", ()
   const nA = Object.values(E.STARTER_ALLIES).reduce((a, b) => a + b, 0), nO = Object.values(E.STARTER_OBJECTS).reduce((a, b) => a + b, 0);
   assert.strictEqual(nA + nO, E.MAX_NON_GOLD);
 });
-t("Harry Potter: 52 cartas cargan con casa, escudo y arquetipos", () => {
+t("Harry Potter: 52 cartas cargan con casa, dibujo propio y arquetipos", () => {
   const K = require("../catalog.js"), C = require("../cards.js");
   const hp = Object.values(K.byId).filter(a => a.source === "hp");
   assert.strictEqual(hp.length, 52);
-  assert.ok(hp.every(a => a.cost >= 1 && a.str >= 1 && /^art\/hp_\w+\.svg$/.test(a.image)));
+  assert.ok(hp.every(a => a.cost >= 1 && a.str >= 1 && /^art\/hpc_\d+\.jpg$/.test(a.image) && /^Arte: .+ · DeviantArt$/.test(a.credit)));   // v44: siempre un dibujo propio
   const harry = K.byId[6000003], volde = K.byId[6000009], hermy = K.byId[6000004];
   assert.ok(C.archetypesOf(harry).includes("relampago") && C.archetypesOf(volde).includes("sombra") && C.archetypesOf(hermy).includes("academia"));
 });
