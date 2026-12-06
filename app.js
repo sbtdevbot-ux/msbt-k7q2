@@ -1892,7 +1892,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   const SPEED_ICON = { lenta: "🐢", normal: "▶️", rapida: "⚡" };
   const SPEED_NAME = { lenta: "Lenta", normal: "Normal", rapida: "Rápida" };
   const other = i => 1 - i;
-  const mult = () => (SPEED[S.speed] || 1) * (G && G.own ? 0.4 : 1);
+  const mult = () => (SPEED[S.speed] || 1) * (G && G.own ? 0.4 : 1) * (G && G.online && !G.own ? (NET.queue.length >= 2 ? 0.3 : 0.55) : 1);
   const EM = /^((?:\p{Extended_Pictographic}|️|‍)+)\s*/u;
 
   function snap(g) {       // foto liviana del estado, para reproducir las jugadas paso a paso
@@ -3695,7 +3695,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (G && G.online) { toast(NET.err); return; }
       return refreshLobby();
     }
-    if (m.t === "no") { if (G && G.online) { G.netWait = false; G.busy = false; toast(m.reason || "Jugada no válida"); setTicker(); renderGame(); } return; }
+    if (m.t === "no") { if (G && G.online) { G.online.pend = []; toast(m.reason || "Jugada no válida"); netSend({ t: "sync" }); } return; }
     if (m.t === "gone") { if (G && G.online && m.p !== G.online.you) toast(`📶 ${G.g.players[1].name} se desconectó. Si no vuelve, pierde sus turnos.`); return; }
     if (m.t === "back") { if (G && G.online && m.p !== G.online.you) toast(`✅ ${G.g.players[1].name} volvió`); return; }
     NET.queue.push(m); netRun();
@@ -3720,7 +3720,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const g = onlineGame(m.start, m.you);
     for (const x of m.acts) E.applyAct(g, x.p, x.a);
     const fresh = !(G && G.online && G.online.code === NET.code);
-    if (fresh) startOnlineGame(g, m); else { G.g = g; G.online.n = m.n; G.view = null; G.busy = false; G.netWait = false; onlineMode(); renderGame(); }
+    if (fresh) startOnlineGame(g, m); else { G.g = g; G.online.n = m.n; G.online.pend = []; G.view = null; G.busy = false; G.mode = "main"; setTicker(); onlineMode(); renderGame(); }
   }
   async function netAct(m) {
     if (!G || !G.online) return;
@@ -3729,6 +3729,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (m.n !== O.n + 1) { netSend({ t: "sync" }); return; }
     const g = G.g, mine = m.p === O.you;
     O.deadline = m.deadline; O.skew = m.now - Date.now();
+    if (mine && O.pend.length) {          // mi jugada que ya se vio: solo reviso que quedamos iguales al servidor
+      const p = O.pend.shift(); O.n = m.n;
+      if (p.k !== m.a.k || p.h !== m.h) { O.pend = []; netSend({ t: "sync" }); }
+      return;
+    }
     if (m.a.k === "mull") {               // el cambio de mano se ve en su propia ventana, sin animación
       const r = E.applyAct(g, m.p, m.a); O.n = m.n;
       if (!r.ok || E.stateHash(g) !== m.h) return netSend({ t: "sync" });
@@ -3741,7 +3746,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     let plan = null;           // el choque se anima con el plan de bloqueos, igual que contra la IA
     if (m.a.k === "block" && g.phase === "block") {
       const atkSide = g.active;
-      try { plan = mine && O.plan ? O.plan : Object.assign(atkSide === 1 ? { begin: true } : {}, buildPlan(g, atkSide, m.a.blocks || {})); } catch (e) { plan = null; }
+      try { plan = Object.assign(atkSide === 1 ? { begin: true } : {}, buildPlan(g, atkSide, m.a.blocks || {})); } catch (e) { plan = null; }
       O.plan = null;
     }
     await runBurst(() => E.applyAct(g, m.p, m.a), plan ? { own: mine, plan } : { own: mine });
@@ -3760,11 +3765,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function onlineSendAct(a) {
     if (!G || !G.online) return;
-    if (G.netWait) return toast("Espera: se está enviando tu jugada");
-    if (!netSend({ t: "act", a })) return toast("📶 Sin conexión con la sala. Reconectando…");
-    G.netWait = true; G.busy = true; G.own = true; renderGame();
-    clearTimeout(G.online.waitT);
-    G.online.waitT = setTimeout(() => { if (G && G.online && G.netWait) { G.netWait = false; G.busy = false; netSend({ t: "sync" }); renderGame(); } }, 12000);
+    const O = G.online, g = G.g;
+    if (!NET.ws || NET.ws.readyState !== 1) return toast("📶 Sin conexión con la sala. Reconectando…");
+    const plan = a.k === "block" ? O.plan : null; O.plan = null;
+    // la jugada se aplica y se anima al tiro en tu teléfono; el servidor la confirma después (si no, se rearma la partida)
+    runBurst(() => {
+      const r = E.applyAct(g, O.you, a);
+      if (r.ok) { O.pend.push({ k: a.k, h: E.stateHash(g) }); netSend({ t: "act", a }); }
+      return r;
+    }, plan ? { own: true, plan } : { own: true });
   }
   function startOnlineGame(g, m) {
     PROPST.n = {}; PROPST.seq = [];
@@ -3772,7 +3781,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const info = { boss: false, zone: { emoji: "⚔️", name: "Sala " + NET.code }, theme: null, aiLevel: 0, reward: null };
     G = { g, kind: "online", floor: 0, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false,
-      online: { code: NET.code, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now() } };
+      online: { code: NET.code, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now(), pend: [] } };
     NET.lobby = null;
     SFX.play("shuffle"); Fuse.start();
     UI.screen = "game"; closeModal(true); render();
