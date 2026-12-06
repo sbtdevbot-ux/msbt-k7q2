@@ -242,4 +242,15 @@ t("Harry Potter: casas como Estandarte y Ejército de Dumbledore", () => {
   g.players[1].castle.push(...g.players[1].castle.slice(0, 5));
   assert.ok(E.breakdown(g, 0, sl, "base").some(b => b.label === "Ambición"));
 });
+t("Objetos de Harry Potter: hechizo más barato y arma más fuerte con un aliado de la saga", () => {
+  const C = require("../cards.js"), g = game(); g.active = 0; const p = g.players[0];
+  const avada = C.OBJECTS[145], varita = C.OBJECTS[154];
+  assert.strictEqual(E.costOf(g, 0, avada), 4);
+  const harry = put(g, 0, ally(6200001, { source: "hp", race: "hp:Gryffindor" }));
+  assert.strictEqual(E.costOf(g, 0, avada), 3);
+  const otro = put(g, 0, ally(6200002));
+  harry.weapons.push({ iid: 99001, card: varita }); otro.weapons.push({ iid: 99002, card: varita });
+  assert.strictEqual(E.strength(g, 0, harry, "atk") - E.strength(g, 0, otro, "atk"), 1);
+  assert.ok(C.OBJECTS[140] && C.OBJECTS[140].type === "oro");
+});
 console.log(`\nSinergias: ${ok} pasaron, ${fail} fallaron.`); process.exit(fail ? 1 : 0);
