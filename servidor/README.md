@@ -7,3 +7,5 @@ Cloudflare Worker `mitos-sbt` con un Durable Object `Sala` por cada sala privada
 - Dirección: `wss://mitos-sbt.sbtdevbot.workers.dev/sala/<CÓDIGO>`. Solo acepta conexiones desde la página del juego.
 
 No hay claves ni secretos en esta carpeta.
+
+Se publica solo: Cloudflare (Workers Builds) mira esta carpeta del repo y corre `npx wrangler deploy`.
