@@ -546,6 +546,11 @@
         h("span", { class: "pl-emb" }, icon("tower")),
         txt("La Torre", `Piso ${S.floor}${ti && ti.zone ? " · " + ti.zone.name : ""}${ti && ti.boss ? " · Jefe" : ""}`),
         h("span", { class: "pl-go" }, "Subir ›"), ...frame()),
+      h("button", { class: "plaque pl-tower pl-duel", id: "home-duel", onclick: () => go("online") },
+        h("span", { class: "pl-art", style: 'background-image:url("art/carga_portal.webp");filter:hue-rotate(-30deg) saturate(1.2)' }), h("span", { class: "pl-shade" }),
+        h("span", { class: "pl-emb" }, "⚔️"),
+        txt("Duelo con un amigo", "Crea una sala y pásale el código"),
+        h("span", { class: "pl-go" }, "Jugar ›"), ...frame()),
       h("button", { class: "plaque pl-packs", id: "home-packs", onclick: () => go("packs") },
         h("span", { class: "pl-art pl-packbg" }),
         h("img", { class: "pl-pk pk2", src: PACK_ART.epic, alt: "", draggable: "false" }),
@@ -2823,7 +2828,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (g.phase === "over") { G.mode = "over"; renderGame(); return showEnd(); }
     if (g.phase === "block" && g.active === 1) { G.mode = "block"; G.blocks = {}; }
     else G.mode = "main";
-    setTicker(); renderGame();
+    setTicker(); onlineMode(); renderGame();
     if (G.rivalStart != null && g.active === 0 && g.phase === "main") {
       const s = summarizeRival(G.rivalStart); G.rivalStart = null;
       if (s) showSummary(s);
@@ -3176,6 +3181,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function doPlay(iid, target) {
     G.mode = "main"; G.pending = null; G.sel.clear();
     haptic("light");
+    if (G.online) return onlineSendAct({ k: "play", iid, target });
     runBurst(() => E.play(G.g, 0, iid, target), { own: true });
   }
   function allyDetail(pi, a) {
@@ -3403,6 +3409,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const ids = [...G.sel], g = G.g;
     if (!ids.length) return;
     haptic("medium");
+    if (G.online) { G.mode = "main"; return onlineSendAct({ k: "attack", iids: ids }); }
     runBurst(() => {
       const r = E.attack(g, 0, ids);
       if (r.ok && g.phase === "block") { const bl = E.aiBlocks(g, 1); G.plan = buildPlan(g, 0, bl); E.block(g, 1, bl); }
@@ -3484,6 +3491,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   })();
   function endMyTurn() {
     const g = G.g;
+    if (G.online) { if (g.active !== 0 || g.phase !== "main") return; return onlineSendAct({ k: "end" }); }
     G.rivalStart = g.log.length;
     runBurst(() => { E.endTurn(g, 0); return E.aiTurn(g, 1); });
   }
@@ -3491,14 +3499,17 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     haptic("medium");
     const g = G.g, blocks = Object.assign({}, G.blocks);
     const plan = Object.assign({ begin: true }, buildPlan(g, 1, blocks));
+    if (G.online) { G.online.plan = plan; G.mode = "ai"; return onlineSendAct({ k: "block", blocks }); }
     runBurst(() => { E.block(g, 0, blocks); return E.aiFinish(g, 1); }, { plan });
   }
   function exitGame() {
     if (G.g.phase === "over") { leaveGame(); return; }
+    if (G.online) return confirmBox("¿Rendirte?", `Pierdes contra ${G.g.players[1].name}. La partida termina para los dos.`, "Rendirme", () => { netSend({ t: "act", a: { k: "give" } }); }, true);
     confirmBox("¿Abandonar la partida?", "Contará como derrota. No pierdes nada: puedes reintentar.", "Abandonar", leaveGame, true);
   }
   function leaveGame() {
-    const k = G && G.kind; G = null; UI.screen = k === "practice" ? "practice" : "tower"; closeModal(true);
+    const k = G && G.kind; if (k === "online") netForget();
+    G = null; UI.screen = k === "practice" ? "practice" : k === "online" ? "online" : "tower"; closeModal(true);
     const s = $("#summary"); if (s) s.remove(); const f = $("#fx"); if (f) f.replaceChildren();
     render();
   }
@@ -3561,6 +3572,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* ----- fin de la partida y premios ----- */
   function grantReward() {
     if (G.rewarded) return G.rewarded;
+    if (G.kind === "online") return (G.rewarded = { won: G.g.winner === 0, list: [`⚔️ ${G.g.winner === 0 ? "Le ganaste" : "Perdiste contra"} ${G.g.players[1].name}`], xp: null });
     const won = G.g.winner === 0, list = [];
     const xpEv = [];      // eventos de XP del pase
     if (G.kind === "tower") { xpEv.push([won ? "tower_win" : "tower_loss", G.floor]); if (won && G.info.boss) xpEv.push(["boss_win"]); }
@@ -3612,13 +3624,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function showEnd() {
     const g = G.g, rw = grantReward(), won = rw.won;
     const sm = $("#summary"); if (sm) sm.remove();
-    const again = () => { const k = G.kind, f = G.floor; ov.remove(); startGame(k, k === "tower" ? S.floor : f); };
+    const again = () => { const k = G.kind, f = G.floor; ov.remove(); if (k === "online") { leaveGame(); return; } startGame(k, k === "tower" ? S.floor : f); };
     const card = h("div", { class: "endcard" + (won ? "" : " lose"), id: "end-card" },
       h("div", { class: "big" }, won ? "🏆" : "💀"), h("h1", null, won ? "¡Victoria!" : "Derrota"),
       h("p", { class: "sub", style: "margin:0" }, g.endReason ? g.endReason.charAt(0).toUpperCase() + g.endReason.slice(1) + "." : ""),
       rw.list.length ? h("ul", null, rw.list.map(t => h("li", null, t))) : (won ? null : h("p", { class: "sub", style: "margin:12px 0" }, "No pasa nada. Ajusta tu mazo y vuelve a intentarlo.")),
       xpBlock(rw.xp),
-      h("button", { class: "btn gold", id: "btn-again", onclick: again }, won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
+      h("button", { class: "btn gold", id: "btn-again", onclick: again }, G.kind === "online" ? "⚔️ Otra sala" : won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
       h("button", { class: "btn ghost", id: "btn-leave", onclick: () => { ov.remove(); leaveGame(); } }, G.kind === "tower" ? "Volver a la Torre" : "Volver"),
       h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
     const ov = openOverlay(card); ov.dataset.sticky = "1";
@@ -3626,9 +3638,243 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return ov;
   }
 
+  /* =========================================================================================
+   * 1 vs 1 ONLINE · salas privadas con código (servidor: Cloudflare, carpeta servidor/)
+   * Los dos teléfonos y el servidor aplican las mismas jugadas en el mismo orden (E.applyAct).
+   * El servidor decide el orden y revisa cada jugada; el invitado ve la partida dada vuelta.
+   * ========================================================================================= */
+  const ONLINE_URL = "wss://mitos-sbt.sbtdevbot.workers.dev";
+  const SALA_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const salaLink = code => location.origin + location.pathname.replace(/index\.html$/, "") + "?sala=" + code;
+  const NET = { ws: null, code: null, create: false, tries: 0, want: false, queue: [], running: false, lobby: null, err: "" };
+  function netToken() {
+    if (!S.netToken) { const b = new Uint8Array(16); crypto.getRandomValues(b); S.netToken = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); save(); }
+    return S.netToken;
+  }
+  function newSalaCode() { const b = new Uint8Array(5); crypto.getRandomValues(b); return [...b].map(x => SALA_ABC[x % SALA_ABC.length]).join(""); }
+  function netSend(m) { if (NET.ws && NET.ws.readyState === 1) { NET.ws.send(JSON.stringify(m)); return true; } return false; }
+  function netOpen(code, create) {
+    netClose();
+    NET.code = code; NET.create = create; NET.want = true; NET.tries = 0; NET.err = "";
+    try { localStorage.setItem("mitos_sala", JSON.stringify({ code, t: Date.now() })); } catch (e) { }
+    netConnect();
+  }
+  function netConnect() {
+    if (!NET.want) return;
+    let ws;
+    try { ws = new WebSocket(ONLINE_URL + "/sala/" + NET.code); } catch (e) { NET.err = "No se pudo conectar."; return refreshLobby(); }
+    NET.ws = ws;
+    ws.onopen = () => {
+      NET.tries = 0;
+      const chk = deckCheck(); ensureSlots();
+      netSend({ t: "hello", create: NET.create, token: netToken(), name: S.player || "Jugador",
+        deck: chk.ok ? deckCards() : [], banner: (S.deckSlots[S.slot] || {}).banner || null });
+      clearInterval(NET.ping); NET.ping = setInterval(() => netSend({ t: "ping" }), 25000);
+    };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } netOnMsg(m); };
+    ws.onclose = () => {
+      clearInterval(NET.ping);
+      if (NET.ws !== ws || !NET.want) return;
+      NET.ws = null;
+      if (++NET.tries > 25) { NET.want = false; NET.err = "Se perdió la conexión con la sala."; if (G && G.online) toast(NET.err); return refreshLobby(); }
+      if (G && G.online) tickerSet("📶 Reconectando…");
+      setTimeout(netConnect, Math.min(8000, 600 * NET.tries));
+    };
+  }
+  function netClose() {
+    NET.want = false; clearInterval(NET.ping);
+    if (NET.ws) { const w = NET.ws; NET.ws = null; try { w.close(1000, "chao"); } catch (e) { } }
+    NET.queue = [];
+  }
+  function netForget() { netClose(); NET.lobby = null; try { localStorage.removeItem("mitos_sala"); } catch (e) { } }
+  function netOnMsg(m) {
+    if (m.t === "pong") return;
+    if (m.t === "err") {
+      if (m.code === "taken" && NET.create) return netOpen(newSalaCode(), true);   // código ocupado: otro
+      NET.want = false; NET.err = m.msg || "Error en la sala."; netClose();
+      if (G && G.online) { toast(NET.err); return; }
+      return refreshLobby();
+    }
+    if (m.t === "no") { if (G && G.online) { G.netWait = false; G.busy = false; toast(m.reason || "Jugada no válida"); setTicker(); renderGame(); } return; }
+    if (m.t === "gone") { if (G && G.online && m.p !== G.online.you) toast(`📶 ${G.g.players[1].name} se desconectó. Si no vuelve, pierde sus turnos.`); return; }
+    if (m.t === "back") { if (G && G.online && m.p !== G.online.you) toast(`✅ ${G.g.players[1].name} volvió`); return; }
+    NET.queue.push(m); netRun();
+  }
+  async function netRun() {             // las jugadas se muestran de a una, en orden
+    if (NET.running) return; NET.running = true;
+    try {
+      while (NET.queue.length) {
+        const m = NET.queue.shift();
+        if (m.t === "sync") netSync(m);
+        else if (m.t === "act") await netAct(m);
+      }
+    } catch (e) { console.error(e); netSend({ t: "sync" }); }
+    NET.running = false;
+  }
+  function onlineGame(st, you) {
+    return E.newGame(st.decks[0], st.decks[1], { seed: st.seed, first: st.first, names: st.names, banners: st.banners, ai: [false, false], swap: you === 1 });
+  }
+  function netSync(m) {
+    if (!m.start) { NET.lobby = { code: NET.code, you: m.you, names: m.names, deadline: m.deadline }; return refreshLobby(); }
+    if (G && G.online && G.online.code === NET.code && G.online.n === m.n && E.stateHash(G.g) === m.h) return;   // ya iba igual
+    const g = onlineGame(m.start, m.you);
+    for (const x of m.acts) E.applyAct(g, x.p, x.a);
+    const fresh = !(G && G.online && G.online.code === NET.code);
+    if (fresh) startOnlineGame(g, m); else { G.g = g; G.online.n = m.n; G.view = null; G.busy = false; G.netWait = false; onlineMode(); renderGame(); }
+  }
+  async function netAct(m) {
+    if (!G || !G.online) return;
+    const O = G.online;
+    if (m.n <= O.n) return;
+    if (m.n !== O.n + 1) { netSend({ t: "sync" }); return; }
+    const g = G.g, mine = m.p === O.you;
+    O.deadline = m.deadline; O.skew = m.now - Date.now();
+    if (m.a.k === "mull") {               // el cambio de mano se ve en su propia ventana, sin animación
+      const r = E.applyAct(g, m.p, m.a); O.n = m.n;
+      if (!r.ok || E.stateHash(g) !== m.h) return netSend({ t: "sync" });
+      if (O.mullUpd) O.mullUpd();
+      return;
+    }
+    const startRival = !mine && g.active === 1 && G.rivalStart == null;
+    if (startRival) G.rivalStart = g.log.length;
+    G.netWait = false;
+    let plan = null;           // el choque se anima con el plan de bloqueos, igual que contra la IA
+    if (m.a.k === "block" && g.phase === "block") {
+      const atkSide = g.active;
+      try { plan = mine && O.plan ? O.plan : Object.assign(atkSide === 1 ? { begin: true } : {}, buildPlan(g, atkSide, m.a.blocks || {})); } catch (e) { plan = null; }
+      O.plan = null;
+    }
+    await runBurst(() => E.applyAct(g, m.p, m.a), plan ? { own: mine, plan } : { own: mine });
+    O.n = m.n;
+    if (E.stateHash(g) !== m.h) { console.warn("partida distinta al servidor: pido la lista completa"); netSend({ t: "sync" }); }
+    if (m.auto && mine && m.a.k === "end") toast("⏳ Se te acabó el tiempo del turno");
+    if (m.auto && mine && m.a.k === "block") toast("⏳ Se acabó el tiempo: no bloqueaste");
+  }
+  /* modo de la mesa cuando no te toca a ti */
+  function onlineMode() {
+    if (!G || !G.online) return;
+    const g = G.g, rival = g.players[1].name;
+    if (g.phase === "over") return;
+    if (g.phase === "block" && g.active === 0) { G.mode = "ai"; tickerSet(`⏳ Esperando que ${rival} bloquee…`); }
+    else if (g.phase === "main" && g.active === 1) { G.mode = "ai"; tickerSet(`⏳ Turno de ${rival}…`); }
+  }
+  function onlineSendAct(a) {
+    if (!G || !G.online) return;
+    if (G.netWait) return toast("Espera: se está enviando tu jugada");
+    if (!netSend({ t: "act", a })) return toast("📶 Sin conexión con la sala. Reconectando…");
+    G.netWait = true; G.busy = true; G.own = true; renderGame();
+    clearTimeout(G.online.waitT);
+    G.online.waitT = setTimeout(() => { if (G && G.online && G.netWait) { G.netWait = false; G.busy = false; netSend({ t: "sync" }); renderGame(); } }, 12000);
+  }
+  function startOnlineGame(g, m) {
+    PROPST.n = {}; PROPST.seq = [];
+    VO_SAID.clear(); try { window.VFX && VFX.preload(); } catch (e) { }
+    const info = { boss: false, zone: { emoji: "⚔️", name: "Sala " + NET.code }, theme: null, aiLevel: 0, reward: null };
+    G = { g, kind: "online", floor: 0, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
+      spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false,
+      online: { code: NET.code, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now() } };
+    NET.lobby = null;
+    SFX.play("shuffle"); Fuse.start();
+    UI.screen = "game"; closeModal(true); render();
+    $("#fx") && $("#fx").replaceChildren();
+    renderGame();
+    const go2 = () => {
+      if (!G || !G.online) return;
+      if (g.phase === "over") { G.mode = "over"; renderGame(); return showEnd(); }
+      if (g.active === 0 && g.phase === "main") { setTicker(); banner("Tu turno"); }
+      else { banner("Turno de " + g.players[1].name); onlineMode(); }
+      if (g.phase === "block" && g.active === 1) { G.mode = "block"; G.blocks = {}; setTicker(); }
+      renderGame();
+    };
+    if (g.players.every(p => p.mulled)) return go2();
+    onlineMulligan(go2);
+  }
+  function onlineMulligan(next) {
+    const g = G.g, sel = new Set(), O = G.online;
+    let rowEl, btn, keep, note;
+    const me = () => g.players[0], rival = g.players[1];
+    const upd = () => {
+      const done = me().mulled;
+      btn.disabled = done || !sel.size; keep.disabled = done;
+      btn.textContent = done ? "Mano lista ✓" : sel.size ? `🔄 Cambiar ${sel.size} carta${sel.size > 1 ? "s" : ""}` : "Toca las que quieras cambiar";
+      keep.textContent = done ? `Esperando a ${rival.name}…` : "¡A jugar!";
+      note.textContent = rival.mulled ? `✅ ${rival.name} ya eligió su mano` : `⏳ ${rival.name} está eligiendo su mano`;
+    };
+    const row = () => h("div", { class: "mull-hand" }, me().hand.map(x => {
+      const el = h("div", { class: "mull-c", "data-iid": x.iid }, cardEl(x.card, { compact: true }), h("i", { class: "mull-x" }, "✖"));
+      el.addEventListener("click", () => { if (me().mulled) return; sel.has(x.iid) ? sel.delete(x.iid) : sel.add(x.iid); el.classList.toggle("out", sel.has(x.iid)); SFX.play("click"); upd(); });
+      return el;
+    }));
+    rowEl = row();
+    btn = h("button", { class: "btn ghost grow", id: "btn-mull", onclick: () => { if (sel.size && netSend({ t: "act", a: { k: "mull", iids: [...sel] } })) { btn.disabled = true; keep.disabled = true; } } }, "");
+    keep = h("button", { class: "btn gold grow", id: "btn-keep", onclick: () => { if (netSend({ t: "act", a: { k: "mull", iids: [] } })) { btn.disabled = true; keep.disabled = true; } } }, "");
+    note = h("p", { class: "sub", style: "margin:8px 0 0" }, "");
+    const ov = openOverlay(h("div", { class: "sheet center mull", "data-noicon": "" },
+      h("h3", null, "Tu mano inicial"), h("p", { class: "sub" }, `Contra ${rival.name}. Toca las cartas que no quieres y cámbialas, o juega con esta mano. Cada oro que cambies sale como otra carta.`), rowEl,
+      h("div", { class: "row", style: "gap:10px;margin-top:12px" }, btn, keep), note));
+    ov.dataset.sticky = "1";
+    upd();
+    O.mullUpd = () => {
+      if (!G || G.online !== O) return;
+      if (me().mulled) { sel.clear(); const nr = row(); rowEl.replaceWith(nr); rowEl = nr; SFX.play("shuffle"); }
+      upd();
+      if (g.players.every(p => p.mulled)) { O.mullUpd = null; ov.remove(); renderGame(); next(); }
+    };
+  }
+  function refreshLobby() { if (UI.screen === "online") render(); }
+
+  /* pantalla de la sala */
+  function screenOnline() {
+    const chk = deckCheck(), wrap = h("div", null, h("h1", { class: "title" }, "⚔️ Duelo con un amigo"));
+    if (ONLINE_URL.includes("REEMPLAZAR")) { wrap.append(h("div", { class: "panel" }, "El servidor de salas todavía no está listo.")); return wrap; }
+    const L = NET.lobby;
+    if (L && NET.want) {           // sala creada, esperando al amigo
+      const link = salaLink(L.code);
+      const share = async () => {
+        const txt = `¡Te reto en Mitos SBT! Entra a mi sala con el código ${L.code}`;
+        try { if (navigator.share) { await navigator.share({ title: "Mitos SBT · Duelo", text: txt, url: link }); return; } } catch (e) { return; }
+        location.href = "https://wa.me/?text=" + encodeURIComponent(txt + " " + link);
+      };
+      const copy = async () => { try { await navigator.clipboard.writeText(link); toast("Link copiado"); } catch (e) { toast("Código: " + L.code); } };
+      wrap.append(h("div", { class: "panel center sala-box" },
+        h("p", { style: "margin:0" }, "Pásale este código a tu amigo"),
+        h("div", { class: "sala-code", id: "sala-code", style: "font-family:Cinzel,serif;font-size:46px;letter-spacing:10px;color:var(--gold);margin:10px 0;user-select:all" }, L.code),
+        h("div", { class: "row", style: "gap:10px;justify-content:center;margin-top:10px" },
+          h("button", { class: "btn gold grow", id: "btn-share", onclick: share }, "📤 Compartir"),
+          h("button", { class: "btn ghost", onclick: copy }, "🔗 Copiar link")),
+        h("p", { class: "muted", style: "margin:14px 0 0" }, h("span", { class: "sala-dots" }, "⏳"), " Esperando a que entre tu amigo…"),
+        h("p", { class: "muted", style: "font-size:12px" }, "La sala se cierra sola si nadie entra en 15 minutos.")),
+        h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { netForget(); render(); } }, "Cancelar sala"));
+      return wrap;
+    }
+    if (!chk.ok) {
+      wrap.append(h("div", { class: "panel" }, h("p", null, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
+        h("button", { class: "btn gold block", onclick: () => go("deck") }, "Arreglar mazo")));
+      return wrap;
+    }
+    if (NET.err) wrap.append(h("div", { class: "err", style: "margin-bottom:10px" }, "⚠️ " + NET.err));
+    wrap.append(h("p", { class: "sub" }, "Crea una sala, pásale el código a un amigo y jueguen con sus mazos. No da premios: es para medirse."));
+    const inp = h("input", { class: "cf-q sala-inp", id: "sala-inp", placeholder: "CÓDIGO", maxlength: "5", autocapitalize: "characters", autocomplete: "off", value: UI.salaJoin || "",
+      style: "text-align:center;font-size:26px;letter-spacing:6px;text-transform:uppercase;width:100%" });
+    inp.addEventListener("input", () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); });
+    const join = () => {
+      const c = inp.value.toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{5}$/.test(c)) return toast("El código tiene 5 letras y números");
+      UI.salaJoin = ""; NET.lobby = null; netOpen(c, false); toast("Entrando a la sala " + c + "…");
+    };
+    wrap.append(
+      h("button", { class: "btn gold block", id: "btn-sala-new", style: "min-height:58px;font-size:18px", onclick: () => { NET.lobby = null; netOpen(newSalaCode(), true); toast("Creando sala…"); } }, "➕ Crear sala"),
+      h("div", { class: "panel center", style: "margin-top:14px" }, h("p", { style: "margin:0 0 8px" }, "¿Te pasaron un código?"), inp,
+        h("button", { class: "btn ghost block", id: "btn-sala-join", style: "margin-top:10px", onclick: join }, "Entrar a la sala")));
+    let saved = null; try { saved = JSON.parse(localStorage.getItem("mitos_sala") || "null"); } catch (e) { }
+    if (saved && Date.now() - saved.t < 2 * 3600e3 && !NET.want)
+      wrap.append(h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => netOpen(saved.code, false) }, `↩️ Volver a la sala ${saved.code}`));
+    return wrap;
+  }
+
   /* ----- modo pruebas dentro de la partida ----- */
   function openGameAdmin() {
-    if (!S.admin || !G) return;
+    if (!S.admin || !G || G.online) return;
     const g = G.g, ov = openOverlay(null, "bottom");
     const btn = (label, fn) => h("button", { class: "btn ghost block", style: "margin:6px 0", onclick: () => { fn(); } }, label);
     const guard = fn => () => { if (G.busy) return toast("Espera a que termine la animación"); ov.remove(); fn(); };
@@ -3644,7 +3890,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ---------------------------------------------------------------- arranque */
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
-    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin, mesas: screenMesas };
+    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin, mesas: screenMesas, online: screenOnline };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -3676,6 +3922,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   })();
   if (!S.welcomed) UI.screen = "welcome";
   if (S.welcomed && !S.deck.length && Object.keys(S.allies).length) autoBuild();
+  try {      // link de invitación: ?sala=CODIGO abre la sala con el código puesto
+    const q = new URLSearchParams(location.search).get("sala");
+    if (q && /^[A-Za-z0-9]{5}$/.test(q)) { UI.salaJoin = q.toUpperCase(); if (S.welcomed) UI.screen = "online"; history.replaceState(null, "", location.pathname); }
+  } catch (e) { }
   if (S.welcomed && !S.gift38) {      // v38: el sobre de bienvenida ahora trae 3 objetos más; se los damos a quienes ya jugaban
     S.objects[112] = (S.objects[112] || 0) + 2; S.objects[102] = (S.objects[102] || 0) + 1; S.gift38 = true; save();
     const room = deckRoom();

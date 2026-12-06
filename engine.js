@@ -154,6 +154,12 @@
       }
     }
     startTurn(g, true);
+    // 1 vs 1 online: la partida se arma siempre en el mismo orden (anfitrión = 0) y el invitado la da vuelta
+    // para verse abajo. Desde aquí el azar solo se usa en el cambio de mano, que va en el orden del servidor.
+    if (opts.swap) {
+      g.players.reverse(); g.active = 1 - g.active; g.swap = true;
+      for (const e of g.log) if (e.who != null) e.who = 1 - e.who;
+    }
     return g;
   }
 
@@ -526,7 +532,7 @@
           if (p.cem[i].card.type === "aliado") { const x = p.cem.splice(i, 1)[0]; p.hand.push(x); log(g, `🕯️ ${x.card.name} vuelve a la mano`, pi); break; }
         }
       } else if (c.effect === "tormenta") {
-        for (const side of [0, 1]) for (const a of g.players[side].allies.slice()) if (strength(g, side, a) <= 2) destroyAlly(g, side, a);
+        for (const side of (g.swap ? [1, 0] : [0, 1])) for (const a of g.players[side].allies.slice()) if (strength(g, side, a) <= 2) destroyAlly(g, side, a);
       }
       p.cem.push(inst);
     }
@@ -614,6 +620,36 @@
     g.active = other(pi);
     startTurn(g);
     return { ok: true };
+  }
+
+  // ---------------- 1 vs 1 online ----------------
+  /* Aplica una acción que llegó del servidor. cpi = jugador en el orden del servidor (0 anfitrión, 1 invitado).
+     a.k: "mull" {iids} · "play" {iid, target} · "attack" {iids} · "block" {blocks} · "end" · "give" (se rinde) */
+  function applyAct(g, cpi, a) {
+    const pi = g.swap ? 1 - cpi : cpi, p = g.players[pi];
+    if (!a || !p || g.phase === "over") return { ok: false, reason: "La partida terminó." };
+    switch (a.k) {
+      case "mull":
+        if (p.mulled) return { ok: false, reason: "Ya cambiaste tu mano." };
+        if (Array.isArray(a.iids) && a.iids.length) return mulligan(g, pi, a.iids.map(Number));
+        p.mulled = true; return { ok: true };
+      case "play": return play(g, pi, Number(a.iid), a.target == null ? null : Number(a.target));
+      case "attack": if (g.active !== pi || g.phase !== "main") return { ok: false, reason: "No es tu turno." };
+        return attack(g, pi, (a.iids || []).map(Number));
+      case "block": { const b = {}; for (const [k, v] of Object.entries(a.blocks || {})) b[Number(k)] = Number(v); return block(g, pi, b); }
+      case "end": return endTurn(g, pi);
+      case "give": lose(g, pi, a.why === "idle" ? `${p.name} abandonó la partida (3 turnos sin jugar)` : `${p.name} se rinde`); return { ok: true };
+    }
+    return { ok: false, reason: "Acción desconocida." };
+  }
+  /* Huella del estado (en el orden del servidor) para revisar que los dos teléfonos van iguales. */
+  function stateHash(g) {
+    const ps = g.swap ? [g.players[1], g.players[0]] : g.players, ids = l => l.map(x => x.iid).join(".");
+    const act = g.swap ? 1 - g.active : g.active;
+    let t = [g.turn, act, g.phase, g.winner == null ? "" : (g.swap ? 1 - g.winner : g.winner)].join("|");
+    for (const p of ps) t += "#" + [ids(p.castle), ids(p.hand), ids(p.cem), ids(p.reserve), p.allies.map(a => a.inst.iid + (a.sick ? "s" : "") + ":" + ids(a.weapons || [])).join(","), ids(p.totems.map(x => x.inst || x)), p.goldUsed].join("/");
+    let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
   }
 
   // ---------------- IA del rival ----------------
@@ -858,7 +894,7 @@
     mulberry32, shuffle, validateDeck, autoDeck, newGame, gold, strength, unblockable, hasBrotherhood,
     breakdown, wouldGetBonus, costOf, summonDiscount, SUMMON_MAX, archCount, archOn, ARCH_MIN, _destroyAlly: destroyAlly, mulligan, bannerOptions, bannerInfo, BANNER_MIN, themesOf, themeList, clanMates, towerInfoTheme: f => towerInfo(f).theme, franchiseOn, franchiseCount, formationOn, hasGold, MAX_SPECIAL_GOLD, FRANCHISE_MIN,
     identityOn, hextechOn, multiverseOn, activeSynergies, IDENT_MIN,
-    canPlay, play, readyAttackers, attack, block, endTurn, aiTurn, aiFinish, aiBlocks,
+    canPlay, play, readyAttackers, attack, block, endTurn, aiTurn, aiFinish, aiBlocks, applyAct, stateHash,
     towerInfo, towerDeck, TOWER_ZONES, BOSS_EVERY, PACK_EVERY, PACKS, packSlots, STARTER_OBJECTS, STARTER_ALLIES,
     PASS_LEVELS, PASS_XP, PASS_PREMIUM_PRICE, PASS_XP_GAIN, seasonId, seasonInfo, passReward, passAddXp, passLevel,
   };
