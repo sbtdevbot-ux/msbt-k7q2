@@ -37,13 +37,12 @@
 
   function fromHp(row) {
     const [id, name, group, crest, book, tier, value, role, student, art] = row;
-    // art = "usuario/id" de DeviantArt: la app pide la imagen a DeviantArt (v43) y mientras tanto se ve el escudo de la casa
-    const artist = art ? art.split("/")[0] : "";
+    // v44: cada carta trae su dibujo de fan (DeviantArt) copiado en art/hpc_<n>.jpg; art = artista
     const a = C.makeAlly({ id, name, source: "hp", race: "hp:" + group, raceLabel: group, tier, value, role,
-      image: "art/hp_" + crest + ".svg",
-      credit: art ? `Arte: ${artist} · DeviantArt` : "Escudo propio de Mitos SBT",
+      image: "art/hpc_" + (id - 6000000) + ".jpg",
+      credit: art ? `Arte: ${art} · DeviantArt` : "Arte de fans · DeviantArt",
       extra: "Harry Potter · " + group + " · " + book + (student ? " · alumno de Hogwarts" : "") });
-    a.shield = a.image; if (art) a.devart = art;
+    a.shield = "art/hp_" + crest + ".svg";
     return a;
   }
 
