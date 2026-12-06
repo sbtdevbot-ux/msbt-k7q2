@@ -1,4 +1,4 @@
-/* Mitos SBT · servidor 1 vs 1 · generado juntando cards.js + engine.js + servidor/sala.js. No editar a mano: editar las partes y volver a juntar. */
+/* Mitos SBT · servidor 1 vs 1 · generado por juntar.py (cards.js + engine.js + sala.js). No editar a mano. */
 /* Mitos SBT · catálogo de cartas.
  * Aliados: personajes de anime (AniList), skins de LoL (Riot) y cartas del Cosmere (Coppermind),
  * igual que el bot de Discord. Se convierten a carta de juego con makeAlly().
@@ -217,8 +217,7 @@
 
   const api = { RARITIES, TIERS, ROLES, ABILITIES, SOURCES, OBJECTS, WEAPON, ORO, TYPE_LABEL, LEGAL, FRANCHISE, SYNERGY_TEXT, IDENTITIES,
                 ARCHETYPES, archetypesOf, METALS, ALLOMANCY, metalOf, FERUCHEMY, FERU_TEXT, makeAlly, hash };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.SBT_CARDS = api;
+  root.SBT_CARDS = api;
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* Mitos SBT · motor de reglas (estilo Mitos y Leyendas, simplificado). Sin interfaz: se puede
@@ -237,7 +236,7 @@
  *  - Hermandad: +1 si tienes otro aliado del mismo anime / región / mundo.
  */
 (function (root) {
-  const C = root.SBT_CARDS || (typeof require !== "undefined" ? require("./cards.js") : null);
+  const C = root.SBT_CARDS || null;
 
   const DECK_SIZE = 40, MAX_NON_GOLD = 24, MIN_ALLIES = 8, MAX_OBJ_COPIES = 3, MAX_SPECIAL_GOLD = 8;
   const OPEN_GOLD = 1, SECOND_BONUS = 0, SECOND_DRAW = 0, LUCKY_COIN = 1, LUCK_LAST = 2, SECOND_HAND = 0;      // quien juega segundo: Moneda de la suerte, +1 oro solo en su primer turno (LUCK_LAST)
@@ -1121,8 +1120,7 @@
     towerInfo, towerDeck, TOWER_ZONES, BOSS_EVERY, PACK_EVERY, PACKS, packSlots, STARTER_OBJECTS, STARTER_ALLIES,
     PASS_LEVELS, PASS_XP, PASS_PREMIUM_PRICE, PASS_XP_GAIN, seasonId, seasonInfo, passReward, passAddXp, passLevel,
   };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.SBT_ENGINE = api;
+  root.SBT_ENGINE = api;
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* ============================================================================================
