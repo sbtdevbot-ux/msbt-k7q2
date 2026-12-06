@@ -1225,7 +1225,8 @@ async function arte(link, ctx) {
     const r = await fetch("https://backend.deviantart.com/oembed?format=json&url=" + encodeURIComponent(link), { headers: { "User-Agent": "MitosSBT/1.0 (juego de fans)" } });
     const j = r.ok ? await r.json() : null;
     const img = j && (j.url || j.thumbnail_url);
-    if (!img || j.safety === "adult" || !/^https:\/\/[a-z0-9.-]+\.(wixmp\.com|deviantart\.net)\//.test(img)) res = new Response("Sin imagen", { status: 404, headers: { "Cache-Control": "public, max-age=3600" } });
+    if (!img || j.safety === "adult" || !/^https:\/\/[a-z0-9.-]+\.(wixmp\.com|deviantart\.net)\//.test(img))
+      return new Response("Sin imagen (DeviantArt respondió " + r.status + (j ? ", " + (j.safety || "") + ", " + String(img).slice(0, 40) : "") + ")", { status: 404, headers: { "Cache-Control": "no-store" } });
     else res = new Response(null, { status: 302, headers: { Location: img, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
   } catch (e) { return new Response("DeviantArt no respondió", { status: 502 }); }
   ctx && ctx.waitUntil(cache.put(key, res.clone()));
