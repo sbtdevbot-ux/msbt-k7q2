@@ -146,7 +146,7 @@
   }
   let S = load();
   const totalPacks = () => S.packs.normal + S.packs.epico + (S.packs.legendario || 0);
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar tu progreso"); } }
+  function save(noCloud) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar tu progreso"); } if (!noCloud && typeof cloudSoon === "function") cloudSoon(); }
 
   /* ---------------------------------------------------------------- pase de batalla (estado) */
   function ensurePass() {
@@ -439,8 +439,18 @@
         h("button", { class: "btn grow " + (danger ? "red" : "gold"), onclick: () => { ov.remove(); onOk(); } }, okLabel))));
   }
   /* Detalle de carta: grande, con texto, habilidades y crédito. actions: [{label, cls, disabled, reason, onClick}] */
+  function howToGet(card) {        // v47: para las cartas del álbum que todavía no tienes
+    if (card.type === "aliado") {
+      if (S.allies[card.id]) return null;
+      const W = t => Object.entries(E.PACKS).filter(([, P]) => P.weights[t]).map(([, P]) => `${P.name} (${P.weights[t]}%)`).join(", ");
+      return `🔒 Todavía no la tienes. Sale en: ${W(card.tier)}. También en los sobres de la Torre.`;
+    }
+    if (card.type === "oro" || (S.objects[card.id] || 0) > 0) return null;
+    return "🔒 Todavía no la tienes. Sale como objeto en los sobres (los épicos y legendarios traen los más raros).";
+  }
   function openCard(card, o = {}) {
     const d = h("div", { class: "desc" });
+    { const how = howToGet(card); if (how) d.append(h("div", { class: "ab how" }, how)); }
     if (card.type === "aliado") {
       d.append(h("div", null, h("b", null, card.name), " · ", C.RARITIES[card.tier].emoji, " ", C.RARITIES[card.tier].name,
         " · ", C.ROLES[card.role].emoji, " ", C.ROLES[card.role].name));
@@ -666,6 +676,8 @@
           h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Los campeones de LoL hablan al bajar (español latino)")),
           h("button", { class: "chip" + (S.voices === false ? "" : " on"), id: "home-voices", onclick: () => { S.voices = S.voices === false; save(); render(); } }, S.voices === false ? "Sin voces" : "🗣️ Voces")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Respaldo en la nube", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.cloud ? "Código " + S.cloud.code + (S.cloud.t ? " · guardado " + new Date(S.cloud.t).toLocaleDateString("es-CL") : "") : "Para no perder tu colección si cambias de teléfono")),
+          h("button", { class: "chip" + (S.cloud ? " on" : ""), id: "home-cloud", onclick: () => cloudSheet() }, "☁️ Respaldo")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Mecha de turno", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "75 s por turno; arde en los últimos 20 s")),
           h("button", { class: "chip" + (S.timer === false ? "" : " on"), id: "home-timer", onclick: () => { S.timer = S.timer === false; save(); render(); } }, S.timer === false ? "Sin mecha" : [icon("clock"), " Mecha"])),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Vibración", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, navigator.vibrate ? "Al rasgar sobres y en el combate" : "Puede no funcionar en todos los iPhone")),
@@ -1183,6 +1195,68 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("div", { class: "chips" }, ...C.TIERS.map(t => mk(`${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`, "tier", t, "t-" + t))),
       withType ? h("div", { class: "chips" }, ...Object.entries({ aliado: "Aliados", talisman: "Talismanes", arma: "Armas", totem: "Tótems", oro: "Oros" }).map(([t, l]) => mk(l, "type", t))) : null);
   }
+  /* v47: respaldo en la nube con un código (sin cuentas ni permisos). El servidor guarda la partida completa bajo ese código. */
+  const CLOUD_URL = "https://mitos-sbt.sbtdevbot.workers.dev/respaldo";
+  function cloudData() { const o = Object.assign({}, S); delete o.netToken; delete o.cloud; return JSON.stringify(o); }
+  async function cloudPush(quiet) {
+    try {
+      const r = await fetch(S.cloud ? CLOUD_URL + "/" + S.cloud.code : CLOUD_URL, { method: S.cloud ? "PUT" : "POST", headers: { "content-type": "application/json" }, body: cloudData() });
+      const j = await r.json(); if (!j.ok) throw new Error(j.msg || "error");
+      S.cloud = { code: j.code, t: j.t }; save(true); if (!quiet) toast("☁️ Respaldo guardado"); return true;
+    } catch (e) { if (!quiet) toast("No se pudo guardar el respaldo (¿sin internet?)"); return false; }
+  }
+  var cloudTimer = 0;
+  function cloudSoon() { if (!S.cloud) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush(true), 30000); }
+  async function cloudRestore(code) {
+    code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!/^[A-Z2-9]{12}$/.test(code)) return toast("El código tiene 12 letras y números");
+    try {
+      const j = await (await fetch(CLOUD_URL + "/" + code)).json();
+      if (!j.ok) return toast(j.msg || "No hay respaldo con ese código");
+      const o = JSON.parse(j.data); o.cloud = { code, t: j.t }; if (S.netToken) o.netToken = S.netToken;
+      localStorage.setItem(KEY, JSON.stringify(o)); toast("✅ Colección recuperada"); setTimeout(() => location.reload(), 700);
+    } catch (e) { toast("No se pudo recuperar (¿sin internet?)"); }
+  }
+  function cloudSheet() {
+    const inp = h("input", { class: "cf-q", placeholder: "Código de 12 letras", maxlength: 14, autocomplete: "off", style: "text-transform:uppercase" });
+    const body = h("div", { class: "sheet" }, h("h3", null, "☁️ Respaldo en la nube"),
+      h("p", { class: "sub" }, "No necesita cuentas ni permisos: tu colección se guarda con un código secreto. Anótalo; con él la recuperas en otro teléfono. No lo compartas."),
+      S.cloud ? h("div", { class: "cloud-code" }, S.cloud.code) : null,
+      h("button", { class: "btn gold block", onclick: async e => { e.currentTarget.disabled = true; await cloudPush(); closeModal(); cloudSheet(); render(); } }, S.cloud ? "Guardar ahora" : "Crear mi código de respaldo"),
+      S.cloud ? h("button", { class: "btn ghost block", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(S.cloud.code).then(() => toast("Código copiado")); } }, "Copiar código") : null,
+      h("h4", { style: "margin:16px 0 6px" }, "Recuperar en este teléfono"),
+      h("p", { class: "sub", style: "margin:0 0 6px" }, "Reemplaza la colección de este teléfono por la del código."),
+      inp, h("button", { class: "btn ghost block", style: "margin-top:8px", onclick: () => { if (confirmCloud()) cloudRestore(inp.value); } }, "Recuperar"),
+      h("button", { class: "btn ghost block", onclick: () => closeModal() }, "Cerrar"));
+    function confirmCloud() { return !Object.keys(S.allies).length || window.__cloudOk || (window.__cloudOk = true, toast("Toca Recuperar otra vez para confirmar: se reemplaza tu colección actual"), false); }
+    return openOverlay(body);
+  }
+  /* v47: logros de colección: completar un grupo (casa de Hogwarts, región de LoL, mundo del Cosmere) da puntos y un título */
+  function collSets() {
+    const G2 = {};
+    for (const c of Object.values(K.byId)) { const k = c.source + ":" + c.raceLabel; (G2[k] = G2[k] || { k, src: c.source, name: c.raceLabel, cards: [] }).cards.push(c); }
+    const got = S.achv || {};
+    return Object.values(G2).filter(x => x.cards.length >= 3).map(x => {
+      const have = x.cards.filter(c => S.allies[c.id]).length, n = x.cards.length;
+      return Object.assign(x, { have, n, done: have >= n, got: !!got[x.k], pts: Math.min(3000, 100 + n * 40), title: "Coleccionista de " + x.name });
+    }).sort((a, b) => (b.done && !b.got) - (a.done && !a.got) || b.have / b.n - a.have / a.n || a.n - b.n);
+  }
+  function setsSheet() {
+    const list = collSets();
+    const row = x => h("div", { class: "set-row" + (x.got ? " got" : "") },
+      h("div", { class: "grow" }, h("b", null, `${(C.SOURCES[x.src] || {}).emoji || ""} ${x.name}`),
+        h("div", { class: "bar" }, h("i", { style: `width:${Math.round(100 * x.have / x.n)}%` })),
+        h("small", null, x.got ? `✓ Reclamado · título “${x.title}”` : `${x.have}/${x.n} cartas · premio ${fmt(x.pts)} SBT points + título`)),
+      x.done && !x.got ? h("button", { class: "btn gold sm", onclick: () => {
+        S.achv = S.achv || {}; S.achv[x.k] = 1; S.points += x.pts; S.titles = S.titles || [];
+        if (!S.titles.includes(x.title)) S.titles.push(x.title);
+        save(); SFX.play("coins"); toast(`🏅 ${x.name} completa: +${fmt(x.pts)} SBT points`); closeModal(); setsSheet(); render(); } }, "Reclamar") : null);
+    const ov = openOverlay(h("div", { class: "sheet sets" }, h("h3", null, "🏅 Colecciones"),
+      h("p", { class: "sub" }, "Completa un grupo (una casa, región o mundo) y gana puntos y un título."),
+      h("div", { class: "set-list" }, list.slice(0, 80).map(row)),
+      h("button", { class: "btn ghost block", onclick: () => closeModal() }, "Cerrar")));
+    return ov;
+  }
   function screenCollection() {
     const f = UI.f, wrap = h("div", { class: "coll" }), body = h("div");
     const total = ownedList({}, false).length;
@@ -1236,7 +1310,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         pager());
     }
     sync();
-    wrap.append(h("h1", { class: "title" }, "🃏 Colección"), bar, body);
+    const sets = collSets(), ready = sets.filter(x => x.done && !x.got).length;
+    const setsBtn = h("button", { class: "btn ghost block coll-sets", onclick: () => setsSheet() },
+      `🏅 Colecciones · ${sets.filter(x => x.got).length}/${sets.length}`, ready ? h("span", { class: "dot" }, ` ${ready} por reclamar`) : null);
+    wrap.append(h("h1", { class: "title" }, "🃏 Colección"), setsBtn, bar, body);
     draw();
     return wrap;
   }
@@ -1857,7 +1934,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -3703,7 +3780,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("p", { class: "sub", style: "margin:0" }, g.endReason ? g.endReason.charAt(0).toUpperCase() + g.endReason.slice(1) + "." : ""),
       rw.list.length ? h("ul", null, rw.list.map(t => h("li", null, t))) : (won ? null : h("p", { class: "sub", style: "margin:12px 0" }, "No pasa nada. Ajusta tu mazo y vuelve a intentarlo.")),
       xpBlock(rw.xp),
-      h("button", { class: "btn gold", id: "btn-again", onclick: again }, G.kind === "online" ? "⚔️ Otra sala" : won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
+      G.kind === "online" ? h("button", { class: "btn gold", id: "btn-rematch", onclick: e => {      // v47: revancha en la misma sala
+        if (!netSend({ t: "rematch" })) return toast("📶 Sin conexión con la sala");
+        e.currentTarget.disabled = true; e.currentTarget.textContent = G.online.remRival ? "🔁 ¡Empezando!" : "⏳ Esperando a tu rival…"; } }, G.online && G.online.remRival ? "🔁 Aceptar revancha" : "🔁 Revancha") : null,
+      h("button", { class: G.kind === "online" ? "btn ghost" : "btn gold", id: "btn-again", onclick: again }, G.kind === "online" ? "⚔️ Otra sala" : won && G.kind === "tower" ? "⚔️ Siguiente piso" : won ? "Jugar otra vez" : "Reintentar"),
       h("button", { class: "btn ghost", id: "btn-leave", onclick: () => { ov.remove(); leaveGame(); } }, G.kind === "tower" ? "Volver a la Torre" : "Volver"),
       h("button", { class: "btn ghost sm", onclick: () => { ov.style.display = "none"; toast("Toca ✕ para salir"); } }, "Ver la mesa"));
     const ov = openOverlay(card); ov.dataset.sticky = "1";
@@ -3771,6 +3851,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (m.t === "no") { if (G && G.online) { G.online.pend = []; toast(m.reason || "Jugada no válida"); netSend({ t: "sync" }); } return; }
     if (m.t === "gone") { if (G && G.online && m.p !== G.online.you) toast(`📶 ${G.g.players[1].name} se desconectó. Si no vuelve, pierde sus turnos.`); return; }
     if (m.t === "back") { if (G && G.online && m.p !== G.online.you) toast(`✅ ${G.g.players[1].name} volvió`); return; }
+    if (m.t === "rem") {           // v47: alguien pidió revancha
+      if (G && G.online && m.p !== G.online.you) { G.online.remRival = true; toast(`🔁 ${G.g.players[1].name} quiere la revancha`); const b = $("#btn-rematch"); if (b && !b.disabled) b.textContent = "🔁 Aceptar revancha"; }
+      return;
+    }
     NET.queue.push(m); netRun();
   }
   async function netRun() {             // las jugadas se muestran de a una, en orden
@@ -3789,10 +3873,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function netSync(m) {
     if (!m.start) { NET.lobby = { code: NET.code, you: m.you, names: m.names, deadline: m.deadline }; return refreshLobby(); }
-    if (G && G.online && G.online.code === NET.code && G.online.n === m.n && E.stateHash(G.g) === m.h) return;   // ya iba igual
+    if (G && G.online && G.online.code === NET.code && G.online.seed === m.start.seed && G.online.n === m.n && E.stateHash(G.g) === m.h) return;   // ya iba igual
     const g = onlineGame(m.start, m.you);
     for (const x of m.acts) E.applyAct(g, x.p, x.a);
-    const fresh = !(G && G.online && G.online.code === NET.code);
+    const fresh = !(G && G.online && G.online.code === NET.code && G.online.seed === m.start.seed);   // otra semilla = revancha
     if (fresh) startOnlineGame(g, m); else { G.g = g; G.online.n = m.n; G.online.pend = []; G.view = null; G.busy = false; G.mode = "main"; setTicker(); onlineMode(); renderGame(); }
   }
   async function netAct(m) {
@@ -3854,7 +3938,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const info = { boss: false, zone: { emoji: "⚔️", name: "Sala " + NET.code }, theme: null, aiLevel: 0, reward: null };
     G = { g, kind: "online", floor: 0, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false,
-      online: { code: NET.code, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now(), pend: [] } };
+      online: { code: NET.code, seed: m.start && m.start.seed, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now(), pend: [] } };
     NET.lobby = null;
     SFX.play("shuffle"); Fuse.start();
     UI.screen = "game"; closeModal(true); render();
