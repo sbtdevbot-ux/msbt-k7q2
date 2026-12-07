@@ -1435,3 +1435,8 @@ html.fondo-suave .game.mesa-sakura::before { background: linear-gradient(#000000
 /* hechizos y avisos sin halo dorado (se veía "de IA") */
 .fxe.spellbig { filter: drop-shadow(0 14px 22px #000c); }
 .fxe.flash .fe { filter: drop-shadow(0 4px 10px #000c); font-size: 72px; }
+
+/* v46: álbum de la colección */
+.grid .card.missing { filter: grayscale(1) brightness(.55) contrast(.9); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 4px; font-size: 13px; color: var(--muted, #b9b0d0); }
+.pager .btn[disabled] { opacity: .35; pointer-events: none; }

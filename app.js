@@ -14,7 +14,7 @@
   const ICONS = { sword: "⚔️", shield: "🛡️", gold: "🪙", star: "⭐", castle: "🏰", grave: "🪦", tower: "🗼", pack: "🎁", home: "🏠", cards: "🃏", tools: "🛠️",
     practice: "🎯", crown: "👑", gem: "💎", lock: "🔒", check: "✓", spell: "📜", totem: "🚩", weapon: "🗡️", clock: "⏳", trophy: "🏆", skull: "💀", fire: "🔥", sparkle: "✨", pass: "🎖️", book: "📖",
     heal: "💚", ghost: "👻", hands: "🤝", sleep: "💤", sound: "🔊", mute: "🔇", clash: "💥", magic: "🔮", laurel: "🌿", rank: "🥇", random: "🎲" };
-  const ICON_FILES = new Set(["book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_hp", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
+  const ICON_FILES = new Set(["e_lion", "e_snake", "e_eagle", "e_badger", "e_moon", "e_bolt", "e_dragon", "e_ice", "e_mecha", "e_grad", "e_axe", "e_leaf", "e_cog", "e_sun", "e_shoot", "e_portal", "e_pirate", "e_mush", "e_laurel", "e_metal", "e_rainbow", "e_storm", "book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_hp", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
   function icon(name, cls) {
     if (ICON_FILES.has(name)) return h("span", { class: "ico svg " + (cls || ""), "data-ic": name, style: `-webkit-mask-image:url(icons/ui/${name}.svg);mask-image:url(icons/ui/${name}.svg)` });
     return h("span", { class: "ico " + (cls || "") }, ICONS[name] || name);
@@ -23,7 +23,11 @@
   /* Convierte los emojis sueltos de la interfaz en íconos SVG (no toca las cartas ni el arte). */
   const EMO2ICON = { "⚔️": "sword", "⚔": "sword", "🛡️": "shield", "🛡": "shield", "🪙": "gold", "⭐": "star", "🏰": "castle", "🪦": "grave", "🗼": "tower", "🎁": "pack", "🏠": "home", "🃏": "cards", "🛠️": "tools", "🛠": "tools",
     "🎯": "practice", "👑": "crown", "💎": "gem", "🔒": "lock", "🚩": "totem", "🗡️": "weapon", "🗡": "weapon", "⏳": "clock", "🏆": "trophy", "💀": "skull", "🔥": "fire", "✨": "sparkle", "🎖️": "pass", "🎖": "pass", "📖": "book",
-    "💚": "heal", "👻": "ghost", "🤝": "hands", "💤": "sleep", "🔊": "sound", "🔇": "mute", "💥": "clash", "📜": "spell" };
+    "💚": "heal", "👻": "ghost", "🤝": "hands", "💤": "sleep", "🔊": "sound", "🔇": "mute", "💥": "clash", "📜": "spell",
+    // v46: Estandartes y arquetipos con íconos dibujados (game-icons.net) en vez de emojis
+    "🦁": "e_lion", "🐍": "e_snake", "🦅": "e_eagle", "🦡": "e_badger", "🌑": "e_moon", "⚡": "e_bolt", "🐉": "e_dragon", "❄️": "e_ice", "❄": "e_ice",
+    "🤖": "e_mecha", "🎓": "e_grad", "🪓": "e_axe", "🍃": "e_leaf", "⚙️": "e_cog", "⚙": "e_cog", "☀️": "e_sun", "☀": "e_sun", "🌠": "e_shoot",
+    "🕳️": "e_portal", "🕳": "e_portal", "🏴‍☠️": "e_pirate", "🍄": "e_mush", "🌿": "e_laurel", "🔩": "e_metal", "🌈": "e_rainbow" };
   const EMO_RE = new RegExp(Object.keys(EMO2ICON).sort((a, b) => b.length - a.length).join("|"), "g");
   const EMO_SKIP = ".card, .mini, .coin, .pm, .pfly, .ico, .fe, input, textarea, script, style, [data-noicon], .pk-in, .tear-hint";
   function iconify(root) {
@@ -253,6 +257,10 @@
       const left = n - (inDeck[oKey(id)] || 0);
       if (left > 0 || (!excludeDeck && n > 0)) list.push({ card: c, count: excludeDeck ? left : n });
     }
+    if (f.miss) {      // v46: álbum: también las que no tienes (en blanco y negro); anime no tiene lista fija
+      for (const c of Object.values(K.byId)) if (!S.allies[c.id]) list.push({ card: c, count: 0, miss: true });
+      for (const c of Object.values(C.OBJECTS)) if (c && c.id && !(S.objects[c.id] > 0) && c !== C.ORO) list.push({ card: c, count: 0, miss: true });
+    }
     const q = (f.q || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const out = list.filter(x => (!f.src || (x.card.type === "aliado" && x.card.source === f.src)) &&
@@ -260,7 +268,7 @@
       (!f.role || (x.card.type === "aliado" && x.card.role === f.role)) &&
       (!f.arch || C.archetypesOf(x.card).includes(f.arch)) &&
       (!f.theme || E.themesOf(x.card).includes(f.theme) || (x.card.type === "oro" && f.theme.startsWith("fr:") && x.card.effect === "oro_" + f.theme.slice(3))) &&
-      (!f.dup || x.count > 1) && (!q || norm(x.card.name).includes(q)));
+      (!f.dup || x.count > 1) && (f.miss !== "falta" || x.miss) && (!q || norm(x.card.name).includes(q)));
     const tierOrd = x => C.RARITIES[x.card.tier].order, isA = x => x.card.type === "aliado" ? 0 : 1;
     const byName = (a, b) => a.card.name.localeCompare(b.card.name, "es");
     const SORTS = {
@@ -1177,45 +1185,55 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function screenCollection() {
     const f = UI.f, wrap = h("div", { class: "coll" }), body = h("div");
-    let limit = 60;
     const total = ownedList({}, false).length;
     const count = h("span", { class: "cf-count", id: "coll-count" });
     const chipSets = [];
     const mk = (label, key, val, cls = "") => {
-      const b = h("button", { class: `chip sm ${cls}`, "data-k": key, onclick: () => { f[key] = f[key] === val ? null : val; sync(); limit = 60; draw(); } }, label);
+      const b = h("button", { class: `chip sm ${cls}`, "data-k": key, onclick: () => { f[key] = f[key] === val ? null : val; sync(); UI.collPage = 0; draw(); } }, label);
       chipSets.push({ b, key, val }); return b;
     };
     const sync = () => chipSets.forEach(x => x.b.classList.toggle("on", f[x.key] === x.val));
     const search = h("input", { class: "cf-q", id: "coll-q", type: "search", placeholder: "Buscar por nombre…", value: f.q || "", autocomplete: "off", enterkeyhint: "search" });
-    let tq; search.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { f.q = search.value; limit = 60; draw(); }, 140); });
+    let tq; search.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { f.q = search.value; UI.collPage = 0; draw(); }, 140); });
     const sortSel = h("select", { class: "cf-sort", id: "coll-sort", "aria-label": "Ordenar" },
       [["rareza", "Rareza"], ["nombre", "Nombre"], ["fuerza", "Fuerza"], ["coste", "Coste"]].map(([k, l]) => h("option", { value: k }, "Orden: " + l)));
     sortSel.value = f.sort || "rareza";
-    sortSel.addEventListener("change", () => { f.sort = sortSel.value; draw(); });
+    sortSel.addEventListener("change", () => { f.sort = sortSel.value; UI.collPage = 0; draw(); });
     const SRC_SHORT = { anime: "Anime", lol: "LoL", cosmere: "Cosmere", hp: "Harry Potter" };
     const sep = () => h("i", { class: "cf-sep" });
     const bar = h("div", { class: "cfbar", id: "coll-bar" },
       h("div", { class: "cf-row" }, search, sortSel),
       h("div", { class: "chips cf-chips" },
-        mk("♻️ Solo repetidas", "dup", true, "dupc"), sep(),
+        mk("♻️ Solo repetidas", "dup", true, "dupc"), mk("📖 Todas", "miss", "todas"), mk("🔒 Me faltan", "miss", "falta"), sep(),
         ...C.TIERS.map(t => mk(`${C.RARITIES[t].emoji} ${C.RARITIES[t].name}`, "tier", t, "t-" + t)), sep(),
         ...Object.entries(C.ROLES).map(([k, r]) => mk(`${r.emoji} ${r.name}`, "role", k))),
       h("div", { class: "chips cf-chips" },
         ...Object.entries(C.SOURCES).map(([k, x]) => mk(`${x.emoji} ${SRC_SHORT[k] || x.name}`, "src", k)), sep(),
         ...Object.entries({ aliado: "Aliado", talisman: "Talismán", arma: "Arma", totem: "Tótem", oro: "Oro" }).map(([t, l]) => mk(l, "type", t))),
-      h("div", { class: "chips cf-chips", "data-noicon": "" }, ...Object.entries(C.ARCHETYPES).map(([k, A]) => mk(`${A.emoji} ${A.name}`, "arch", k))),
+      h("div", { class: "chips cf-chips" }, ...Object.entries(C.ARCHETYPES).map(([k, A]) => mk(`${A.emoji} ${A.name}`, "arch", k))),
       h("div", { class: "cf-foot" }, count,
-        h("button", { class: "cf-clear", id: "coll-clear", onclick: () => { for (const k of ["q", "src", "tier", "type", "role", "dup", "arch"]) f[k] = null; search.value = ""; sync(); limit = 60; draw(); } }, "Limpiar filtros")));
+        h("button", { class: "cf-clear", id: "coll-clear", onclick: () => { for (const k of ["q", "src", "tier", "type", "role", "dup", "arch", "miss"]) f[k] = null; search.value = ""; sync(); UI.collPage = 0; draw(); } }, "Limpiar filtros")));
     function draw() {
       const list = ownedList(f, false);
-      const active = ["q", "src", "tier", "type", "role", "dup", "arch"].some(k => f[k]);
-      count.replaceChildren(h("b", null, fmt(list.length)), ` de ${fmt(total)} cartas`);
+      const active = ["q", "src", "tier", "type", "role", "dup", "arch", "miss"].some(k => f[k]);
+      const own = list.filter(x => !x.miss).length;
+      count.replaceChildren(h("b", null, fmt(own)), f.miss ? ` de ${fmt(list.length)} (tienes / existen)` : ` de ${fmt(total)} cartas`);
       bar.querySelector("#coll-clear").style.visibility = active ? "visible" : "hidden";
+      const PER = 30, pages = Math.max(1, Math.ceil(list.length / PER));     // v46: de a páginas (más liviano que cargar todo)
+      UI.collPage = Math.min(Math.max(0, UI.collPage || 0), pages - 1);
+      const go = d => { UI.collPage += d; draw(); bar.scrollIntoView({ block: "start" }); };
+      const pager = () => pages > 1 ? h("div", { class: "pager" },
+        h("button", { class: "btn ghost sm", disabled: UI.collPage === 0, onclick: () => go(-1) }, "‹ Anterior"),
+        h("span", null, `Página ${UI.collPage + 1} de ${pages}`),
+        h("button", { class: "btn ghost sm", disabled: UI.collPage >= pages - 1, onclick: () => go(1) }, "Siguiente ›")) : "";
+      const page = list.slice(UI.collPage * PER, UI.collPage * PER + PER);
       body.replaceChildren(
-        list.length ? h("div", { class: "grid" }, list.slice(0, limit).map(x => {
-          const el = cardEl(x.card, { count: x.count, lazy: true }); el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
-        })) : h("div", { class: "empty" }, total ? "No hay cartas con esos filtros." : "Todavía no tienes cartas. ¡Abre un sobre!"),
-        list.length > limit ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { limit += 60; draw(); } }, `Ver más (${list.length - limit})`) : "");
+        list.length ? h("div", { class: "grid" }, page.map(x => {
+          const el = cardEl(x.card, { count: x.miss ? 0 : x.count, lazy: true });
+          if (x.miss) el.classList.add("missing");
+          el.addEventListener("click", () => openCard(x.card)); attachTilt(el); return el;
+        })) : h("div", { class: "empty" }, total || f.miss ? "No hay cartas con esos filtros." : "Todavía no tienes cartas. ¡Abre un sobre!"),
+        pager());
     }
     sync();
     wrap.append(h("h1", { class: "title" }, "🃏 Colección"), bar, body);
@@ -3067,7 +3085,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       return h("div", { class: "strip " + (pi === 0 ? "side-me" : "side-foe"), id: pi === 0 ? "strip-me" : "strip-foe" },
         h("div", { class: "who" }, h("span", { class: "nm" + (v.active === pi ? " active" : "") }, h("span", { class: "ico" }, pi === 0 ? "👤" : "👹"), " " + p.name),
           h("div", { class: "sub2" }, backs, pi === 1 ? h("span", { title: "Cartas en mano" }, p.hand.length) : null,
-            p.banner ? (() => { const B = E.bannerInfo(p.banner); return h("button", { class: "banner-chip", "data-noicon": "", title: "Estandarte", onclick: e => { e.stopPropagation(); bannerSheet(B, pi); } }, "🚩 " + B.emoji + " " + B.name); })() : null)),
+            p.banner ? (() => { const B = E.bannerInfo(p.banner); return h("button", { class: "banner-chip", title: "Estandarte", onclick: e => { e.stopPropagation(); bannerSheet(B, pi); } }, "🚩 " + B.emoji + " " + B.name); })() : null)),
         coins, tots, grave, castle);
     };
     /* santuario: los últimos hechizos de cada jugador (miniatura con su ilustración; tocar muestra el texto) */
