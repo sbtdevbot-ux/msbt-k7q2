@@ -37,10 +37,10 @@
 
   function fromHp(row) {
     const [id, name, group, crest, book, tier, value, role, student, art] = row;
-    // v44: cada carta trae su dibujo de fan (DeviantArt) copiado en art/hpc_<n>.jpg; art = artista
+    // v45: cada carta trae su ilustración en art/hpc_<n>.jpg (hechas con IA); art = artista si es de un fan
     const a = C.makeAlly({ id, name, source: "hp", race: "hp:" + group, raceLabel: group, tier, value, role,
       image: "art/hpc_" + (id - 6000000) + ".jpg",
-      credit: art ? `Arte: ${art} · DeviantArt` : "Arte de fans · DeviantArt",
+      credit: art ? `Arte: ${art} · DeviantArt` : "Ilustración fan art hecha con IA",
       extra: "Harry Potter · " + group + " · " + book + (student ? " · alumno de Hogwarts" : "") });
     a.shield = "art/hp_" + crest + ".svg";
     return a;
