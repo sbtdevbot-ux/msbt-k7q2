@@ -70,11 +70,33 @@ async function arte(link, ctx) {
   return res;
 }
 
+const BK_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function cors(req, res) {
+  const o = req.headers.get("Origin") || "";
+  if (ORIGINS.includes(o) || /^http:\/\/localhost(:\d+)?$/.test(o)) { res.headers.set("Access-Control-Allow-Origin", o); res.headers.set("Vary", "Origin"); }
+  res.headers.set("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS"); res.headers.set("Access-Control-Allow-Headers", "content-type");
+  res.headers.set("Cache-Control", "no-store"); return res;
+}
+async function respaldo(req, env, code) {
+  if (req.method === "OPTIONS") return cors(req, new Response(null, { status: 204 }));
+  const o = req.headers.get("Origin") || "";
+  if (!ORIGINS.includes(o) && !/^http:\/\/localhost(:\d+)?$/.test(o)) return new Response("Origen no permitido", { status: 403 });
+  if (!code) {
+    if (req.method !== "POST") return cors(req, new Response("Falta el código", { status: 400 }));
+    const b = new Uint8Array(12); crypto.getRandomValues(b); code = [...b].map(x => BK_ABC[x % 32]).join("");
+  }
+  const stub = env.SALAS.get(env.SALAS.idFromName("respaldo:" + code));
+  const r = await stub.fetch(new Request("https://do/respaldo/" + code, { method: req.method === "POST" ? "PUT" : req.method, body: req.method === "GET" ? null : await req.text() }));
+  return cors(req, new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json" } }));
+}
+
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/") return new Response("Mitos SBT · salas 1 vs 1 funcionando", { headers: { "content-type": "text/plain; charset=utf-8" } });
     if (u.pathname === "/arte") return arte(u.searchParams.get("u") || "", ctx);
+    const bk = u.pathname.match(/^\/respaldo(?:\/([A-Z2-9]{12}))?$/);      // v47: respaldo de la colección en la nube (con código, sin cuentas)
+    if (bk) return respaldo(req, env, bk[1] || null);
     const m = u.pathname.match(/^\/sala\/([A-Za-z0-9]{5})$/);
     if (!m) return new Response("No encontrado", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Se necesita WebSocket", { status: 426 });
@@ -101,6 +123,28 @@ export class Sala extends DurableObject {
   }
 
   async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname.startsWith("/respaldo/")) {          // respaldo: se guarda en trozos de 100 KB
+      const code = u.pathname.split("/")[2];
+      if (req.method === "GET") {
+        const meta = await this.ctx.storage.get("bk_meta"); if (!meta) return new Response(JSON.stringify({ ok: false, msg: "No hay respaldo con ese código." }), { status: 404 });
+        const parts = await this.ctx.storage.get([...Array(meta.n).keys()].map(i => "bk_" + i));
+        const data = [...Array(meta.n).keys()].map(i => parts.get("bk_" + i) || "").join("");
+        return new Response(JSON.stringify({ ok: true, code, t: meta.t, data }));
+      }
+      if (req.method === "PUT") {
+        const body = await req.text();
+        if (body.length > 2_500_000) return new Response(JSON.stringify({ ok: false, msg: "Respaldo muy grande." }), { status: 413 });
+        try { const j = JSON.parse(body); if (!j || typeof j !== "object" || !j.allies) throw 0; } catch (e) { return new Response(JSON.stringify({ ok: false, msg: "Respaldo inválido." }), { status: 400 }); }
+        const old = await this.ctx.storage.get("bk_meta"), CH = 100000, n = Math.ceil(body.length / CH), put = {};
+        for (let i = 0; i < n; i++) put["bk_" + i] = body.slice(i * CH, (i + 1) * CH);
+        put.bk_meta = { n, t: Date.now() };
+        await this.ctx.storage.put(put);
+        if (old && old.n > n) await this.ctx.storage.delete([...Array(old.n - n).keys()].map(i => "bk_" + (n + i)));
+        return new Response(JSON.stringify({ ok: true, code, t: put.bk_meta.t }));
+      }
+      return new Response("{}", { status: 405 });
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ pi: null, w: Date.now(), c: 0 });
@@ -129,6 +173,22 @@ export class Sala extends DurableObject {
     if (att.pi == null || !this.st) return this.send(ws, { t: "err", msg: "Primero entra a la sala." });
     if (m.t === "sync") return this.send(ws, this.syncMsg(att.pi));
     if (m.t === "act") return this.act(att.pi, cleanAct(m.a), ws);
+    if (m.t === "rematch") return this.rematch(att.pi);
+  }
+
+  /* v47: revancha en la misma sala (mismos mazos, nueva semilla) cuando los dos la piden */
+  async rematch(pi) {
+    const st = this.st;
+    if (!st || st.phase !== "over" || !st.start || !st.players[0] || !st.players[1]) return;
+    st.players[pi].rem = true;
+    if (!(st.players[0].rem && st.players[1].rem)) { await this.save(); return this.broadcast({ t: "rem", p: pi }); }
+    const rnd = new Uint32Array(2); crypto.getRandomValues(rnd);
+    st.start = Object.assign({}, st.start, { seed: rnd[0] >>> 1, first: rnd[1] & 1 });
+    st.acts = []; st.phase = "mull"; st.deadline = Date.now() + MS.mull; st.dkey = "mull";
+    for (const P of st.players) { P.rem = false; P.miss = 0; }
+    this.g = null; this.game();
+    await this.save(); await this.ctx.storage.setAlarm(st.deadline);
+    for (const i of [0, 1]) for (const w of this.socketsOf(i)) this.send(w, this.syncMsg(i));
   }
 
   async hello(ws, m, att) {
