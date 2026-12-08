@@ -1,0 +1,6 @@
+Texturas de mesa: Poly Haven (polyhaven.com), licencia CC0.
+brown_leather -> cuero.webp
+black_walnut_veneer_02 -> nogal.webp
+brown_planks_05 -> tablones.webp
+castle_wall_slates -> losas.webp
+cobblestone_floor_01 -> adoquin.webp
