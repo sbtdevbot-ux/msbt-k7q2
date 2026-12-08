@@ -1760,3 +1760,8 @@ html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70
 /* la vista previa de las mesas (tienda) también lleva la clase .game: que no tome la grilla de PC ni la de teléfono acostado */
 .mesa-prev.game { display: flex !important; flex-direction: column; padding: 6px 0 !important; }
 .mesa-prev.game > .zone { margin: 0 6px !important; }
+/* v53 · el mismo fuego al bajar una legendaria en la partida */
+.lgx-fire .lf-back, .lgx-fire .lf-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lgx-fire .lf-front { z-index: 2; } .lgx-fire .lgx-tag { z-index: 3; }
+.lgx-fire .lgx-dim { background: radial-gradient(circle at 50% 42%, #2a0c04d9, #050200f2 68%); }
+.lgx-fire .lgx-card { filter: drop-shadow(0 12px 22px #000); }

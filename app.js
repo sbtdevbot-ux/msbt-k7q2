@@ -1116,7 +1116,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           if (skipAll) { /* sin anticipación */ }
           else if (tier === "legendario") { await legendary(r, auto); }
           else if (tier === "epico") {
-            SFX.play("gem");
+            SFX.play("flip");          // antes "gem" y al voltear otra vez "gem": sonaba doble
             await anim2(r.slot, [{ transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.06)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-5px) scale(1.1)` }, { transform: `rotate(${r.angle || 0}deg) translateX(5px) scale(1.12)` }, { transform: `rotate(${r.angle || 0}deg) translateX(-3px) scale(1.14)` }, { transform: `rotate(${r.angle || 0}deg) translateX(0) scale(1.1)` }], 800);
           } else if (tier === "raro") await fx(opts.stack ? 200 : 380);
           else await fx(opts.stack ? 30 : 90);
@@ -1138,7 +1138,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           const sp = h("div", { class: "spot spot-fire" }, dark, fire.back, sc, fire.front, flash, nm, hint2);
           ov.append(sp); fire.start(sp, sc);
           anim2(dark, [{ opacity: 0 }, { opacity: .94 }], 500);
-          SFX.play("gemdeep"); await fx(550);
+          SFX.play("fire"); await fx(550);          // antes "gemdeep" (el mismo archivo que la revelación: sonaba doble)
           if (!RM) {
             sc.animate([{ transform: "translate(0,0) scale(1)" }, { transform: "translate(-3px,2px) scale(1.02)" }, { transform: "translate(4px,-3px) scale(1.04)" }, { transform: "translate(-6px,4px) scale(1.06)" },
               { transform: "translate(7px,-5px) scale(1.08)" }, { transform: "translate(-9px,6px) scale(1.1)" }, { transform: "translate(0,0) scale(1.12)" }], { duration: 1300, easing: "ease-in", fill: "forwards" });
@@ -2942,22 +2942,24 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const app = $("#app"), a = app.getBoundingClientRect(), vx = VX();
     const dim = h("div", { class: "lgx-dim" }), big = cardEl(card, { hideCredit: true });
     const box = h("div", { class: "lgx-card" }, big), tag = h("div", { class: "lgx-tag" }, h("small", null, "★ LEGENDARIA ★"), h("b", null, card.name));
-    const wrap = h("div", { class: "lgx", "data-noicon": "" }, dim, box, tag); app.append(wrap);
-    const cxp = a.width / 2, cyp = a.height * .42;
+    const fire = legendFire();          // v53: el mismo fuego que al abrir una legendaria en un sobre
+    const wrap = h("div", { class: "lgx lgx-fire", "data-noicon": "" }, dim, fire.back, box, fire.front, tag); app.append(wrap);
+    fire.start(wrap, box);
     SFX.play("gemdeep");
-    if (vx) { vx.embers(cxp, cyp + 120, { pal: "oro", n: 26, w: 220, h: 40, up: 1.4 }); }
     anim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
     anim(tag, [{ opacity: 0, transform: "translateY(16px) scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.2)" });
     await anim(box, [{ transform: "scale(.2) rotateY(180deg)", opacity: 0 }, { transform: "scale(1.08) rotateY(0deg)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 640, easing: "cubic-bezier(.2,.9,.3,1)" });
-    await wait(700);
-    if (G && G.skip) { wrap.remove(); return; }
+    fire.burst();
+    await wait(1000);
+    if (G && G.skip) { fire.stop(); wrap.remove(); return; }
+    fire.calm();
     const r = typeof getR === "function" ? getR() : getR, a2 = app.getBoundingClientRect();
     const br = box.getBoundingClientRect(), sc = r.w / br.width, dx = (r.cx + a2.left) - (br.left + br.width / 2), dy = (r.cy + a2.top) - (br.top + br.height / 2);
     anim(tag, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }); anim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 380 });
     // toma impulso (sube un poco y se agranda) y se clava recto en su hueco
     await anim(box, [{ transform: "scale(1)" }, { transform: "translateY(-14px) scale(1.1)" }], { duration: 150, easing: "ease-out" });
     await anim(box, [{ transform: "translateY(-14px) scale(1.1)" }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], { duration: 230, easing: "cubic-bezier(.6,0,.9,.4)" });
-    wrap.remove();
+    fire.stop(); wrap.remove();
   }
 
   async function runBurst(fn, opts = {}) {
@@ -3093,11 +3095,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const back = h("canvas", { class: "lf-back", "aria-hidden": "true" }), front = h("canvas", { class: "lf-front", "aria-hidden": "true" });
     const bx = back.getContext("2d"), fx2 = front.getContext("2d");
     const P = [];                          // { k, x, y, vx, vy, s, gs, r, vr, t, life, layer, cols, add, a }
-    let W = 0, H = 0, D = 1, raf = 0, last = 0, alive = false, mode = "build", heat = 0, cr = null, host = null, card = null, tAll = 0;
+    let W = 0, H = 0, D = 1, raf = 0, last = 0, alive = false, mode = "build", heat = 0, cr = null, host = null, card = null, tAll = 0, hr = null;
     const rnd = (a, b) => a + Math.random() * (b - a);
     const FIRE = ["core", "hot", "fire", "deep"];
     function size() {
-      const r = host.getBoundingClientRect(); D = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      const r = host.getBoundingClientRect(); hr = r; D = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
       for (const c of [back, front]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
       const q = card.getBoundingClientRect(); cr = { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
     }
@@ -3115,6 +3117,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     function step(now) {
       const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tAll += dt;
       if (!host.isConnected) { stop(); return; }
+      { const q = card.getBoundingClientRect(); cr = { x: q.left - hr.left, y: q.top - hr.top, w: q.width, h: q.height }; }   // la carta se puede mover (al bajarla vuela a su hueco)
       if (mode === "build") heat = Math.min(1, heat + dt / 1.3);
       // fuentes continuas: llamas por el borde de abajo y los lados de la carta, brasas sueltas
       const rate = mode === "build" ? 40 + heat * 110 : mode === "idle" ? 70 : mode === "calm" ? 0 : 90;
@@ -4618,7 +4621,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet, openPack };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet, openPack, legendShowcase };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {
     const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });
