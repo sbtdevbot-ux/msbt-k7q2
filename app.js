@@ -532,6 +532,7 @@
     if (UI.screen !== "pass") document.querySelectorAll(".ptip").forEach(x => x.remove());
     if (S.welcomed) { ensurePass(); ensureMesas(); }
     view.classList.toggle("game-view", UI.screen === "game");
+    document.documentElement.classList.toggle("ingame", UI.screen === "game");   // v48: ventanas y botones de partida con su propio marco
     renderNav();
     const dust = $("#dust"); if (dust) dust.style.display = UI.screen === "game" ? "none" : "";
     if (UI.screen === "game") { Music.sync(); return; }      // la mesa se dibuja sola
@@ -1914,6 +1915,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("li", null, "📖 Las habilidades se leen con tres verbos: ", h("b", null, "Al bajar"), ", ", h("b", null, "Siempre"), " y ", h("b", null, "Al ser destruido"), "."),
       h("li", null, "🃏 Talismanes (efecto y al cementerio), Armas (se equipan a un aliado) y Tótems (efecto permanente, máximo 3)."),
       h("li", null, `🛠️ Mazo: ${E.MAX_NON_GOLD} cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta ${E.DECK_SIZE} se llena con oros básicos. Al cambiar cartas al empezar, las que devuelves no te pueden volver a salir en ese cambio.`),
+      h("li", null, "🗡️ ", h("b", null, "Armas y topes"), ": cada aliado lleva una sola arma (si le pones otra, la anterior se va al cementerio). Las sinergias suman como máximo +3, y en total (armas y oros incluidos) un aliado gana como máximo +5 sobre su fuerza."),
+      h("li", null, "🚩 ", h("b", null, "Cada saga juega distinto"), ": LoL sube de nivel al ganar choques, el anime se hace más fuerte cuando cae un compañero (Nakama), el Cosmere lanza hechizos más baratos (Investidura) y Harry Potter roba cartas al juntar casas (Copa de las Casas). Se activan eligiendo la saga como Estandarte."),
       h("li", null, "🪙 ", h("b", null, "Robo ordenado"), ": si ya tienes 2 oros en la mano (o 6 en tu reserva y 1 en la mano), el oro que ibas a robar se va al fondo del castillo y robas la carta siguiente. Si no tienes oro y tu reserva va atrasada, buscas uno entre las 3 primeras cartas del castillo."),
       h("li", null, "🔗 ", h("b", null, "Sinergias"), ": mira abajo la lista completa."));
   }

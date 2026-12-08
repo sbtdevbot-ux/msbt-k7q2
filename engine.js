@@ -339,7 +339,7 @@
     const pi = g.active, p = g.players[pi];
     if (p.luck && g.turn > LUCK_LAST) { p.luck = 0; log(g, `🍀 Se acabó la Moneda de la suerte de ${p.name}`, pi); }
     p.nTurns = (p.nTurns || 0) + 1;
-    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0;
+    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0; p.copaTurn = false;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
@@ -359,7 +359,7 @@
     return { s, unb };
   }
 
-  const SYN_CAP = 3;
+  const SYN_CAP = 3, TOTAL_CAP = 5;
   /* mode: "atk" (atacando), "blk" (bloqueando) o "base" (lo que se muestra en la mesa) */
   function strength(g, pi, ally, mode = "base") {
     const p = g.players[pi], c = ally.card;
@@ -378,6 +378,7 @@
     if (formationOn(p)) add("formacion", "Formación", 1);
     if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
     add("oath", "Juramentos", ally.oath || 0);
+    add("lvl", "Nivel", ally.lvl || 0);
     add("feast", "Hambre del Vacío", ally.feast || 0);
     const idOn = identityOn(p, c.race);
     if (idOn && c.race === "lol:Shurima") add("ident", "Ascensión", Math.min(2, Math.floor(p.cem.length / 5)));
@@ -394,7 +395,6 @@
     if (isArch(c, "academia") && archOn(p, "academia")) add("arch", "Compañeros de clase", Math.min(2, p.allies.filter(o => o !== ally && isArch(o.card, "academia")).length));
     if (mode === "atk") {
       add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
-      if (c.source === "lol" && franchiseOn(p, "lol")) add("grieta", "Equipo de la Grieta", 1);
       if (idOn && c.race === "lol:Noxus") add("ident", "Fuerza Noxiana", 1);
       if (idOn && c.race === "hp:Gryffindor") add("ident", "Valentía", 1);
       if (idOn && c.race === "cos:Scadrial") add("ident", "Alomancia", Math.min(2, p.talisTurn || 0));
@@ -409,7 +409,6 @@
       if (hasGold(p, "oro_muralla")) add("muralla", "Oro Muralla", 1);
       if (idOn && c.race === "lol:Demacia") add("ident", "Valor de Demacia", 1);
       if (idOn && c.race === "hp:Hufflepuff") add("ident", "Lealtad", 1);
-      if (c.source === "hp" && franchiseOn(p, "hp")) add("dumbledore", "Ejército de Dumbledore", 1);
       if (c.role === "tanque" && hasRoles(p, "tanque", "soporte")) add("escolta", "Escolta", 1);
       if (isArch(c, "hielo") && archOn(p, "hielo")) add("arch", "Escarcha", 1);
       if (m === "estano" || m === "nacido") add("metal", m === "nacido" ? "Nacido de la Bruma" : "Estaño", 1);
@@ -418,6 +417,10 @@
     const SYN_FREE = { temp: 1, perm: 1, arma: 1, feru: 1, linaje: 1 };   // v48: el Oro de Linaje siempre se nota (no lo come el tope)
     const syn = out.filter(b => !SYN_FREE[b.k] && b.v > 0).reduce((t, b) => t + b.v, 0);
     if (syn > SYN_CAP) out.push({ k: "tope", label: `Tope de sinergias (máx. +${SYN_CAP})`, v: SYN_CAP - syn });
+    // v49: tope total: sobre su fuerza base, un aliado gana como máximo +TOTAL_CAP (armas y oros incluidos);
+    // no cuentan los efectos de un solo turno (Impulso) ni la Feruquimia guardada
+    const tot = out.filter(b => b.k !== "temp" && b.k !== "feru").reduce((t, b) => t + b.v, 0);
+    if (tot > TOTAL_CAP) out.push({ k: "tope", label: `Tope total (máx. +${TOTAL_CAP})`, v: TOTAL_CAP - tot });
     return out;
   }
   function unblockable(ally, g = null, pi = null) {
@@ -517,7 +520,11 @@
     const findAlly = (pl, id) => pl.allies.find(a => a.inst.iid === id);
     if (c.type === "aliado") {
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };
+      // v49 · Copa de las Casas (Estandarte Harry Potter): al bajar un alumno de una casa, si ya tienes en juego uno de OTRA casa, robas 1 (una vez por turno)
+      const HOUSES = /^hp:(Gryffindor|Slytherin|Ravenclaw|Hufflepuff)$/;
+      const copa = HOUSES.test(c.race) && franchiseOn(p, "hp") && !p.copaTurn && p.allies.some(o => HOUSES.test(o.card.race) && o.card.race !== c.race);
       p.allies.push(ally);
+      if (copa) { p.copaTurn = true; log(g, `🏆 Copa de las Casas: ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
       if (p.warriorPending) { ally.temp += p.warriorPending; log(g, `⚔️ ${c.name} recibe el +${p.warriorPending} del Oro Guerrero`, pi); p.warriorPending = 0; }
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);
       const mt = metal(c);
@@ -541,7 +548,10 @@
       }
       if (c.abil.includes("leyenda")) draw(g, pi, 1);
     } else if (c.type === "arma") {
-      const a = findAlly(p, targetIid); a.weapons.push(inst);
+      const a = findAlly(p, targetIid);
+      // v49: una sola arma por aliado (si ya tenía una, la anterior se va al cementerio)
+      if (a.weapons.length) { const old = a.weapons.splice(0); p.cem.push(...old); log(g, `🗡️ ${a.card.name} suelta ${old.map(w => w.card.name).join(", ")}`, pi); }
+      a.weapons.push(inst);
       log(g, `${c.emoji} ${p.name} equipa ${c.name} a ${a.card.name}`, pi);
     } else if (c.type === "totem") {
       p.totems.push(inst);
@@ -626,6 +636,9 @@
         if (survived && killed && x.card.race === "lol:El Vacío" && identityOn(pl, x.card.race) && (x.feast || 0) < 2) { x.feast = (x.feast || 0) + 1; log(g, `🕳️ Hambre del Vacío: ${x.card.name} +1 permanente`, pIdx); }
       };
       grow(att, A, ai, !attDies, blkDies); grow(blk, D, di, !blkDies, attDies);
+      // v49 · Subir de nivel (Estandarte LoL): el aliado de LoL que sobrevive a un choque y destruye al otro gana +1 permanente (máx. +2)
+      const lvl = (x, pl, pIdx, survived, killed) => { if (survived && killed && x.card.source === "lol" && franchiseOn(pl, "lol") && (x.lvl || 0) < 2) { x.lvl = (x.lvl || 0) + 1; log(g, `⬆️ ${x.card.name} sube a nivel ${x.lvl + 1}`, pIdx); } };
+      lvl(att, A, ai, !attDies, blkDies); lvl(blk, D, di, !blkDies, attDies);
       if (blkDies) destroyAlly(g, di, blk);
       if (attDies) destroyAlly(g, ai, att);
     }

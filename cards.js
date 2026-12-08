@@ -97,7 +97,7 @@
     [146, "Fuego Maldito",      "talisman", "epico", 3, "🔥", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
     [151, "Varita de Acebo",    "arma",     "comun", 1, "🪄", "arma",         "El aliado equipado gana +1 de fuerza."],
     [152, "Capa de Invisibilidad", "arma",  "raro",  2, "🧥", "arma",         "El aliado equipado es Imbloqueable en su próximo ataque (después, la Capa se gasta)."],
-    [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +3 al atacar."],
+    [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +2 al atacar."],
     [154, "Varita de Saúco",    "arma",     "epico", 3, "🪄", "arma",         "El aliado equipado gana +2 al atacar y +2 al bloquear."],
     [161, "Gringotts",          "totem",    "raro",  3, "🏦", "totem_oro",    "Tienes 1 oro extra cada turno."],
     [162, "Sala de los Menesteres", "totem", "epico", 3, "🚪", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
@@ -119,10 +119,10 @@
   ];
   // Sinergias de franquicia (con 3 o más aliados de esa franquicia en juego)
   const FRANCHISE = {
-    lol:     { name: "Equipo de la Grieta", text: "Siempre: tus aliados de LoL tienen +1 al atacar." },
+    lol:     { name: "Subir de nivel",      text: "Siempre: cuando un aliado de LoL destruye a otro en un choque y sobrevive, sube de nivel: +1 permanente (máx. +2)." },
     anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
     cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
-    hp:      { name: "Ejército de Dumbledore", text: "Siempre: tus aliados de Harry Potter tienen +1 al bloquear." },
+    hp:      { name: "Copa de las Casas",   text: "Al bajar: si bajas a alguien de una casa de Hogwarts y ya tienes en juego a alguien de otra casa, robas 1 carta (una vez por turno)." },
   };
   // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
@@ -153,7 +153,7 @@
     sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: Al ser destruido: cuando cae uno de tus aliados Sombra, el rival bota 1 carta.",
       kw: /\b(voldemort|bellatrix|mortífagos?|greyback|nagini|tom riddle|lucius malfoy|quirrell|pettigrew|umbridge|shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
     relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: Al bajar: tus aliados Relámpago entran listos para atacar.",
-      kw: /\b(harry potter|storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
+      kw: /\b(storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
     dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: Siempre: tus aliados Dragón tienen +1 al atacar.",
       kw: /\b(colacuerno|dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
     hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: Siempre: tus aliados Hielo tienen +1 al bloquear.",
@@ -194,6 +194,8 @@
     if (_arch.has(key)) return _arch.get(key);
     const txt = [card.name, card.extra, card.raceLabel].filter(Boolean).join(" ");
     const out = Object.keys(ARCHETYPES).filter(k => ARCHETYPES[k].kw.test(txt));
+    // v49: en Harry Potter solo Harry es Relámpago (antes "Harry Potter" en la saga hacía Relámpago a las 52 cartas)
+    if (card.source === "hp" && /^Harry Potter\b/.test(card.name) && !out.includes("relampago")) out.unshift("relampago");
     _arch.set(key, out); return out;
   }
 
@@ -211,7 +213,7 @@
 
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
   const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true],
-                   151: [1, 1, false], 152: [0, 0, true], 153: [3, 0, false], 154: [2, 2, false] };
+                   151: [1, 1, false], 152: [0, 0, true], 153: [2, 0, false], 154: [2, 2, false] };
   // Objetos de Harry Potter: arte propio y un extra si hay un aliado de la saga
   const HP_OBJ = new Set([141, 142, 143, 144, 145, 146, 151, 152, 153, 154, 161, 162, 163, 140]);
   const HP_OBJ_TEXT = "Magia de Hogwarts: con un aliado de Harry Potter en juego, sus hechizos cuestan 1 menos y sus armas dan +1 más a los aliados de la saga.";

@@ -1522,3 +1522,51 @@ h1.title::after { content: ""; display: block; height: 14px; margin-top: 2px; ma
   background: url("art/ui/divisor.png") left center / auto 14px no-repeat; opacity: .8; }
 .stat b { font-size: 24px; color: #f2d58c; }
 @media (max-width: 374px) { .pl-t { font-size: 18px; } .pl-tower .pl-t { font-size: 26px; } }
+
+/* ================= v48 · todo el menú con los marcos de Kenney y la fuente IM Fell (las cartas no cambian) =================
+   Menú: marcos dorados (borde_panel / borde_torre / borde_boton). Partida: marcos de acero distintos (borde_juego*). */
+.panel { border: 12px solid transparent; border-image: url("art/ui/borde_panel.png") 32 / 12px / 0 stretch; border-radius: 0;
+  background: linear-gradient(180deg, #1d1838f2, #120e26f2) padding-box; padding: 6px 8px; }
+.sheet { border: 16px solid transparent; border-image: url("art/ui/borde_torre.png") 32 / 16px / 0 stretch; border-radius: 0;
+  background: linear-gradient(180deg, #221c46, #120e2a) padding-box; padding: 10px; }
+.overlay.bottom .sheet { border-radius: 0; border-bottom-width: 0; padding-bottom: calc(10px + var(--safe-b)); }
+.btn { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; font-size: 18px; letter-spacing: .2px; border-radius: 3px;
+  border: 7px solid transparent; border-image: url("art/ui/borde_boton.png") 32 / 7px / 0 stretch;
+  background: linear-gradient(180deg, #3a2f6e, #241c4f) padding-box; color: #f2e1b4; box-shadow: 0 4px 10px #0009; text-shadow: 0 1px 0 #000; }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 4px #0009; }
+.btn.gold { border-image-source: url("art/ui/borde_boton_osc.png"); background: linear-gradient(180deg, #ecc96d, #c8923a) padding-box; color: #2e1c02; text-shadow: 0 1px 0 #f6dea0; box-shadow: 0 4px 10px #0009; }
+.btn.gold:active:not(:disabled) { box-shadow: 0 1px 4px #0009; }
+.btn.red { border-image-source: url("art/ui/borde_boton_osc.png"); background: linear-gradient(180deg, #c8545f, #9c2c3a) padding-box; color: #fff0e6; box-shadow: 0 4px 10px #0009; }
+.btn.green { border-image-source: url("art/ui/borde_boton_osc.png"); background: linear-gradient(180deg, #58c88a, #2c8f5a) padding-box; color: #06281a; text-shadow: none; box-shadow: 0 4px 10px #0009; }
+.btn.ghost { background: #120e26d9 padding-box; box-shadow: 0 3px 8px #0008; }
+.btn.sm { font-size: 15px; min-height: 40px; border-width: 6px; border-image-width: 6px; border-radius: 2px; }
+.chip { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; font-size: 14px; border-radius: 3px; border-color: #d6b87055; color: #d9cba8; }
+.chip.on { background: #3a2f6e; color: #f2e1b4; border-color: #e2c478; box-shadow: inset 0 0 0 1px #e2c47855; }
+#nav button { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; font-size: 12.5px; }
+#nav button.on { color: #f2d58c; }
+h2.sec { color: #f2d58c; text-shadow: 0 1px 0 #000; font-size: 21px; }
+h3 { color: #f2e1b4; font-size: 19px; }
+.ptip-h, .mc-info b, .banner-big, .ld-txt, .plv, .pass-lvl, .xpbox .xp-gain, .sala-code { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; }
+.banner-big { font-size: 25px; color: #f2d58c; }
+.ld-txt { letter-spacing: .5px; text-shadow: 0 2px 4px #000; }
+/* tooltips del pase y avisos chicos: mismo marco que los paneles */
+.ptip { border-radius: 0; border: 10px solid transparent; border-image: url("art/ui/borde_panel.png") 32 / 10px / 0 stretch; background-clip: padding-box; }
+
+/* ---- en partida: marcos de acero (distintos a los del menú) ---- */
+html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); background: linear-gradient(180deg, #1c2133, #0e1220) padding-box; }
+html.ingame .sheet h3, html.ingame .sheet h2 { color: #dfe7f3; }
+html.ingame .panel, .game .panel { border-image-source: url("art/ui/borde_juego.png"); background: linear-gradient(180deg, #1a1f30f2, #0e1220f2) padding-box; }
+html.ingame .btn, .game .btn { border-image-source: url("art/ui/borde_juego_boton.png"); background: linear-gradient(180deg, #34405c, #1f2740) padding-box; color: #e8eef8; }
+html.ingame .btn.gold, .game .btn.gold { border-image-source: url("art/ui/borde_boton_osc.png"); background: linear-gradient(180deg, #ecc96d, #c8923a) padding-box; color: #2e1c02; }
+html.ingame .btn.ghost, .game .btn.ghost { background: #0e1220d9 padding-box; }
+html.ingame .chip.on { background: #34405c; border-color: #b2c0d6; color: #e8eef8; }
+.endcard h1, .turn b { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; letter-spacing: .3px; }
+.endcard { border-radius: 0; border: 16px solid transparent; border-image: url("art/ui/borde_juego.png") 32 / 16px / 0 stretch; background-clip: padding-box; }
+/* v48 · más cajas del menú con marco: estadísticas, Torre, pase */
+.stat, .fl, .pass-card, .pass-lvlbox, .xpbox, .ptile { border: 10px solid transparent; border-image: url("art/ui/borde_panel.png") 32 / 10px / 0 stretch;
+  border-radius: 0; background-clip: padding-box; }
+.fl { padding: 4px 6px; } .fl.now { border-image-source: url("art/ui/borde_placa.png"); }
+.floor-now { border: 16px solid transparent; border-image: url("art/ui/borde_torre.png") 32 / 16px / 0 stretch; border-radius: 0; background-clip: padding-box; padding: 6px 8px; }
+.floor-now.boss { border-image-source: url("art/ui/borde_juego.png"); }
+.floor-now h2 { font-size: 27px; }
+.fl .n { font-family: "Fell SC", serif; font-weight: 400; }
