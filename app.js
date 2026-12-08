@@ -528,6 +528,7 @@
   }
   function passClaimCount() { ensurePass(); let n = 0; for (let l = 1; l <= E.PASS_LEVELS; l++) for (const t of ["free", "premium"]) if (passClaimable(t, l)) n++; return n; }
   function render() {
+    try { hoverPrevHide(); } catch (e) { }
     const view = $("#view");
     if (UI.screen !== "pass") document.querySelectorAll(".ptip").forEach(x => x.remove());
     if (S.welcomed) { ensurePass(); ensureMesas(); }
@@ -3243,8 +3244,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     } else {
       const canAtk = myTurn && ready.length > 0 && G.mode === "main";
       actions.append(
-        h("button", { class: "btn red", id: "btn-attack", disabled: !canAtk || G.mode === "block", onclick: startAttackMode }, "⚔️ Atacar"),
-        h("button", { class: "btn gold", id: "btn-end", disabled: !myTurn || G.mode !== "main", onclick: endMyTurn }, "Terminar turno"));
+        h("button", { class: "btn red", id: "btn-attack", disabled: !canAtk || G.mode === "block", onclick: startAttackMode }, "⚔️ Atacar", h("span", { class: "kbd-hint" }, "A")),
+        h("button", { class: "btn gold", id: "btn-end", disabled: !myTurn || G.mode !== "main", onclick: endMyTurn }, "Terminar turno", h("span", { class: "kbd-hint" }, "Espacio")));
     }
 
     ensureMesas();
@@ -4387,6 +4388,66 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         : h("p", { class: "muted", style: "font-size:13px" }, "Cuando juegues o intercambies con alguien, aparece aquí para retarlo con un toque. También puedes agregarlo con su código."),
       h("div", { class: "row", style: "gap:8px;margin-top:8px" }, addInp, h("button", { class: "btn ghost sm", onclick: add }, "Agregar")));
   }
+
+  /* =========================================================================================
+   * v51 · PC: vista grande de la carta al pasar el mouse (en partida) y atajos de teclado
+   * ========================================================================================= */
+  const WIDE = window.matchMedia("(min-width: 1000px) and (min-height: 620px) and (hover: hover) and (pointer: fine)");
+  const HP = { el: null, t: 0, cur: null };
+  function hoverPrevHide() { clearTimeout(HP.t); HP.cur = null; if (HP.el) HP.el.classList.remove("on"); }
+  function hoverPrevShow(card) {
+    const app = $("#app"), hist = document.querySelector(".game > .hist");
+    if (!app || !hist) return;
+    if (!HP.el) { HP.el = h("div", { id: "hoverprev", "aria-hidden": "true" }); }
+    if (HP.el.parentNode !== app) app.append(HP.el);
+    const big = card.cloneNode(true);
+    big.classList.remove("sel", "picked", "atk", "drag", "ghost", "sick");
+    big.style.cssText = "";
+    big.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+    const nm = (card.querySelector(".name") || {}).textContent || "";
+    HP.el.replaceChildren(big, h("div", { class: "hp-txt" }, "Clic para ver todos los detalles"));
+    const a = app.getBoundingClientRect(), r = hist.getBoundingClientRect();
+    const w = Math.min(260, r.width);
+    HP.el.style.width = w + "px";
+    HP.el.style.left = (r.left - a.left + (r.width - w) / 2) + "px";
+    HP.el.style.top = (r.bottom - a.top + 14) + "px";
+    HP.el.setAttribute("aria-label", nm);
+    requestAnimationFrame(() => HP.el.classList.add("on"));
+  }
+  document.addEventListener("mouseover", e => {
+    if (!WIDE.matches || UI.screen !== "game") return;
+    const card = e.target.closest && e.target.closest(".game .card");
+    if (!card || card.closest("#hoverprev")) return;
+    if (card === HP.cur) return;
+    HP.cur = card; clearTimeout(HP.t);
+    HP.t = setTimeout(() => { if (HP.cur === card && document.contains(card)) hoverPrevShow(card); }, 220);
+  });
+  document.addEventListener("mouseout", e => {
+    if (!HP.cur) return;
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".game .card");
+    if (to !== HP.cur) hoverPrevHide();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const modal = $("#modal"), ov = modal && modal.lastElementChild;
+    const clickIf = el => { if (el && !el.disabled && el.offsetParent !== null) { el.click(); return true; } return false; };
+    if (e.key === "Escape") {
+      if (ov) { const b = [...ov.querySelectorAll("button")].find(x => /^(✕|Cerrar|Listo|Volver|Cancelar)/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "Cerrar"); if (clickIf(b)) e.preventDefault(); }
+      return;
+    }
+    if (UI.screen === "game") {
+      if (ov) {
+        if (e.key === "Enter") { const b = [...ov.querySelectorAll("button.btn.gold")].pop(); if (clickIf(b)) e.preventDefault(); }
+        return;
+      }
+      if (e.key === " " || e.key === "Enter") { if (clickIf($("#btn-end"))) e.preventDefault(); }
+      else if (e.key === "a" || e.key === "A") { if (clickIf($("#btn-attack"))) e.preventDefault(); }
+      return;
+    }
+    if (!ov && /^[1-6]$/.test(e.key)) { const b = document.querySelectorAll("#nav button")[Number(e.key) - 1]; if (clickIf(b)) e.preventDefault(); }
+  });
 
   /* ----- modo pruebas dentro de la partida ----- */
   function openGameAdmin() {

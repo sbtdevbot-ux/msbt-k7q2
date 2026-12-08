@@ -1581,3 +1581,73 @@ html.ingame .sheet .preview { border-radius: 3px; }
 .endcard { padding: 14px 12px; }
 .sheet { border-image-source: url("art/ui/borde_hoja.png"); }
 html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); }
+
+/* ================= v51 · PC y pantallas anchas (≥ 1000 px de ancho y ≥ 620 px de alto) =================
+   El teléfono no cambia. En PC: barra de navegación a la izquierda, menús más anchos y en columnas,
+   y la partida en dos columnas (registro y vista de carta a la izquierda, mesa a la derecha). */
+@media (min-width: 1000px) and (min-height: 620px) {
+  body { align-items: center; background: radial-gradient(80% 70% at 50% 30%, #1b1540, #060510); }
+  #app { max-width: min(1400px, calc(100vw - 32px)); height: min(calc(100dvh - 24px), 980px); flex-direction: row-reverse;
+    border-radius: 18px; border: 1px solid var(--line); }
+  #nav { flex-direction: column; width: 108px; height: auto; padding: 18px 0; gap: 4px; border-top: 0; border-left: 1px solid var(--line); justify-content: flex-start; }
+  #nav button { flex: none; height: 78px; font-size: 14px; }
+  #view { padding: 26px 34px 30px; }
+  #view:not(.game-view) > * { max-width: 1080px; margin-left: auto; margin-right: auto; }
+  /* Inicio: placas en filas */
+  .plaques { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .plaque.pl-tower { grid-column: span 3; min-height: 190px; }
+  .plaque.pl-packs, .plaque.pl-deck, .plaque.pl-prac { grid-column: span 2; min-height: 170px; }
+  .plaque.pl-mesas { min-height: 120px; }
+  .pl-tower .pl-t { font-size: 34px; }
+  /* Colección, mazo, sobres: más columnas */
+  #view:not(.game-view) .grid, #view:not(.game-view) .grid.g3, #view:not(.game-view) .grid.g4, #view:not(.game-view) .grid.g5 {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+  .sheet { max-width: 640px; }
+  .overlay.bottom { align-items: center; }
+  .overlay.bottom .sheet { border-bottom-width: 14px; border-image-width: 14px 12px 14px 12px; max-height: 82dvh; }
+  .logfull { max-width: 640px; }
+
+  /* Partida en dos columnas */
+  .game { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); column-gap: 14px; padding: 0 14px 0 10px;
+    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top top" "hist enemy" "side tick" "side sanct" "side me" "side hand" "side actions"; }
+  .game > * { grid-column: 2; }
+  .game > .mesa-fx { grid-column: auto; }
+  .game > .g-top { grid-area: top; padding: 8px 4px; }
+  .game > .hist { grid-area: hist; margin: 6px 0 0; align-self: start; min-height: 120px; max-height: 100%; overflow: hidden; }
+  .game > .zone.enemy { grid-area: enemy; } .game > .zone.me { grid-area: me; }
+  .game > .tickrow { grid-area: tick; } .game > .sanct { grid-area: sanct; }
+  .game > .hand { grid-area: hand; height: 196px; } .game > .actions { grid-area: actions; padding-bottom: 12px; }
+  .game > .actions .btn { max-width: 340px; }
+  .game > .actions { justify-content: center; }
+  /* el ancho de la mesa sale del alto disponible, para que las dos zonas quepan sin desbordarse */
+  .zone .board { max-width: min(820px, calc((min(100dvh - 24px, 980px) - 570px) * 2.14 + 20px)); width: 100%; margin: 0 auto; }
+  .zone { overflow: hidden; }
+  .hand .hc { width: 116px; margin-right: -10px; }
+  .hist .hl, .hist > * { font-size: 15px; }
+}
+/* Mouse: levantar la carta de la mano al pasar por encima, y vista grande de cartas (#hoverprev) */
+@media (hover: hover) and (pointer: fine) {
+  .hand .hc:hover { transform: translateY(-16px) scale(1.06) !important; z-index: 6; }
+  .grid .card:hover, .board .card:hover { filter: brightness(1.08); }
+}
+#hoverprev { position: absolute; z-index: 40; pointer-events: none; width: 230px; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; }
+#hoverprev.on { opacity: 1; transform: none; }
+#hoverprev .card { width: 100%; box-shadow: 0 14px 40px #000c; }
+#hoverprev .hp-name { margin-top: 8px; font-family: "Fell SC", serif; font-size: 18px; color: #f2e1b4; text-shadow: 0 1px 0 #000; }
+#hoverprev .hp-txt { margin-top: 4px; font-size: 14px; line-height: 1.35; color: #d9cba8; }
+.kbd-hint { display: none; }
+@media (min-width: 1000px) and (min-height: 620px) and (hover: hover) {
+  .kbd-hint { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid #ffffff44; border-radius: 4px; font-size: 11px; opacity: .7; font-family: "Alegreya Sans", sans-serif; }
+}
+
+/* v51 · teléfono acostado: la mesa no cabe en 390 px de alto → aviso para girarlo (en PC y tablet no aplica) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  body::before { content: ""; position: fixed; inset: 0; z-index: 9998; background: #0d0a1a; }
+  body::after {
+    content: "📱\A Gira el teléfono\A\A Mitos SBT se juega en vertical";
+    white-space: pre; text-align: center; position: fixed; inset: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "IM Fell English SC", Georgia, serif; font-size: 22px; line-height: 1.4; color: #f3d98b;
+  }
+}
