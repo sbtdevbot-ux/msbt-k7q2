@@ -2637,15 +2637,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   const VX = () => (window.VFX && fxOn()) ? window.VFX : null;
   const camShake = (p, ms) => { const v = VX(); if (v) v.shake($("#view"), p, ms); };
   /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
-  async function destroyEl(el, pi, card, banish) {
+  async function destroyEl(el, pi, card, banish, fromHit) {
     if (!el) return;
     SFX.play(banish ? "blade" : "destroy");
-    await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
+    if (!fromHit) await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
     let live = false;
     if (v) { try { live = !banish; v.death(el, { banish, live }); } catch (e) { console.warn(e); live = false; } camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
     if (!live) el.style.visibility = "hidden";          // v55: al quemarse, la carta real se va consumiendo (antes se escondía y aparecía un dibujo sin marco)
-    await wait(banish ? 480 : 820);
+    await wait(banish ? 420 : 760);
     el.style.visibility = "hidden";
   }
 
@@ -2654,6 +2654,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const GG = G, di = other(it.atkSide);
     const as = parsed ? parsed.as : it.as, bs = parsed ? parsed.bs : it.bs;
     const attName = it.att.card.name, blkName = it.blk ? it.blk.card.name : null;
+    const early = {};
     tickerSet(it.blk ? `⚔️ ${attName} (${as}) contra 🛡️ ${blkName} (${bs})` : `⚔️ ${attName} (${as}) ataca directo al castillo`);
     showView(adjust(view, di, acc), logs.first);
     if (G.skip) return;
@@ -2694,6 +2695,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         camShake(Math.min(20, 7 + as * 1.6), 480); T.classList.add("hit"); floatText(`−${as}`, T, "dmg");
       }
       await new Promise(r => setTimeout(r, 90 * m));          // hit-stop
+      // v56: el que muere empieza a quemarse en el mismo golpe (antes esperaba a que el atacante volviera: se veía una pausa)
+      if (B && deaths.includes(blkName)) early.b = destroyEl(B, di, it.blk.card, false, true);
       // 4) vuelve a su lugar con rebote
       A.classList.remove("charging");
       await anim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.2)` }, { transform: `translate(${dx * .55}px,${dy * .55}px) scale(1.1)`, offset: .3 }, { transform: "translate(0,0) scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.3,1.2)" });
@@ -2705,7 +2708,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       : aDie ? `💀 ${blkName} (${bs}) destruye a ${attName} (${as})` : "Nadie cae");
     if (bDie && !aDie && it.att.card.tier !== "legendario") sayLine(it.att.card, "leg", "k" + (it.att.inst && it.att.inst.iid), { vol: .95 });
     else if (aDie && !bDie && it.blk && it.blk.card.tier !== "legendario") sayLine(it.blk.card, "leg", "k" + (it.blk.inst && it.blk.inst.iid), { vol: .95 });
-    await Promise.all([aDie ? destroyEl(A, it.atkSide, it.att.card) : null, bDie ? destroyEl(B, di, it.blk.card) : null]);
+    await Promise.all([aDie ? destroyEl(A, it.atkSide, it.att.card) : null, bDie ? (early.b || destroyEl(B, di, it.blk.card)) : null]);
     if (G !== GG) return;
     if (aDie || bDie) showViewFlip(adjust(post || view, di, acc), logs.last); else showView(adjust(post || view, di, acc), logs.last);
     if (!G.skip) { if (aDie) pulse(cemEl(it.atkSide)); if (bDie) pulse(cemEl(di)); }
