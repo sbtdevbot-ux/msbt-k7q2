@@ -98,7 +98,7 @@
     [146, "Fuego Maldito",      "talisman", "epico", 3, "🔥", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
     [151, "Varita de Acebo",    "arma",     "comun", 1, "🪄", "arma",         "El aliado equipado gana +1 de fuerza."],
     [152, "Capa de Invisibilidad", "arma",  "raro",  2, "🧥", "arma",         "El aliado equipado es Imbloqueable en su próximo ataque (después, la Capa se gasta)."],
-    [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +3 al atacar."],
+    [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +2 al atacar."],
     [154, "Varita de Saúco",    "arma",     "epico", 3, "🪄", "arma",         "El aliado equipado gana +2 al atacar y +2 al bloquear."],
     [161, "Gringotts",          "totem",    "raro",  3, "🏦", "totem_oro",    "Tienes 1 oro extra cada turno."],
     [162, "Sala de los Menesteres", "totem", "epico", 3, "🚪", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
@@ -120,10 +120,10 @@
   ];
   // Sinergias de franquicia (con 3 o más aliados de esa franquicia en juego)
   const FRANCHISE = {
-    lol:     { name: "Equipo de la Grieta", text: "Siempre: tus aliados de LoL tienen +1 al atacar." },
+    lol:     { name: "Subir de nivel",      text: "Siempre: cuando un aliado de LoL destruye a otro en un choque y sobrevive, sube de nivel: +1 permanente (máx. +2)." },
     anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
     cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
-    hp:      { name: "Ejército de Dumbledore", text: "Siempre: tus aliados de Harry Potter tienen +1 al bloquear." },
+    hp:      { name: "Copa de las Casas",   text: "Al bajar: si bajas a alguien de una casa de Hogwarts y ya tienes en juego a alguien de otra casa, robas 1 carta (una vez por turno)." },
   };
   // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
@@ -154,7 +154,7 @@
     sombra:    { name: "Sombra",     emoji: "🌑", text: "Maldición: Al ser destruido: cuando cae uno de tus aliados Sombra, el rival bota 1 carta.",
       kw: /\b(voldemort|bellatrix|mortífagos?|greyback|nagini|tom riddle|lucius malfoy|quirrell|pettigrew|umbridge|shadow\w*|blood ?moon|death ?sworn|nightbringer|dark ?star|darkness|night ?hunter|reaper|vampir\w*|ghoul|cursed?|uchiha|itachi|madara|sasuke|obito|akaza|muzan|sukuna|geto|mahito|kaneki|lelouch|yagami|ryuk|aizen|ulquiorra|makima|marsh|inquisitor|nightblood|lord ruler|threnody|darkin|eclipse|tokyo ghoul|jujutsu kaisen|chainsaw man|death note|berserk)\b/i },
     relampago: { name: "Relámpago",  emoji: "⚡", text: "Velocidad del rayo: Al bajar: tus aliados Relámpago entran listos para atacar.",
-      kw: /\b(harry potter|storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
+      kw: /\b(storm\w*|thunder\w*|lightning|electro\w*|volt\w*|zeus|raiden|killua|zenitsu|kakashi|misaka|laxus|enel|kaladin|szeth|dalinar|windrunner|kennen|zeri|volibear|roshar|palabras radiantes|juramentada|el camino de los reyes)\b/i },
     dragon:    { name: "Dragón",     emoji: "🐉", text: "Aliento de dragón: Siempre: tus aliados Dragón tienen +1 al atacar.",
       kw: /\b(colacuerno|dragon\w*|drake|wyrm|fire\w*|flame\w*|blaze|ember\w*|inferno|infernal|phoenix|solar|smolder|shyvana|aurelion|brand|annie|natsu|rengoku|ace|endeavor|escanor|mustang|zuko|igneel|pyro\w*|fairy tail|dragon ball)\b/i },
     hielo:     { name: "Hielo",      emoji: "❄️", text: "Escarcha: Siempre: tus aliados Hielo tienen +1 al bloquear.",
@@ -195,6 +195,8 @@
     if (_arch.has(key)) return _arch.get(key);
     const txt = [card.name, card.extra, card.raceLabel].filter(Boolean).join(" ");
     const out = Object.keys(ARCHETYPES).filter(k => ARCHETYPES[k].kw.test(txt));
+    // v49: en Harry Potter solo Harry es Relámpago (antes "Harry Potter" en la saga hacía Relámpago a las 52 cartas)
+    if (card.source === "hp" && /^Harry Potter\b/.test(card.name) && !out.includes("relampago")) out.unshift("relampago");
     _arch.set(key, out); return out;
   }
 
@@ -212,7 +214,7 @@
 
   // Bonus de cada arma: [al atacar, al bloquear, imbloqueable]
   const WEAPON = { 111: [1, 1, false], 112: [0, 3, false], 113: [2, 2, false], 114: [1, 1, true],
-                   151: [1, 1, false], 152: [0, 0, true], 153: [3, 0, false], 154: [2, 2, false] };
+                   151: [1, 1, false], 152: [0, 0, true], 153: [2, 0, false], 154: [2, 2, false] };
   // Objetos de Harry Potter: arte propio y un extra si hay un aliado de la saga
   const HP_OBJ = new Set([141, 142, 143, 144, 145, 146, 151, 152, 153, 154, 161, 162, 163, 140]);
   const HP_OBJ_TEXT = "Magia de Hogwarts: con un aliado de Harry Potter en juego, sus hechizos cuestan 1 menos y sus armas dan +1 más a los aliados de la saga.";
@@ -592,7 +594,7 @@
     const pi = g.active, p = g.players[pi];
     if (p.luck && g.turn > LUCK_LAST) { p.luck = 0; log(g, `🍀 Se acabó la Moneda de la suerte de ${p.name}`, pi); }
     p.nTurns = (p.nTurns || 0) + 1;
-    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0;
+    p.goldUsed = 0; p.playedGold = false; p.attacked = false; p.talisTurn = 0; p.starTurn = false; p.warriorPending = 0; p.copaTurn = false;
     for (const a of p.allies) { a.sick = false; a.temp = 0; }
     g.phase = "main"; g.attack = null;
     log(g, `── Turno ${g.turn}: ${p.name} ──`, pi);
@@ -612,7 +614,7 @@
     return { s, unb };
   }
 
-  const SYN_CAP = 3;
+  const SYN_CAP = 3, TOTAL_CAP = 5;
   /* mode: "atk" (atacando), "blk" (bloqueando) o "base" (lo que se muestra en la mesa) */
   function strength(g, pi, ally, mode = "base") {
     const p = g.players[pi], c = ally.card;
@@ -631,6 +633,7 @@
     if (formationOn(p)) add("formacion", "Formación", 1);
     if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
     add("oath", "Juramentos", ally.oath || 0);
+    add("lvl", "Nivel", ally.lvl || 0);
     add("feast", "Hambre del Vacío", ally.feast || 0);
     const idOn = identityOn(p, c.race);
     if (idOn && c.race === "lol:Shurima") add("ident", "Ascensión", Math.min(2, Math.floor(p.cem.length / 5)));
@@ -647,7 +650,6 @@
     if (isArch(c, "academia") && archOn(p, "academia")) add("arch", "Compañeros de clase", Math.min(2, p.allies.filter(o => o !== ally && isArch(o.card, "academia")).length));
     if (mode === "atk") {
       add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
-      if (c.source === "lol" && franchiseOn(p, "lol")) add("grieta", "Equipo de la Grieta", 1);
       if (idOn && c.race === "lol:Noxus") add("ident", "Fuerza Noxiana", 1);
       if (idOn && c.race === "hp:Gryffindor") add("ident", "Valentía", 1);
       if (idOn && c.race === "cos:Scadrial") add("ident", "Alomancia", Math.min(2, p.talisTurn || 0));
@@ -662,7 +664,6 @@
       if (hasGold(p, "oro_muralla")) add("muralla", "Oro Muralla", 1);
       if (idOn && c.race === "lol:Demacia") add("ident", "Valor de Demacia", 1);
       if (idOn && c.race === "hp:Hufflepuff") add("ident", "Lealtad", 1);
-      if (c.source === "hp" && franchiseOn(p, "hp")) add("dumbledore", "Ejército de Dumbledore", 1);
       if (c.role === "tanque" && hasRoles(p, "tanque", "soporte")) add("escolta", "Escolta", 1);
       if (isArch(c, "hielo") && archOn(p, "hielo")) add("arch", "Escarcha", 1);
       if (m === "estano" || m === "nacido") add("metal", m === "nacido" ? "Nacido de la Bruma" : "Estaño", 1);
@@ -671,6 +672,10 @@
     const SYN_FREE = { temp: 1, perm: 1, arma: 1, feru: 1, linaje: 1 };   // v48: el Oro de Linaje siempre se nota (no lo come el tope)
     const syn = out.filter(b => !SYN_FREE[b.k] && b.v > 0).reduce((t, b) => t + b.v, 0);
     if (syn > SYN_CAP) out.push({ k: "tope", label: `Tope de sinergias (máx. +${SYN_CAP})`, v: SYN_CAP - syn });
+    // v49: tope total: sobre su fuerza base, un aliado gana como máximo +TOTAL_CAP (armas y oros incluidos);
+    // no cuentan los efectos de un solo turno (Impulso) ni la Feruquimia guardada
+    const tot = out.filter(b => b.k !== "temp" && b.k !== "feru").reduce((t, b) => t + b.v, 0);
+    if (tot > TOTAL_CAP) out.push({ k: "tope", label: `Tope total (máx. +${TOTAL_CAP})`, v: TOTAL_CAP - tot });
     return out;
   }
   function unblockable(ally, g = null, pi = null) {
@@ -770,7 +775,11 @@
     const findAlly = (pl, id) => pl.allies.find(a => a.inst.iid === id);
     if (c.type === "aliado") {
       const ally = { inst, card: c, sick: !c.abil.includes("furia"), weapons: [], temp: 0 };
+      // v49 · Copa de las Casas (Estandarte Harry Potter): al bajar un alumno de una casa, si ya tienes en juego uno de OTRA casa, robas 1 (una vez por turno)
+      const HOUSES = /^hp:(Gryffindor|Slytherin|Ravenclaw|Hufflepuff)$/;
+      const copa = HOUSES.test(c.race) && franchiseOn(p, "hp") && !p.copaTurn && p.allies.some(o => HOUSES.test(o.card.race) && o.card.race !== c.race);
       p.allies.push(ally);
+      if (copa) { p.copaTurn = true; log(g, `🏆 Copa de las Casas: ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
       if (p.warriorPending) { ally.temp += p.warriorPending; log(g, `⚔️ ${c.name} recibe el +${p.warriorPending} del Oro Guerrero`, pi); p.warriorPending = 0; }
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);
       const mt = metal(c);
@@ -794,7 +803,10 @@
       }
       if (c.abil.includes("leyenda")) draw(g, pi, 1);
     } else if (c.type === "arma") {
-      const a = findAlly(p, targetIid); a.weapons.push(inst);
+      const a = findAlly(p, targetIid);
+      // v49: una sola arma por aliado (si ya tenía una, la anterior se va al cementerio)
+      if (a.weapons.length) { const old = a.weapons.splice(0); p.cem.push(...old); log(g, `🗡️ ${a.card.name} suelta ${old.map(w => w.card.name).join(", ")}`, pi); }
+      a.weapons.push(inst);
       log(g, `${c.emoji} ${p.name} equipa ${c.name} a ${a.card.name}`, pi);
     } else if (c.type === "totem") {
       p.totems.push(inst);
@@ -879,6 +891,9 @@
         if (survived && killed && x.card.race === "lol:El Vacío" && identityOn(pl, x.card.race) && (x.feast || 0) < 2) { x.feast = (x.feast || 0) + 1; log(g, `🕳️ Hambre del Vacío: ${x.card.name} +1 permanente`, pIdx); }
       };
       grow(att, A, ai, !attDies, blkDies); grow(blk, D, di, !blkDies, attDies);
+      // v49 · Subir de nivel (Estandarte LoL): el aliado de LoL que sobrevive a un choque y destruye al otro gana +1 permanente (máx. +2)
+      const lvl = (x, pl, pIdx, survived, killed) => { if (survived && killed && x.card.source === "lol" && franchiseOn(pl, "lol") && (x.lvl || 0) < 2) { x.lvl = (x.lvl || 0) + 1; log(g, `⬆️ ${x.card.name} sube a nivel ${x.lvl + 1}`, pIdx); } };
+      lvl(att, A, ai, !attDies, blkDies); lvl(blk, D, di, !blkDies, attDies);
       if (blkDies) destroyAlly(g, di, blk);
       if (attDies) destroyAlly(g, ai, att);
     }
