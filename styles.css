@@ -1587,8 +1587,7 @@ html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); }
    y la partida en dos columnas (registro y vista de carta a la izquierda, mesa a la derecha). */
 @media (min-width: 1000px) and (min-height: 620px) {
   body { align-items: center; background: radial-gradient(80% 70% at 50% 30%, #1b1540, #060510); }
-  #app { max-width: min(1400px, calc(100vw - 32px)); height: min(calc(100dvh - 24px), 980px); flex-direction: row-reverse;
-    border-radius: 18px; border: 1px solid var(--line); }
+  #app { max-width: none; width: 100vw; height: 100dvh; flex-direction: row-reverse; border-radius: 0; border: 0; }
   #nav { flex-direction: column; width: 108px; height: auto; padding: 18px 0; gap: 4px; border-top: 0; border-left: 1px solid var(--line); justify-content: flex-start; }
   #nav button { flex: none; height: 78px; font-size: 14px; }
   #view { padding: 26px 34px 30px; }
@@ -1607,24 +1606,26 @@ html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); }
   .overlay.bottom .sheet { border-bottom-width: 14px; border-image-width: 14px 12px 14px 12px; max-height: 82dvh; }
   .logfull { max-width: 640px; }
 
-  /* Partida en dos columnas */
+  /* Partida en dos columnas: izquierda historial, vista grande y botones; derecha la mesa y la mano */
   .game { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); column-gap: 14px; padding: 0 14px 0 10px;
-    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "top top" "hist enemy" "side tick" "side sanct" "side me" "side hand" "side actions"; }
+    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "hist enemy" "hist tick" "hist sanct" "hist me" "acts hand"; }
   .game > * { grid-column: 2; }
-  .game > .mesa-fx { grid-column: auto; }
+  .game > .mesa-fx { grid-column: 1 / -1; grid-row: 1 / -1; }
   .game > .g-top { grid-area: top; padding: 8px 4px; }
-  .game > .hist { grid-area: hist; margin: 6px 0 0; align-self: start; min-height: 120px; max-height: 100%; overflow: hidden; }
+  .game > .hist { grid-area: hist; margin: 6px 0 0; align-self: start; min-height: 120px; max-height: 160px; overflow: hidden; }
   .game > .zone.enemy { grid-area: enemy; } .game > .zone.me { grid-area: me; }
-  .game > .tickrow { grid-area: tick; } .game > .sanct { grid-area: sanct; }
-  .game > .hand { grid-area: hand; height: 196px; } .game > .actions { grid-area: actions; padding-bottom: 12px; }
-  .game > .actions .btn { max-width: 340px; }
-  .game > .actions { justify-content: center; }
-  /* el ancho de la mesa sale del alto disponible, para que las dos zonas quepan sin desbordarse */
-  .zone .board { max-width: min(820px, calc((min(100dvh - 24px, 980px) - 570px) * 2.14 + 20px)); width: 100%; margin: 0 auto; }
+  .game > .tickrow { grid-area: tick; } .game > .tickrow .ticker { min-height: 30px; } .game > .sanct { grid-area: sanct; }
+  /* la mano crece con el alto de la ventana; los botones van abajo a la izquierda, uno sobre otro */
+  .game > .hand { grid-area: hand; height: clamp(130px, 19dvh, 196px); padding-top: 18px; }
+  .hand .hc { width: calc((clamp(130px, 19dvh, 196px) - 34px) * 0.72); margin-right: -10px; }
+  .game > .actions { grid-area: acts; flex-direction: column; justify-content: flex-end; padding: 0 0 14px; gap: 8px; }
+  .game > .actions .btn { max-width: none; width: 100%; flex: none; min-height: 48px; }
+  /* el ancho de la mesa sale del alto que le queda a cada zona, para que nada se corte */
+  .zone .board { max-width: min(1100px, calc((100dvh - 320px - clamp(130px, 19dvh, 196px)) / 2 * 4.29 + 20px)); width: 100%; margin: 0 auto; }
   .zone { overflow: hidden; }
-  .hand .hc { width: 116px; margin-right: -10px; }
   .hist .hl, .hist > * { font-size: 15px; }
+  .game > #block-sheet { left: 324px !important; right: 14px !important; max-width: none; width: auto !important; }
 }
 /* Mouse: levantar la carta de la mano al pasar por encima, y vista grande de cartas (#hoverprev) */
 @media (hover: hover) and (pointer: fine) {
@@ -1641,13 +1642,121 @@ html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); }
   .kbd-hint { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid #ffffff44; border-radius: 4px; font-size: 11px; opacity: .7; font-family: "Alegreya Sans", sans-serif; }
 }
 
-/* v51 · teléfono acostado: la mesa no cabe en 390 px de alto → aviso para girarlo (en PC y tablet no aplica) */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  body::before { content: ""; position: fixed; inset: 0; z-index: 9998; background: #0d0a1a; }
-  body::after {
-    content: "📱\A Gira el teléfono\A\A Mitos SBT se juega en vertical";
-    white-space: pre; text-align: center; position: fixed; inset: 0; z-index: 9999;
-    display: flex; align-items: center; justify-content: center;
-    font-family: "IM Fell English SC", Georgia, serif; font-size: 22px; line-height: 1.4; color: #f3d98b;
-  }
+/* v52 · teléfono acostado: menú con barra a la izquierda y partida en dos columnas (mesa | mano y botones) */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 999px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  #app { max-width: none; width: 100vw; height: 100dvh; flex-direction: row-reverse; }
+  #nav { flex-direction: column; width: calc(74px + var(--safe-l, env(safe-area-inset-left))); height: auto; padding: 4px 0 4px env(safe-area-inset-left);
+    border-top: 0; border-left: 1px solid var(--line); justify-content: space-evenly; }
+  #nav button { flex: 1 1 0; min-height: 0; font-size: 10.5px; gap: 1px; }
+  #nav button .ic { font-size: 18px; }
+  #view { padding: 10px calc(14px + env(safe-area-inset-right)) 14px 14px; }
+  #view:not(.game-view) > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .plaques { grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .plaque.pl-tower { grid-column: span 3; min-height: 150px; }
+  .plaque.pl-packs, .plaque.pl-deck, .plaque.pl-prac { grid-column: span 2; min-height: 130px; }
+  #view:not(.game-view) .grid, #view:not(.game-view) .grid.g3, #view:not(.game-view) .grid.g4, #view:not(.game-view) .grid.g5 {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .overlay.bottom .sheet { max-height: 92dvh; }
+  .sheet { max-width: 560px; }
+
+  /* partida: izquierda la mesa (rival arriba, tú abajo), derecha botones de arriba, historial, mano y acciones */
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 30vw, 270px); column-gap: 6px;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "enemy top" "enemy hist" "tick hist" "sanct hand" "me hand" "me actions"; }
+  .game > .mesa-fx { grid-column: 1 / -1; grid-row: 1 / -1; }
+  .game > .g-top { grid-area: top; padding: 4px 2px; gap: 3px; }
+  .game > .g-top .btn { min-height: 30px; min-width: 30px; padding: 0 4px; font-size: 12px; }
+  .game > .g-top .turn b { font-size: 12px; } .game > .g-top .turn span { font-size: 10px; }
+  .game > .hist { grid-area: hist; margin: 0 2px 4px; min-height: 0; max-height: 100%; overflow: hidden; align-self: start; }
+  .game > .zone.enemy { grid-area: enemy; margin: 4px 0 0; } .game > .zone.me { grid-area: me; margin: 0 0 4px; }
+  .game > .tickrow { grid-area: tick; } .game > .sanct { grid-area: sanct; margin: 0 10px; min-height: 12px; }
+  .game > .sanct.has { min-height: 30px; }
+  .game > .tickrow .ticker { margin: 1px 4px; padding-top: 2px; padding-bottom: 2px; font-size: 11px; min-height: 0; }
+  .game > .tickrow .mprop { transform: scale(.7); }
+  .game > .hand { grid-area: hand; align-self: end; height: 128px; padding: 10px 10px 2px; }
+  .game > .hand .hc { width: 70px; margin-right: -16px; }
+  .game > .actions { grid-area: actions; flex-wrap: wrap; gap: 5px; padding: 4px 2px calc(6px + env(safe-area-inset-bottom)); }
+  .game > .actions .btn { min-height: 38px; font-size: 13px; padding: 0 8px; }
+  .zone { padding: 3px 5px; gap: 2px; overflow: hidden; }
+  .zone .strip { zoom: .68; }
+  .zone .syn-row { zoom: .85; }
+  /* el tablero toma el ancho que le permite el alto: (alto de la zona − franja) × 6 cartas */
+  .zone .board { width: 100%; max-width: calc((50dvh - 118px) * 4.29 + 20px); margin: 0 auto; }
+  .game-view, #view.game-view { overflow: hidden; }
+  .game > .tickrow { min-height: 0; }
+  .game > .tickrow .ticker { min-height: 26px; }
+  .game > .tickrow .mprop { display: none; }
+  /* la hoja de bloqueo va sobre la columna derecha (la mano), así se ve la mesa al arrastrar */
+  .game > #block-sheet { left: auto !important; right: 0 !important; width: clamp(200px, 30vw, 270px) !important; max-width: none; max-height: 100% !important; overflow-y: auto;
+    border-radius: 16px 0 0 0 !important; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)) !important; }
+  .game > #block-sheet .btn { min-height: 38px; font-size: 13px; }
 }
+
+/* v52 · aviso "Turno del rival": con el marco de acero de la partida, angosto y centrado (no de lado a lado) */
+.summary { left: 50%; right: auto; width: min(440px, calc(100% - 24px)); translate: -50% 0; border-radius: 0; border: 14px solid transparent;
+  border-image: url("art/ui/borde_juego.png") 32 / 14px / 0 stretch; background: linear-gradient(180deg, #1c2133f5, #0e1220f5) border-box;
+  background-clip: border-box; padding: 4px 10px; box-shadow: 0 14px 40px #000b; }
+.summary .rs-t { font-family: "Fell SC", serif; font-weight: 400; font-size: 17px; color: #f2d58c; letter-spacing: .5px; }
+.summary .rs-x { font-size: 14.5px; color: #e9e2cf; }
+@media (min-width: 1000px) and (min-height: 620px) {
+  /* en PC va en la columna izquierda, bajo el historial, donde no tapa la mesa */
+  .summary { left: 10px; translate: none; width: 290px; top: 190px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .summary { left: auto; right: 4px; translate: none; width: clamp(196px, 30vw, 266px); top: 44px; }
+  .summary .rs-x { font-size: 12.5px; }
+}
+
+@media (min-width: 1000px) and (min-height: 620px) and (max-height: 820px) {
+  .game > .zone .strip { zoom: .8; }   /* ventana baja: la franja del jugador más chica para que la mesa no se corte */
+}
+
+/* v52 · atajos: número sobre cada carta de la mano (y sobre tus aliados al elegir atacantes), solo con teclado y mouse en pantalla ancha */
+@media (min-width: 1000px) and (min-height: 620px) and (hover: hover) {
+  .game .hand { counter-reset: hc; }
+  .game .hand .hc { counter-increment: hc; position: relative; }
+  .game .hand .hc::before, .game.m-attack .zone.me .board .card::before {
+    content: counter(hc); position: absolute; top: -12px; left: 50%; translate: -50% 0; z-index: 7; min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 6px; background: #0d1020e6; border: 1px solid #f2d58c88; color: #f2d58c; font: 700 12px/18px "Alegreya Sans", sans-serif; text-align: center; pointer-events: none; }
+  .game.m-attack .zone.me .board { counter-reset: hc; }
+  .game.m-attack .zone.me .board .card { counter-increment: hc; }
+  .game.m-attack .zone.me .board .card::before { top: 4px; }
+}
+
+/* v52 · legendaria al abrir sobres: fuego (Kenney Particle Pack, CC0) en vez de rayos girando */
+.spot-fire .lf-back, .spot-fire .lf-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spot-fire .lf-back { z-index: 1; } .spot-fire .lf-front { z-index: 3; }
+.spot-fire .spot-dark { background: radial-gradient(70% 60% at 50% 55%, #2a0c04e6, #050200f7); }
+.spot-fire .spot-flash { background: radial-gradient(circle at 50% 50%, #fff6d8, #ffb23a 45%, #ff5a0a00 75%); }
+.spot-fire .sn1 { font-family: "Fell SC", "Cinzel", serif; font-weight: 400; letter-spacing: 4px; font-size: 38px;
+  background: linear-gradient(180deg, #fff7d0 10%, #ffc23a 45%, #ff6a12 80%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 10px #ff6a12aa) drop-shadow(0 2px 0 #3a0a00); }
+.spot-fire .sn2 { font-family: "Fell SC", serif; font-weight: 400; font-size: 20px; color: #ffe7b8; }
+
+/* ===== v52 · mesas con texturas de fotos reales (Poly Haven, CC0): menos "paño de casino" =====
+   Cada zona: viñeta + color del lado (azul tú, rojo rival) mezclado en modo "color" sobre la textura, así se ve el material y no un degradado plano. */
+.game.mesa-clasico .zone, .game.mesa-taberna .zone, .game.mesa-altar .zone, .game.mesa-forja .zone {
+  background-image: radial-gradient(120% 95% at 50% 50%, #0000 35%, #000a 100%), linear-gradient(var(--dark, #0000), var(--dark, #0000)), linear-gradient(var(--tint), var(--tint)), var(--tex);
+  background-size: auto, auto, auto, var(--tex-size, 360px);
+  background-blend-mode: normal, normal, color, normal; background-color: #000; }
+/* Tapete Real: cuero cosido sobre mesa de nogal */
+.game.mesa-clasico::before { background: radial-gradient(90% 70% at 50% 45%, #0000, #000c), linear-gradient(#000000a0, #000000a0), url("art/mesa/nogal.webp") center / 640px; filter: none; }
+html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70% at 50% 45%, #0000, #000c), linear-gradient(#000000a0, #000000a0), url("art/mesa/nogal.webp") center / 640px; }
+.game.mesa-clasico .zone { --tex: url("art/mesa/cuero.webp"); --tex-size: 300px; --dark: #0000003a; }
+.game.mesa-clasico .zone.me { --tint: #34508a; } .game.mesa-clasico .zone.enemy { --tint: #7e2a34; }
+.game.mesa-clasico .zone::after { display: none; }
+.game.mesa-clasico .zone::before { border: 1.5px dashed #e9cf9a70; inset: 6px; }
+/* Taberna del Gato: piso de tablones y cubierta de nogal */
+.game.mesa-taberna::before { background: radial-gradient(70% 55% at 50% 42%, #ffb35a22, #0000 70%), linear-gradient(#2a140699, #1a0a03cc), url("art/mesa/tablones.webp") center / 520px; background-blend-mode: normal, multiply, normal; filter: none; }
+.game.mesa-taberna .zone { --tex: url("art/mesa/nogal.webp"); --tex-size: 420px; --dark: #0000005a; }
+.game.mesa-taberna .zone.me { --tint: #3a4e86; } .game.mesa-taberna .zone.enemy { --tint: #7a3020; }
+/* Altar de Piedra: losas de castillo y piso de adoquines */
+.game.mesa-altar::before { background: radial-gradient(90% 70% at 50% 40%, #0000, #000d), linear-gradient(#0a0c14b0, #0a0c14b0), url("art/mesa/adoquin.webp") center / 420px; filter: none; }
+.game.mesa-altar .zone { --tex: url("art/mesa/losas.webp"); --tex-size: 380px; --dark: #00000080; }
+.game.mesa-altar .zone.me { --tint: #34507a; } .game.mesa-altar .zone.enemy { --tint: #6a2a3a; }
+/* Forja del Dragón: adoquines quemados (la lava y las brasas siguen igual) */
+.game.mesa-forja .zone { --tex: url("art/mesa/adoquin.webp"); --tex-size: 300px; --dark: #0000009a; }
+.game.mesa-forja .zone.me { --tint: #5a3a2a; } .game.mesa-forja .zone.enemy { --tint: #7a2a12; }
+/* la vista previa de las mesas (tienda) también lleva la clase .game: que no tome la grilla de PC ni la de teléfono acostado */
+.mesa-prev.game { display: flex !important; flex-direction: column; padding: 6px 0 !important; }
+.mesa-prev.game > .zone { margin: 0 6px !important; }

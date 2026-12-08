@@ -1131,12 +1131,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         async function legendary(r, auto) {
           const card = cardEl(r.it.card, { big: true });
           const sc = h("div", { class: "spot-card" }, h("div", { class: "in" }, h("div", { class: "face front" }, h("span", null, "SBT")), h("div", { class: "face back" }, card)));
-          const dark = h("div", { class: "spot-dark" }), rays = h("div", { class: "rays" }), flash = h("div", { class: "spot-flash" });
+          const dark = h("div", { class: "spot-dark" }), flash = h("div", { class: "spot-flash" });
           const nm = h("div", { class: "spot-name" }, h("div", { class: "sn1" }, "¡LEGENDARIA!"), h("div", { class: "sn2" }, r.it.card.name));
           const hint2 = h("div", { class: "spot-hint" }, "Toca para continuar");
-          const sp = h("div", { class: "spot" }, dark, rays, sc, flash, nm, hint2);
-          ov.append(sp);
-          anim2(dark, [{ opacity: 0 }, { opacity: .92 }], 500); anim2(rays, [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)" }], 1400);
+          const fire = legendFire();          // v52: fuego de verdad (Kenney Particle Pack, CC0) en vez de los rayos
+          const sp = h("div", { class: "spot spot-fire" }, dark, fire.back, sc, fire.front, flash, nm, hint2);
+          ov.append(sp); fire.start(sp, sc);
+          anim2(dark, [{ opacity: 0 }, { opacity: .94 }], 500);
           SFX.play("gemdeep"); await fx(550);
           if (!RM) {
             sc.animate([{ transform: "translate(0,0) scale(1)" }, { transform: "translate(-3px,2px) scale(1.02)" }, { transform: "translate(4px,-3px) scale(1.04)" }, { transform: "translate(-6px,4px) scale(1.06)" },
@@ -1145,20 +1146,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
           haptic([40, 40, 60, 40, 90]);
           await fx(1300);
           SFX.play("reveal", "legendario");
-          sc.classList.add("on"); anim2(flash, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 0 }], 600);
+          sc.classList.add("on"); fire.burst(); anim2(flash, [{ opacity: 0 }, { opacity: .6, offset: .12 }, { opacity: 0 }], 600);
           anim2(nm, [{ opacity: 0, transform: "translateY(20px) scale(.8)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], 700, "cubic-bezier(.2,1.4,.4,1)");
           haptic([120]);
-          if (!RM) {
-            const r0 = sc.getBoundingClientRect(), a0 = ov.getBoundingClientRect(), cx = r0.left - a0.left + r0.width / 2, cy = r0.top - a0.top + r0.height / 2;
-            for (let i = 0; i < 36; i++) {
-              const e = h("i", { class: "gp", style: `left:${cx}px;top:${cy}px` }); sp.append(e);
-              const ang = Math.random() * Math.PI * 2, d = 90 + Math.random() * 190;
-              e.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px,${Math.sin(ang) * d}px) scale(.2)`, opacity: 0 }], { duration: 900 + Math.random() * 700, easing: "cubic-bezier(.1,.8,.3,1)", fill: "forwards" }).finished.then(() => e.remove()).catch(() => e.remove());
-            }
-          }
           await fx(900); hint2.style.opacity = 1;
           await new Promise(res => { let t; const go2 = () => { clearTimeout(t); spotDismiss = null; res(); }; spotDismiss = go2; if (auto && !opts.stack) t = setTimeout(go2, 1800); sp.addEventListener("click", go2, { once: true }); });
-          await anim2(sp, [{ opacity: 1 }, { opacity: 0 }], 350); sp.remove();
+          fire.calm(); await anim2(sp, [{ opacity: 1 }, { opacity: 0 }], 350); fire.stop(); sp.remove();
         }
         async function revealAll() {
           btnAll.disabled = true; btnSkip.style.display = opts.stack ? "" : "none";
@@ -1545,9 +1538,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* ---------------------------------------------------------------- Mesas (v7) */
   // Se compran con SBT points o se ganan en el pase. Cada una tiene dos adornos que reaccionan al tocarlos.
   const MESAS = {
-    clasico:  { name: "Tapete Real",       tier: "comun",      desc: "Terciopelo con bordado de hilo dorado.", props: ["candle", "hourglass"] },
-    taberna:  { name: "Taberna del Gato",  tier: "raro",       price: 1500, desc: "Madera gastada, cuero y luz de farol.", props: ["mug", "dice"] },
-    altar:    { name: "Altar de Piedra",   tier: "epico",      price: 3000, desc: "Mármol negro con incrustaciones de oro.", props: ["brazier", "gong"] },
+    clasico:  { name: "Tapete Real",       tier: "comun",      desc: "Cuero cosido sobre una mesa de nogal.", props: ["candle", "hourglass"] },
+    taberna:  { name: "Taberna del Gato",  tier: "raro",       price: 1500, desc: "Cubierta de nogal, piso de tablones y luz de farol.", props: ["mug", "dice"] },
+    altar:    { name: "Altar de Piedra",   tier: "epico",      price: 3000, desc: "Losas de castillo sobre piso de piedra.", props: ["brazier", "gong"] },
     sakura:   { name: "Jardín de Sakura",  tier: "epico",      pass: ["free", 20], desc: "Pétalos que caen sobre el templo.", props: ["lantern", "bell"] },
     tormenta: { name: "Tormenta Eterna",   tier: "legendario", price: 8000, desc: "Lluvia, rayos y esferas de luz tormentosa.", props: ["sphere", "rod"] },
     forja:    { name: "Forja del Dragón",  tier: "legendario", pass: ["premium", 40], desc: "Grietas de lava, brasas y el ojo del dragón.", props: ["anvil", "eye"] },
@@ -1948,7 +1941,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel, Alegreya Sans e IM Fell English SC (Igino Marini), licencia SIL Open Font License."), legal("Marcos de los menús", "Kenney (kenney.nl): Fantasy UI Borders, licencia CC0."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel, Alegreya Sans e IM Fell English SC (Igino Marini), licencia SIL Open Font License."), legal("Marcos de los menús", "Kenney (kenney.nl): Fantasy UI Borders, licencia CC0. Fuego de las cartas legendarias: Kenney (kenney.nl), Particle Pack, licencia CC0. Texturas de las mesas (cuero, nogal, tablones, losas y adoquines): Poly Haven (polyhaven.com), licencia CC0."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -3077,6 +3070,123 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (specs.length) txt += " ✨ Sinergias: " + [...new Set(specs.map(x => x.replace(EM, "").split(":")[0]))].join(", ") + ".";
     return txt;
   }
+
+  /* ----- v52 · fuego de la carta legendaria (sprites de Kenney Particle Pack, CC0, teñidos en el momento) -----
+     Dos lienzos: uno detrás de la carta (llamas, resplandor, humo) y otro delante (brasas y destellos), así la carta se ve entera. */
+  const LF_SRC = { fire1: "art/fx/k_fire1.webp", fire2: "art/fx/k_fire2.webp", wisp: "art/fx/k_wisp1.webp", flame: "art/fx/k_flame.webp",
+    glow: "art/fx/k_glow.webp", star: "art/fx/k_star.webp", twirl: "art/fx/k_twirl.webp", smoke: "art/fx/k_smoke.webp" };
+  const LF_COL = { core: "#fff1b0", hot: "#ffc23a", fire: "#ff6a12", deep: "#c4280a", gold: "#ffd86a", smoke: "#2a1a14" };
+  const LF = { img: {}, tint: {}, ready: null };
+  function lfLoad() {
+    if (LF.ready) return LF.ready;
+    LF.ready = Promise.all(Object.entries(LF_SRC).map(([k, u]) => new Promise(res => { const im = new Image(); im.onload = () => { LF.img[k] = im; res(); }; im.onerror = () => res(); im.src = u; })));
+    return LF.ready;
+  }
+  function lfTint(k, col) {               // sprite blanco → color (se guarda: se tiñe una sola vez)
+    const key = k + col; if (LF.tint[key]) return LF.tint[key];
+    const im = LF.img[k]; if (!im) return null;
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+    return (LF.tint[key] = c);
+  }
+  function legendFire() {
+    const back = h("canvas", { class: "lf-back", "aria-hidden": "true" }), front = h("canvas", { class: "lf-front", "aria-hidden": "true" });
+    const bx = back.getContext("2d"), fx2 = front.getContext("2d");
+    const P = [];                          // { k, x, y, vx, vy, s, gs, r, vr, t, life, layer, cols, add, a }
+    let W = 0, H = 0, D = 1, raf = 0, last = 0, alive = false, mode = "build", heat = 0, cr = null, host = null, card = null, tAll = 0;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const FIRE = ["core", "hot", "fire", "deep"];
+    function size() {
+      const r = host.getBoundingClientRect(); D = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      for (const c of [back, front]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+      const q = card.getBoundingClientRect(); cr = { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
+    }
+    function add(p) { p.t = 0; P.push(p); if (P.length > 420) P.shift(); }
+    function flameAt(x, y, big, up) {          // una lengua de fuego que sube y se apaga de amarilla a roja
+      const q = Math.random();
+      if (q < .6) add({ k: "flame", x, y, vx: rnd(-10, 10), vy: -rnd(70, 160) * (up || 1), s: rnd(.45, .8) * big, sy: rnd(1.2, 1.9), gs: rnd(-.2, .25),
+        r: rnd(-.25, .25), vr: rnd(-.5, .5), life: rnd(.45, .9), layer: 0, cols: FIRE, add: 1, a: rnd(.7, 1) });
+      else add({ k: q < .85 ? "wisp" : "fire2", x, y, vx: rnd(-14, 14), vy: -rnd(60, 150) * (up || 1), s: rnd(.22, .4) * big, gs: rnd(.3, .8),
+        r: rnd(-.5, .5), vr: rnd(-1.2, 1.2), life: rnd(.55, 1), layer: 0, cols: FIRE, add: 1, a: rnd(.4, .7) });
+    }
+    function ember(x, y, sp) {
+      add({ k: "dot", x, y, vx: rnd(-40, 40) * (sp || 1), vy: -rnd(40, 140) * (sp || 1), s: rnd(1.2, 2.8), life: rnd(1.2, 2.6), layer: 1, wob: rnd(0, 6.28), col: Math.random() < .5 ? "#ffd27a" : "#ff8a2a", a: 1 });
+    }
+    function step(now) {
+      const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tAll += dt;
+      if (!host.isConnected) { stop(); return; }
+      if (mode === "build") heat = Math.min(1, heat + dt / 1.3);
+      // fuentes continuas: llamas por el borde de abajo y los lados de la carta, brasas sueltas
+      const rate = mode === "build" ? 40 + heat * 110 : mode === "idle" ? 70 : mode === "calm" ? 0 : 90;
+      let n = rate * dt + Math.random();
+      while (n-- > 1) {
+        const side = Math.random();
+        if (side < .55) flameAt(cr.x + rnd(.05, .95) * cr.w, cr.y + cr.h - rnd(0, 14), .7 + heat * .7);
+        else { const left = Math.random() < .5; flameAt(cr.x + (left ? rnd(-6, 10) : cr.w - rnd(-6, 10)), cr.y + rnd(.25, 1) * cr.h, .55 + heat * .4, .8); }
+      }
+      if (mode !== "calm" && Math.random() < dt * (8 + heat * 16)) ember(cr.x + rnd(0, 1) * cr.w, cr.y + cr.h * rnd(.6, 1.05));
+      if (mode !== "calm" && Math.random() < dt * 3) add({ k: "smoke", x: cr.x + rnd(.2, .8) * cr.w, y: cr.y + rnd(-10, 30), vx: rnd(-10, 10), vy: -rnd(20, 45), s: rnd(.5, .9), gs: .5,
+        r: rnd(0, 6.28), vr: rnd(-.3, .3), life: rnd(2, 3.2), layer: 0, cols: ["smoke"], add: 0, a: .45 });
+      draw(dt);
+      if (alive) raf = requestAnimationFrame(step);
+    }
+    function draw(dt) {
+      for (const [x, L] of [[bx, 0], [fx2, 1]]) { x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, H); }
+      // resplandor detrás de la carta, late suave
+      const g = lfTint("glow", LF_COL.fire);
+      if (g) { const pul = 1 + Math.sin(tAll * 5) * .04, sz = Math.max(cr.w, cr.h) * 2.1 * (.6 + heat * .5) * pul;
+        bx.globalCompositeOperation = "lighter"; bx.globalAlpha = .18 + heat * .2; bx.drawImage(g, cr.x + cr.w / 2 - sz / 2, cr.y + cr.h / 2 - sz / 2, sz, sz); }
+      for (let i = P.length - 1; i >= 0; i--) {
+        const p = P[i]; p.t += dt; const u = p.t / p.life;
+        if (u >= 1) { P.splice(i, 1); continue; }
+        if (p.drag) { const k = Math.pow(p.drag, dt); p.vx *= k; p.vy *= k; }
+        p.vy -= (p.lift || 0) * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; if (p.vr) p.r += p.vr * dt;
+        const x = p.layer ? fx2 : bx;
+        if (p.k === "dot") {                       // brasa con estela corta
+          p.wob += dt * 6; p.x += Math.sin(p.wob) * 18 * dt;
+          x.globalCompositeOperation = "lighter"; x.globalAlpha = p.a * (u < .1 ? u / .1 : 1 - u) ;
+          x.strokeStyle = p.col; x.lineWidth = p.s; x.lineCap = "round";
+          x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * .05, p.y - p.vy * .05); x.stroke();
+          continue;
+        }
+        // color según la edad: amarillo → naranjo → rojo (cruza entre dos tintes)
+        const cs = p.cols, f = u * (cs.length - 1), i0 = Math.min(cs.length - 1, Math.floor(f)), i1 = Math.min(cs.length - 1, i0 + 1), m = f - i0;
+        const sz = 256 * p.s * (1 + p.gs * u), sh = sz * (p.sy || 1);
+        const fade = (u < .15 ? u / .15 : 1) * (1 - u) * p.a;
+        x.globalCompositeOperation = p.add ? "lighter" : "source-over";
+        x.save(); x.translate(p.x, p.y); if (p.r) x.rotate(p.r);
+        const t0 = lfTint(p.k, LF_COL[cs[i0]]), t1 = lfTint(p.k, LF_COL[cs[i1]]);
+        if (t0) { x.globalAlpha = fade * (1 - m); x.drawImage(t0, -sz / 2, -sh * (p.sy ? .8 : .5), sz, sh); }
+        if (t1 && m > .02) { x.globalAlpha = fade * m; x.drawImage(t1, -sz / 2, -sh * (p.sy ? .8 : .5), sz, sh); }
+        x.restore();
+      }
+      bx.globalAlpha = 1; fx2.globalAlpha = 1;
+    }
+    function start(sp, sc) {
+      host = sp; card = sc;
+      if (RM) return;
+      lfLoad().then(() => { if (!host.isConnected) return; size(); alive = true; last = performance.now(); raf = requestAnimationFrame(step); });
+    }
+    function burst() {                           // la carta se da vuelta: estallido de fuego, anillos y destellos
+      if (RM || !cr) return; mode = "burst"; heat = 1;
+      const cx = cr.x + cr.w / 2, cy = cr.y + cr.h / 2;
+      for (let i = 0; i < 70; i++) {
+        const ang = rnd(0, 6.28), v = rnd(220, 620);
+        add({ k: Math.random() < .5 ? "fire1" : "fire2", x: cx + Math.cos(ang) * cr.w * .2, y: cy + Math.sin(ang) * cr.h * .2, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 60,
+          drag: .04, lift: 120, s: rnd(.35, .7), gs: rnd(.6, 1.4), r: rnd(0, 6.28), vr: rnd(-3, 3), life: rnd(.7, 1.35), layer: 0, cols: FIRE, add: 1, a: rnd(.6, 1) });
+      }
+      for (let i = 0; i < 2; i++) add({ k: "twirl", x: cx, y: cy, vx: 0, vy: 0, s: .9 + i * .5, gs: 1.6, r: rnd(0, 6.28), vr: i ? -2.4 : 3, life: .9 + i * .3, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
+      add({ k: "glow", x: cx, y: cy, vx: 0, vy: 0, s: 2.2, gs: .6, life: .55, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
+      for (let i = 0; i < 46; i++) { const ang = rnd(0, 6.28), v = rnd(160, 520); add({ k: "dot", x: cx, y: cy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, drag: .2, lift: 90, s: rnd(1.4, 3.2), life: rnd(.9, 2.2), layer: 1, wob: rnd(0, 6), col: Math.random() < .5 ? "#fff0b0" : "#ffae3a", a: 1 }); }
+      const corners = [[cr.x, cr.y], [cr.x + cr.w, cr.y], [cr.x, cr.y + cr.h], [cr.x + cr.w, cr.y + cr.h]];
+      corners.forEach(([x, y], i) => setTimeout(() => add({ k: "star", x, y, vx: 0, vy: 0, s: .55, gs: .4, r: 0, vr: 1.2, life: .8, layer: 1, cols: ["core", "gold"], add: 1, a: 1 }), 120 + i * 90));
+      setTimeout(() => { if (mode === "burst") mode = "idle"; }, 1100);
+    }
+    function calm() { mode = "calm"; }
+    function stop() { alive = false; cancelAnimationFrame(raf); P.length = 0; }
+    return { back, front, start, burst, calm, stop };
+  }
   function showSummary(txt) {
     const old = $("#summary"); if (old) old.remove();
     const el = h("div", { class: "summary", id: "summary", role: "button" },
@@ -3227,20 +3337,21 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn ghost sm", id: "btn-speed", onclick: cycleSpeed, "aria-label": "Velocidad: " + SPEED_NAME[S.speed] }, SPEED_ICON[S.speed] || "▶️"),
       h("button", { class: "btn ghost sm", id: "btn-sound", onclick: toggleSound, "aria-label": "Sonido" }, S.sound === false ? "🔇" : "🔊"),
       h("button", { class: "btn ghost sm", id: "btn-log", onclick: openLog, "aria-label": "Registro" }, "📜"),
+      fsOk() ? h("button", { class: "btn ghost sm", id: "btn-fs", onclick: toggleFs, "aria-label": "Pantalla completa", "data-noicon": "" }, document.fullscreenElement ? "🗗" : "⛶") : null,
       G.online ? h("button", { class: "btn ghost sm", id: "btn-emo", onclick: emoteSheet, "aria-label": "Mensaje rápido" }, "💬") : null,
       S.admin ? h("button", { class: "btn ghost sm", id: "btn-admin", onclick: openGameAdmin, "aria-label": "Modo pruebas" }, "🛠️") : null);
     const ticker = h("div", { class: "ticker" + (G.mode === "target" || G.mode === "attack" || G.mode === "block" ? " warn" : "") + (animTicker ? " anim" : ""), id: "ticker" }, G.ticker);
 
     const actions = h("div", { class: "actions" });
     if (G.busy) {
-      actions.append(G.own ? h("div", { class: "muted center grow", style: "min-height:50px" }, "") : h("button", { class: "btn ghost", id: "btn-skip", onclick: skipAnim }, "⏩ Saltar"));
+      actions.append(G.own ? h("div", { class: "muted center grow", style: "min-height:50px" }, "") : h("button", { class: "btn ghost", id: "btn-skip", onclick: skipAnim }, "⏩ Saltar", h("span", { class: "kbd-hint" }, "S")));
     } else if (G.mode === "attack") {
       actions.append(
-        h("button", { class: "btn ghost", id: "btn-cancel-attack", onclick: () => { G.mode = "main"; G.sel.clear(); setTicker(); renderGame(); } }, "Cancelar"),
-        h("button", { class: "btn ghost", id: "btn-all", onclick: () => { E.readyAttackers(G.g, 0).forEach(i => G.sel.add(i)); setTicker(); renderGame(); } }, "Todos"),
-        h("button", { class: "btn red", id: "btn-confirm-attack", disabled: !G.sel.size, onclick: confirmAttack }, `⚔️ Atacar (${G.sel.size})`));
+        h("button", { class: "btn ghost", id: "btn-cancel-attack", onclick: () => { G.mode = "main"; G.sel.clear(); setTicker(); renderGame(); } }, "Cancelar", h("span", { class: "kbd-hint" }, "Esc")),
+        h("button", { class: "btn ghost", id: "btn-all", onclick: () => { E.readyAttackers(G.g, 0).forEach(i => G.sel.add(i)); setTicker(); renderGame(); } }, "Todos", h("span", { class: "kbd-hint" }, "T")),
+        h("button", { class: "btn red", id: "btn-confirm-attack", disabled: !G.sel.size, onclick: confirmAttack }, `⚔️ Atacar (${G.sel.size})`, h("span", { class: "kbd-hint" }, "A")));
     } else if (G.mode === "target") {
-      actions.append(h("button", { class: "btn ghost", id: "btn-cancel-target", onclick: () => { G.mode = "main"; G.pending = null; setTicker(); renderGame(); } }, "Cancelar jugada"));
+      actions.append(h("button", { class: "btn ghost", id: "btn-cancel-target", onclick: () => { G.mode = "main"; G.pending = null; setTicker(); renderGame(); } }, "Cancelar jugada", h("span", { class: "kbd-hint" }, "Esc")));
     } else {
       const canAtk = myTurn && ready.length > 0 && G.mode === "main";
       actions.append(
@@ -3250,7 +3361,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
     ensureMesas();
     const mesa = MESAS[S.mesa] || MESAS.clasico;
-    const game = h("div", { class: "game mesa-" + S.mesa + " " + (v.active === 0 ? "turn-me" : "turn-foe") }, mesaFx(S.mesa), top, histStrip(),
+    const game = h("div", { class: "game mesa-" + S.mesa + " " + (v.active === 0 ? "turn-me" : "turn-foe") + " m-" + G.mode }, mesaFx(S.mesa), top, histStrip(),
       h("div", { class: "zone enemy" }, strip(1), synRow(1), board(1)),
       h("div", { class: "tickrow" }, mesaProp(mesa.props[0], "l"), ticker, mesaProp(mesa.props[1], "r")), sanct(),
       h("div", { class: "zone me" }, synRow(0), board(0), strip(0)),
@@ -3695,8 +3806,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       return h("div", { class: "sheet block compact", id: "block-sheet", style: "position:absolute;left:0;right:0;bottom:0;border-radius:22px 22px 0 0;z-index:20;padding:10px 12px calc(10px + var(--safe-b))" },
         h("div", { class: "muted center", style: "font-size:13px;font-weight:800" }, "🛡️ Arrastra tus aliados sobre los atacantes para bloquear"),
         blockPreview(),
-        h("div", { class: "row" }, h("button", { class: "btn ghost", id: "btn-sheet-full", onclick: () => { G.sheetFull = true; renderGame(); } }, "📋 Lista"),
-          h("button", { class: "btn gold grow", id: "btn-confirm-blocks", onclick: confirmBlocks }, "Confirmar bloqueos")));
+        h("div", { class: "row" }, h("button", { class: "btn ghost", id: "btn-sheet-full", onclick: () => { G.sheetFull = true; renderGame(); } }, "📋 Lista", h("span", { class: "kbd-hint" }, "L")),
+          h("button", { class: "btn gold grow", id: "btn-confirm-blocks", onclick: confirmBlocks }, "Confirmar bloqueos", h("span", { class: "kbd-hint" }, "Enter"))));
     }
     const g = G.g, A = g.players[1], D = g.players[0];
     const atks = g.attack.attackers.map(id => A.allies.find(a => a.inst.iid === id)).filter(Boolean);
@@ -4389,6 +4500,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("div", { class: "row", style: "gap:8px;margin-top:8px" }, addInp, h("button", { class: "btn ghost sm", onclick: add }, "Agregar")));
   }
 
+  /* v52 · pantalla completa (PC y Android; en iPhone Safari no existe, entonces no se muestra el botón) */
+  function fsOk() { return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); }
+  function toggleFs() {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    } catch (e) {}
+  }
+  document.addEventListener("fullscreenchange", () => { const b = document.getElementById("btn-fs"); if (b) b.textContent = document.fullscreenElement ? "🗗" : "⛶"; });
   /* =========================================================================================
    * v51 · PC: vista grande de la carta al pasar el mouse (en partida) y atajos de teclado
    * ========================================================================================= */
@@ -4407,7 +4527,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const nm = (card.querySelector(".name") || {}).textContent || "";
     HP.el.replaceChildren(big, h("div", { class: "hp-txt" }, "Clic para ver todos los detalles"));
     const a = app.getBoundingClientRect(), r = hist.getBoundingClientRect();
-    const w = Math.min(260, r.width);
+    const acts = document.querySelector(".game > .actions"), btn = acts && acts.querySelector(".btn");
+    const floor = btn ? btn.getBoundingClientRect().top : innerHeight;          // hasta donde empiezan los botones
+    const w = Math.max(120, Math.min(260, r.width, (floor - r.bottom - 52) / 1.4));
     HP.el.style.width = w + "px";
     HP.el.style.left = (r.left - a.left + (r.width - w) / 2) + "px";
     HP.el.style.top = (r.bottom - a.top + 14) + "px";
@@ -4428,22 +4550,46 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (to !== HP.cur) hoverPrevHide();
   });
   document.addEventListener("keydown", e => {
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) { if (fsOk()) { toggleFs(); e.preventDefault(); } return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     const modal = $("#modal"), ov = modal && modal.lastElementChild;
     const clickIf = el => { if (el && !el.disabled && el.offsetParent !== null) { el.click(); return true; } return false; };
     if (e.key === "Escape") {
-      if (ov) { const b = [...ov.querySelectorAll("button")].find(x => /^(✕|Cerrar|Listo|Volver|Cancelar)/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "Cerrar"); if (clickIf(b)) e.preventDefault(); }
-      return;
+      if (ov) { const b = [...ov.querySelectorAll("button")].find(x => /^(✕|Cerrar|Listo|Volver|Cancelar)/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "Cerrar"); if (clickIf(b)) e.preventDefault(); return; }
+      if (UI.screen !== "game") return;
     }
     if (UI.screen === "game") {
       if (ov) {
         if (e.key === "Enter") { const b = [...ov.querySelectorAll("button.btn.gold")].pop(); if (clickIf(b)) e.preventDefault(); }
         return;
       }
-      if (e.key === " " || e.key === "Enter") { if (clickIf($("#btn-end"))) e.preventDefault(); }
-      else if (e.key === "a" || e.key === "A") { if (clickIf($("#btn-attack"))) e.preventDefault(); }
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, ok = el => { if (clickIf(el)) e.preventDefault(); };
+      const mine = () => [...document.querySelectorAll(".zone.me .board .card")];
+      if (G && G.mode === "attack") {                       // elegir atacantes
+        if (/^[1-9]$/.test(k)) ok(mine()[Number(k) - 1]);
+        else if (k === "t") ok($("#btn-all"));
+        else if (k === "a" || k === "Enter" || k === " ") ok($("#btn-confirm-attack"));
+        else if (k === "Escape" || k === "Backspace" || k === "c") ok($("#btn-cancel-attack"));
+        return;
+      }
+      if (G && G.mode === "target") {                       // elegir objetivo de un hechizo
+        if (k === "Escape" || k === "Backspace" || k === "c") ok($("#btn-cancel-target"));
+        return;
+      }
+      if (G && G.mode === "block") {                        // bloquear
+        if (k === "Enter" || k === " ") ok($("#btn-confirm-blocks"));
+        else if (k === "l") ok($("#btn-sheet-full") || $("#btn-sheet-min"));
+        return;
+      }
+      if (k === " " || k === "Enter") ok($("#btn-end"));
+      else if (k === "a") ok($("#btn-attack"));
+      else if (k === "s") ok($("#btn-skip"));
+      else if (k === "l") ok($("#btn-log"));
+      else if (k === "m") ok($("#btn-sound"));
+      else if (k === "v") ok($("#btn-speed"));
+      else if (/^[1-9]$/.test(k)) ok(document.querySelectorAll(".hand .hc")[Number(k) - 1]);   // jugar la carta N de la mano
       return;
     }
     if (!ov && /^[1-6]$/.test(e.key)) { const b = document.querySelectorAll("#nav button")[Number(e.key) - 1]; if (clickIf(b)) e.preventDefault(); }
@@ -4472,7 +4618,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet, openPack };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {
     const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });
