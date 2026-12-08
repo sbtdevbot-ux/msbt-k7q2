@@ -1570,3 +1570,14 @@ html.ingame .chip.on { background: #34405c; border-color: #b2c0d6; color: #e8eef
 .floor-now.boss { border-image-source: url("art/ui/borde_juego.png"); }
 .floor-now h2 { font-size: 27px; }
 .fl .n { font-family: "Fell SC", serif; font-weight: 400; }
+/* v49b · el relleno llega hasta el marco (antes quedaba un anillo transparente y el marco se veía "suelto") */
+.btn, .sheet, .panel, .endcard, .stat, .fl, .pass-card, .pass-lvlbox, .xpbox, .ptile, .ptip, .floor-now {
+  background-clip: border-box !important; background-origin: border-box !important; }
+.overlay.bottom .sheet { border-top-width: 14px; border-left-width: 12px; border-right-width: 12px; border-image-width: 14px 12px 0 12px; }
+html.ingame .sheet, .endcard { box-shadow: 0 -6px 24px #000a; }
+/* filas del bloqueo y cajas internas: rectas y finas, para que calcen con el marco */
+.brow { border-radius: 3px; background: #0b0f1c; border: 1px solid #b2c0d633; }
+html.ingame .sheet .preview { border-radius: 3px; }
+.endcard { padding: 14px 12px; }
+.sheet { border-image-source: url("art/ui/borde_hoja.png"); }
+html.ingame .sheet { border-image-source: url("art/ui/borde_juego.png"); }
