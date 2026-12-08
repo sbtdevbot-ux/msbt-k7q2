@@ -79,29 +79,29 @@
     [105, "Asedio",             "talisman", "raro",  2, "🔥", "asedio",       "El rival bota 3 cartas de su castillo."],
     [106, "Resurrección",       "talisman", "raro",  3, "🕯️", "resurreccion", "Regresa a tu mano el último aliado de tu cementerio."],
     [107, "Destierro",          "talisman", "epico", 4, "🌀", "destierro",    "Destruye un aliado rival."],
-    [108, "Tormenta",           "talisman", "epico", 4, "🌪️", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
+    [108, "Tormenta",           "talisman", "epico", 3, "🌪️", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
     [111, "Daga",               "arma",     "comun", 1, "🗡️", "arma",         "El aliado equipado gana +1 de fuerza."],
     [112, "Escudo de Bronce",   "arma",     "comun", 1, "🛡️", "arma",         "El aliado equipado gana +3 de fuerza al bloquear."],
     [113, "Espada",             "arma",     "raro",  2, "⚔️", "arma",         "El aliado equipado gana +2 de fuerza."],
-    [114, "Lanza Celeste",      "arma",     "epico", 3, "🔱", "arma",         "El aliado equipado gana +1 de fuerza y es Imbloqueable."],
+    [114, "Lanza Celeste",      "arma",     "epico", 3, "🔱", "arma",         "El aliado equipado gana +1 de fuerza y es Imbloqueable en su próximo ataque (después de atacar, la Lanza se gasta)."],
     [121, "Altar del Oro",      "totem",    "raro",  3, "🪙", "totem_oro",    "Tienes 1 oro extra cada turno."],
     [122, "Muralla",            "totem",    "epico", 3, "🧱", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
-    [123, "Estandarte de Guerra","totem",   "epico", 4, "🚩", "totem_guerra", "Tus aliados tienen +1 de fuerza al atacar."],
-    [124, "Biblioteca Antigua", "totem",    "epico", 4, "📚", "totem_saber",  "Robas 1 carta extra al inicio de tu turno."],
+    [123, "Estandarte de Guerra","totem",   "epico", 3, "🚩", "totem_guerra", "Tus aliados tienen +1 de fuerza al atacar."],
+    [124, "Biblioteca Antigua", "totem",    "epico", 3, "📚", "totem_saber",  "Robas 1 carta extra al inicio de tu turno."],
     // Harry Potter (ids 141+): funcionan en cualquier mazo; con un aliado de Harry Potter en juego rinden más (ver HP_OBJ_TEXT)
     [141, "Expecto Patronum",   "talisman", "comun", 1, "🦌", "sanacion",     "Devuelve 3 cartas de tu cementerio al fondo de tu castillo."],
     [142, "Accio",              "talisman", "comun", 2, "🪶", "refuerzos",    "Roba 2 cartas."],
     [143, "Expelliarmus",       "talisman", "raro",  2, "✨", "rayo",         "Destruye un aliado rival de fuerza 3 o menos."],
     [144, "Piedra de la Resurrección", "talisman", "raro", 3, "💎", "resurreccion", "Regresa a tu mano el último aliado de tu cementerio."],
     [145, "Avada Kedavra",      "talisman", "epico", 4, "💚", "destierro",    "Destruye un aliado rival."],
-    [146, "Fuego Maldito",      "talisman", "epico", 4, "🔥", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
+    [146, "Fuego Maldito",      "talisman", "epico", 3, "🔥", "tormenta",     "Destruye todos los aliados de fuerza 2 o menos (de ambos lados)."],
     [151, "Varita de Acebo",    "arma",     "comun", 1, "🪄", "arma",         "El aliado equipado gana +1 de fuerza."],
-    [152, "Capa de Invisibilidad", "arma",  "raro",  2, "🧥", "arma",         "El aliado equipado es Imbloqueable."],
+    [152, "Capa de Invisibilidad", "arma",  "raro",  2, "🧥", "arma",         "El aliado equipado es Imbloqueable en su próximo ataque (después, la Capa se gasta)."],
     [153, "Espada de Gryffindor", "arma",   "raro",  2, "🗡️", "arma",         "El aliado equipado gana +3 al atacar."],
     [154, "Varita de Saúco",    "arma",     "epico", 3, "🪄", "arma",         "El aliado equipado gana +2 al atacar y +2 al bloquear."],
     [161, "Gringotts",          "totem",    "raro",  3, "🏦", "totem_oro",    "Tienes 1 oro extra cada turno."],
     [162, "Sala de los Menesteres", "totem", "epico", 3, "🚪", "totem_muralla","Cada vez que el rival ataca, recibes 2 de daño menos en total."],
-    [163, "Sombrero Seleccionador", "totem", "epico", 4, "🎩", "totem_saber", "Robas 1 carta extra al inicio de tu turno."],
+    [163, "Sombrero Seleccionador", "totem", "epico", 3, "🎩", "totem_saber", "Robas 1 carta extra al inicio de tu turno."],
   ];
   // Oros especiales: cuentan como oro (no ocupan los 20 cupos), máx. 3 copias y 8 en total por mazo.
   // [id, nombre, rareza, emoji, efecto, texto]
@@ -175,7 +175,7 @@
     bendaleo: { name: "Bendaleo", emoji: "⏩", who: "Deslizador",   text: "Entra listo para atacar." },
     cadmio:   { name: "Cadmio",   emoji: "⏳", who: "Pulsador",     text: "Al entrar, el rival bota 1 carta." },
     nacido:   { name: "Todos los metales", emoji: "🌫️", who: "Nacido de la Bruma",
-                text: "Quema todos los metales: entra listo, +1 al atacar y al bloquear, y +1 más por cada otro alomante tuyo en juego (hasta +2)." },
+                text: "Quema todos los metales: entra listo, +1 al atacar y al bloquear, y +1 más si tienes otro alomante en juego." },
   };
   const ALLOMANCY = {   // id de la carta del Cosmere → metal (nunca cambiar los ids)
     5000001: "nacido", 5000003: "nacido", 5000004: "nacido", 5000005: "nacido", 5000008: "nacido", 5000009: "nacido",
@@ -183,9 +183,9 @@
     5000018: "acero", 5000019: "acero", 5000020: "bendaleo", 5000021: "cadmio",
   };
   const metalOf = card => (card && ALLOMANCY[card.id]) || null;
-  /* Feruquimia (Sazed, el Lord Legislador, Wax): cada turno que no ataca guarda 1 de fuerza (máx. 3) y la libera toda en su próximo choque. */
+  /* Feruquimia (Sazed, el Lord Legislador, Wax): cada turno que no ataca guarda 1 de fuerza (máx. 2) y la libera toda en su próximo choque. */
   const FERUCHEMY = { 5000006: 1, 5000007: 1, 5000008: 1, 5000009: 1, 5000018: 1, 5000019: 1 };
-  const FERU_TEXT = "Feruquimia: cada turno en que no ataca guarda 1 de fuerza (hasta 3) y la libera toda en su próximo choque.";
+  const FERU_TEXT = "Feruquimia: cada turno en que no ataca guarda 1 de fuerza (hasta 2) y la libera toda en su próximo choque.";
 
   const _arch = new Map();
   function archetypesOf(card) {

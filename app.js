@@ -134,7 +134,7 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return Object.assign(DEF(), { gift38: true });   // partida nueva: el regalo de la v38 ya viene en el sobre de bienvenida
+      if (!raw) return Object.assign(DEF(), { gift38: true, gift48: true });   // partida nueva: el regalo de la v38 ya viene en el sobre de bienvenida
       const o = JSON.parse(raw), d = DEF();
       // al cargar: las cartas de LoL y Cosmere toman imagen, splash y crédito actuales del catálogo
       for (const a of Object.values(o.allies || {})) {
@@ -147,6 +147,10 @@
   let S = load();
   const totalPacks = () => S.packs.normal + S.packs.epico + (S.packs.legendario || 0);
   function save(noCloud) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar tu progreso"); } if (!noCloud && typeof cloudSoon === "function") cloudSoon(); }
+
+  /* v48: tamaño del texto (accesibilidad): 0 normal, 1 grande, 2 muy grande */
+  function applyFs() { const r = document.documentElement; r.classList.toggle("fs-1", S.fs === 1); r.classList.toggle("fs-2", S.fs === 2); }
+  applyFs();
 
   /* ---------------------------------------------------------------- pase de batalla (estado) */
   function ensurePass() {
@@ -622,8 +626,9 @@
       h("button", { class: "plaque pl-tower pl-duel", id: "home-duel", onclick: () => go("online") },
         h("span", { class: "pl-art", style: 'background-image:url("art/carga_portal.webp");filter:hue-rotate(-30deg) saturate(1.2)' }), h("span", { class: "pl-shade" }),
         h("span", { class: "pl-emb" }, "⚔️"),
-        txt("Duelo con un amigo", "Crea una sala y pásale el código"),
-        h("span", { class: "pl-go" }, "Jugar ›"), ...frame()),
+        txt("Amigos", INV.list.length ? `${INV.list.length} invitación${INV.list.length > 1 ? "es" : ""} esperando` : "Duelos e intercambios de cartas"),
+        INV.list.length ? h("span", { class: "badge" }, INV.list.length) : null,
+        h("span", { class: "pl-go" }, "Entrar ›"), ...frame()),
       h("button", { class: "plaque pl-packs", id: "home-packs", onclick: () => go("packs") },
         h("span", { class: "pl-art pl-packbg" }),
         h("img", { class: "pl-pk pk2", src: PACK_ART.epic, alt: "", draggable: "false" }),
@@ -660,6 +665,7 @@
         h("div", { class: "stat" }, h("b", { "data-count": "points", "data-value": S.points, "data-pre": ic("star") + " " }, ic("star") + " " + fmt(S.points)), h("span", null, "SBT points")),
         h("div", { class: "stat" }, h("b", { "data-count": "floor", "data-value": S.floor, "data-pre": ic("tower") + " " }, ic("tower") + " " + S.floor), h("span", null, "Piso de la Torre")),
         h("div", { class: "stat" }, h("b", { "data-count": "packs", "data-value": packs, "data-pre": ic("pack") + " " }, ic("pack") + " " + packs), h("span", null, "Sobres sin abrir"))),
+      invitesPanel(true),
       homePassCard(),
       chk.ok ? null : h("div", { class: "panel", style: "margin-bottom:12px;border-color:var(--bad)" },
         h("div", { class: "err" }, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
@@ -667,6 +673,9 @@
       homePlaques(chk, packs),
       missionsPanel(),
       h("div", { class: "panel settings", style: "margin-top:14px" },
+        h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Tamaño del texto", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Menús, fichas de cartas y nombres en la mesa"))),
+        h("div", { class: "chips", style: "padding:6px 0 10px" }, [["Normal", 0], ["Grande", 1], ["Muy grande", 2]].map(([t, k]) =>
+          h("button", { class: "chip grow" + ((S.fs || 0) === k ? " on" : ""), "data-fs": k, style: `font-size:${13 + k}px`, onclick: () => { S.fs = k; save(); applyFs(); render(); } }, "Aa " + t))),
         h("div", { class: "row" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Velocidad del combate")),
         h("div", { class: "chips", style: "padding:6px 0 4px" }, Object.keys(SPEED_NAME).map(k =>
           h("button", { class: "chip grow" + (S.speed === k ? " on" : ""), "data-speed": k, onclick: () => { S.speed = k; save(); render(); } }, `${SPEED_ICON[k]} ${SPEED_NAME[k]}`))),
@@ -1518,7 +1527,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   function missionsPanel() {
     const M = ensureMissions();
     return h("div", { class: "panel missions", id: "home-missions", "data-noicon": "" },
-      h("div", { class: "row" }, h("b", { class: "grow", style: "font-family:Cinzel,serif" }, "📜 Misiones del día"), h("small", { class: "muted" }, "Cambian a medianoche")),
+      h("div", { class: "row" }, h("b", { class: "grow", style: "font-family:'Fell SC',serif;font-weight:400;font-size:18px" }, "📜 Misiones del día"), h("small", { class: "muted" }, "Cambian a medianoche")),
       M.list.map(m => {
         const d = MISSIONS[m.id], ok = m.prog >= d.goal;
         return h("div", { class: "ms" + (ok && !m.claimed ? " ready" : "") + (m.claimed ? " done" : "") },
@@ -1905,6 +1914,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("li", null, "📖 Las habilidades se leen con tres verbos: ", h("b", null, "Al bajar"), ", ", h("b", null, "Siempre"), " y ", h("b", null, "Al ser destruido"), "."),
       h("li", null, "🃏 Talismanes (efecto y al cementerio), Armas (se equipan a un aliado) y Tótems (efecto permanente, máximo 3)."),
       h("li", null, `🛠️ Mazo: ${E.MAX_NON_GOLD} cartas como máximo que no sean oro (mínimo 8 aliados, sin aliados repetidos, hasta 3 copias de cada objeto). Los oros especiales no ocupan esos cupos (máx. 8). El resto hasta ${E.DECK_SIZE} se llena con oros básicos. Al cambiar cartas al empezar, las que devuelves no te pueden volver a salir en ese cambio.`),
+      h("li", null, "🪙 ", h("b", null, "Robo ordenado"), ": si ya tienes 2 oros en la mano (o 6 en tu reserva y 1 en la mano), el oro que ibas a robar se va al fondo del castillo y robas la carta siguiente. Si no tienes oro y tu reserva va atrasada, buscas uno entre las 3 primeras cartas del castillo."),
       h("li", null, "🔗 ", h("b", null, "Sinergias"), ": mira abajo la lista completa."));
   }
   function synergyList() {
@@ -1934,7 +1944,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel y Alegreya Sans, licencia SIL Open Font License."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel, Alegreya Sans e IM Fell English SC (Igino Marini), licencia SIL Open Font License."), legal("Marcos de los menús", "Kenney (kenney.nl): Fantasy UI Borders, licencia CC0."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -3213,6 +3223,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn ghost sm", id: "btn-speed", onclick: cycleSpeed, "aria-label": "Velocidad: " + SPEED_NAME[S.speed] }, SPEED_ICON[S.speed] || "▶️"),
       h("button", { class: "btn ghost sm", id: "btn-sound", onclick: toggleSound, "aria-label": "Sonido" }, S.sound === false ? "🔇" : "🔊"),
       h("button", { class: "btn ghost sm", id: "btn-log", onclick: openLog, "aria-label": "Registro" }, "📜"),
+      G.online ? h("button", { class: "btn ghost sm", id: "btn-emo", onclick: emoteSheet, "aria-label": "Mensaje rápido" }, "💬") : null,
       S.admin ? h("button", { class: "btn ghost sm", id: "btn-admin", onclick: openGameAdmin, "aria-label": "Modo pruebas" }, "🛠️") : null);
     const ticker = h("div", { class: "ticker" + (G.mode === "target" || G.mode === "attack" || G.mode === "block" ? " warn" : "") + (animTicker ? " anim" : ""), id: "ticker" }, G.ticker);
 
@@ -3722,6 +3733,9 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* ----- fin de la partida y premios ----- */
   function grantReward() {
     if (G.rewarded) return G.rewarded;
+    if (G.kind === "online") {       // v48: marcador contra ese amigo
+      try { const O = G.online, f = O && O.rivalFid && friends()[O.rivalFid]; if (f && !O.counted) { O.counted = true; if (G.g.winner === 0) f.w = (f.w || 0) + 1; else f.l = (f.l || 0) + 1; f.t = Date.now(); save(); } } catch (e) { }
+    }
     if (G.kind === "online") return (G.rewarded = { won: G.g.winner === 0, list: [`⚔️ ${G.g.winner === 0 ? "Le ganaste" : "Perdiste contra"} ${G.g.players[1].name}`], xp: null });
     const won = G.g.winner === 0, list = [];
     const xpEv = [];      // eventos de XP del pase
@@ -3820,7 +3834,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     ws.onopen = () => {
       NET.tries = 0;
       const chk = deckCheck(); ensureSlots();
-      netSend({ t: "hello", create: NET.create, token: netToken(), name: S.player || "Jugador",
+      netSend({ t: "hello", create: NET.create, token: netToken(), fid: myFid(), name: S.player || "Jugador",
         deck: chk.ok ? deckCards() : [], banner: (S.deckSlots[S.slot] || {}).banner || null });
       clearInterval(NET.ping); NET.ping = setInterval(() => netSend({ t: "ping" }), 25000);
     };
@@ -3851,6 +3865,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (m.t === "no") { if (G && G.online) { G.online.pend = []; toast(m.reason || "Jugada no válida"); netSend({ t: "sync" }); } return; }
     if (m.t === "gone") { if (G && G.online && m.p !== G.online.you) toast(`📶 ${G.g.players[1].name} se desconectó. Si no vuelve, pierde sus turnos.`); return; }
     if (m.t === "back") { if (G && G.online && m.p !== G.online.you) toast(`✅ ${G.g.players[1].name} volvió`); return; }
+    if (m.t === "emo") return emoteShow(m.p, m.e);       // v48: mensajes rápidos
     if (m.t === "rem") {           // v47: alguien pidió revancha
       if (G && G.online && m.p !== G.online.you) { G.online.remRival = true; toast(`🔁 ${G.g.players[1].name} quiere la revancha`); const b = $("#btn-rematch"); if (b && !b.disabled) b.textContent = "🔁 Aceptar revancha"; }
       return;
@@ -3872,7 +3887,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     return E.newGame(st.decks[0], st.decks[1], { seed: st.seed, first: st.first, names: st.names, banners: st.banners, ai: [false, false], swap: you === 1 });
   }
   function netSync(m) {
-    if (!m.start) { NET.lobby = { code: NET.code, you: m.you, names: m.names, deadline: m.deadline }; return refreshLobby(); }
+    if (!m.start) {
+      NET.lobby = { code: NET.code, you: m.you, names: m.names, deadline: m.deadline };
+      if (NET.inviteTo) { sendInvite(NET.inviteTo, NET.code, "sala"); NET.lobby.invited = (friends()[NET.inviteTo] || {}).name || "tu amigo"; NET.inviteTo = null; }
+      return refreshLobby();
+    }
+    if (m.fids) try { friendSeen(m.fids[1 - m.you], m.names[1 - m.you]); } catch (e) { }
     if (G && G.online && G.online.code === NET.code && G.online.seed === m.start.seed && G.online.n === m.n && E.stateHash(G.g) === m.h) return;   // ya iba igual
     const g = onlineGame(m.start, m.you);
     for (const x of m.acts) E.applyAct(g, x.p, x.a);
@@ -3938,7 +3958,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const info = { boss: false, zone: { emoji: "⚔️", name: "Sala " + NET.code }, theme: null, aiLevel: 0, reward: null };
     G = { g, kind: "online", floor: 0, info, mode: "main", sel: new Set(), pending: null, blocks: {}, view: null, busy: false, ticker: "", rewarded: null, handScroll: 0,
       spells: { 0: [], 1: [] }, skip: false, skipFns: new Set(), logShown: null, rivalStart: null, plan: null, own: false, sheetShown: false,
-      online: { code: NET.code, seed: m.start && m.start.seed, you: m.you, n: m.n, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now(), pend: [] } };
+      online: { code: NET.code, seed: m.start && m.start.seed, you: m.you, n: m.n, rivalFid: m.fids ? m.fids[1 - m.you] : null, deadline: m.deadline, skew: (m.now || Date.now()) - Date.now(), pend: [] } };
     NET.lobby = null;
     SFX.play("shuffle"); Fuse.start();
     UI.screen = "game"; closeModal(true); render();
@@ -3991,7 +4011,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* pantalla de la sala */
   function screenOnline() {
-    const chk = deckCheck(), wrap = h("div", null, h("h1", { class: "title" }, "⚔️ Duelo con un amigo"));
+    const chk = deckCheck(), wrap = h("div", null, h("h1", { class: "title" }, "👥 Amigos y duelos"));
     if (ONLINE_URL.includes("REEMPLAZAR")) { wrap.append(h("div", { class: "panel" }, "El servidor de salas todavía no está listo.")); return wrap; }
     const L = NET.lobby;
     if (L && NET.want) {           // sala creada, esperando al amigo
@@ -4004,22 +4024,29 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const copy = async () => { try { await navigator.clipboard.writeText(link); toast("Link copiado"); } catch (e) { toast("Código: " + L.code); } };
       wrap.append(h("div", { class: "panel center sala-box" },
         h("p", { style: "margin:0" }, "Pásale este código a tu amigo"),
-        h("div", { class: "sala-code", id: "sala-code", style: "font-family:Cinzel,serif;font-size:46px;letter-spacing:10px;color:var(--gold);margin:10px 0;user-select:all" }, L.code),
+        h("div", { class: "sala-code", id: "sala-code", style: "font-size:46px;letter-spacing:10px" }, L.code),
         h("div", { class: "row", style: "gap:10px;justify-content:center;margin-top:10px" },
           h("button", { class: "btn gold grow", id: "btn-share", onclick: share }, "📤 Compartir"),
           h("button", { class: "btn ghost", onclick: copy }, "🔗 Copiar link")),
-        h("p", { class: "muted", style: "margin:14px 0 0" }, h("span", { class: "sala-dots" }, "⏳"), " Esperando a que entre tu amigo…"),
+        h("p", { class: "muted", style: "margin:14px 0 0" }, h("span", { class: "sala-dots" }, "⏳"), L.invited ? ` Invitación enviada a ${L.invited}. Esperando…` : " Esperando a que entre tu amigo…"),
         h("p", { class: "muted", style: "font-size:12px" }, "La sala se cierra sola si nadie entra en 15 minutos.")),
         h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => { netForget(); render(); } }, "Cancelar sala"));
       return wrap;
     }
+    wrap.append(invitesPanel() || "", friendsPanel());
+    const tInp = h("input", { class: "cf-q", placeholder: "CÓDIGO", maxlength: "5", autocapitalize: "characters", autocomplete: "off", style: "text-align:center;letter-spacing:4px;text-transform:uppercase" });
+    tInp.addEventListener("input", () => { tInp.value = tInp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); });
+    const tradeBox = h("div", { class: "panel", style: "margin-top:14px" }, h("h3", { style: "margin:0 0 4px" }, "🔄 Intercambiar cartas"),
+      h("p", { class: "sub", style: "margin:0 0 8px" }, "Abre un intercambio, cada uno pone lo que ofrece y se cierra cuando los dos aceptan. Si te llega una repetida, se convierte en puntos."),
+      h("div", { class: "row", style: "gap:8px" }, h("button", { class: "btn gold grow", id: "btn-trade-new", onclick: () => tradeOpen(newSalaCode(), true) }, "Abrir intercambio"),
+        tInp, h("button", { class: "btn ghost sm", onclick: () => { const c = tInp.value; if (!/^[A-HJ-NP-Z2-9]{5}$/.test(c)) return toast("El código tiene 5 letras y números"); tradeOpen(c, false); } }, "Entrar")));
     if (!chk.ok) {
-      wrap.append(h("div", { class: "panel" }, h("p", null, "⚠️ Tu mazo no está listo: " + chk.errors[0]),
-        h("button", { class: "btn gold block", onclick: () => go("deck") }, "Arreglar mazo")));
+      wrap.append(h("div", { class: "panel", style: "margin-top:14px" }, h("p", null, "⚠️ Para los duelos tu mazo tiene que estar listo: " + chk.errors[0]),
+        h("button", { class: "btn gold block", onclick: () => go("deck") }, "Arreglar mazo")), tradeBox);
       return wrap;
     }
     if (NET.err) wrap.append(h("div", { class: "err", style: "margin-bottom:10px" }, "⚠️ " + NET.err));
-    wrap.append(h("p", { class: "sub" }, "Crea una sala, pásale el código a un amigo y jueguen con sus mazos. No da premios: es para medirse."));
+    wrap.append(h("h3", { style: "margin:16px 2px 4px" }, "⚔️ Duelo"), h("p", { class: "sub" }, "Crea una sala, pásale el código a un amigo (o rétalo desde la lista) y jueguen con sus mazos. No da premios: es para medirse."));
     const inp = h("input", { class: "cf-q sala-inp", id: "sala-inp", placeholder: "CÓDIGO", maxlength: "5", autocapitalize: "characters", autocomplete: "off", value: UI.salaJoin || "",
       style: "text-align:center;font-size:26px;letter-spacing:6px;text-transform:uppercase;width:100%" });
     inp.addEventListener("input", () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); });
@@ -4035,7 +4062,327 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     let saved = null; try { saved = JSON.parse(localStorage.getItem("mitos_sala") || "null"); } catch (e) { }
     if (saved && Date.now() - saved.t < 2 * 3600e3 && !NET.want)
       wrap.append(h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: () => netOpen(saved.code, false) }, `↩️ Volver a la sala ${saved.code}`));
+    wrap.append(tradeBox);
     return wrap;
+  }
+
+
+  /* =========================================================================================
+   * v48 · AMIGOS: código de amigo, amigos recientes, invitaciones (buzón), emotes e intercambio
+   * Sin cuentas: cada teléfono tiene un código de amigo público (S.fid, 8 letras) y su clave secreta (S.netToken).
+   * El buzón (servidor /buzon/<código>) guarda invitaciones 20 min; solo el dueño (con su clave) puede leerlas.
+   * ========================================================================================= */
+  const API_URL = ONLINE_URL.replace(/^wss:/, "https:");
+  const EMOTES = ["👋 ¡Hola!", "👍 ¡Bien jugado!", "😅 Ups", "🙏 ¡Gracias!", "😮 ¡Uff, buena!", "🤔 Mmm…", "😈 ¡Te tengo!", "🐱 Miau"];
+  const fidFmt = f => f ? f.slice(0, 4) + "-" + f.slice(4) : "";
+  function myFid() {
+    if (!S.fid || !/^[A-HJ-NP-Z2-9]{8}$/.test(S.fid)) { const b = new Uint8Array(8); crypto.getRandomValues(b); S.fid = [...b].map(x => SALA_ABC[x % SALA_ABC.length]).join(""); save(); }
+    return S.fid;
+  }
+  function friends() { if (!S.friends || typeof S.friends !== "object") S.friends = {}; return S.friends; }
+  function friendSeen(fid, name, extra) {
+    if (!fid || !/^[A-HJ-NP-Z2-9]{8}$/.test(fid) || fid === S.fid) return;
+    const F = friends(), f = F[fid] || (F[fid] = { fid, name: name || "Amigo", w: 0, l: 0, tr: 0, t: 0 });
+    if (name) f.name = String(name).slice(0, 20);
+    f.t = Date.now(); Object.assign(f, extra || {});
+    const list = Object.values(F).sort((a, b) => b.t - a.t);       // máx. 30 amigos guardados
+    for (const x of list.slice(30)) delete F[x.fid];
+    save();
+  }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "recién" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+
+  /* ---- buzón ---- */
+  const INV = { list: [], seen: new Set(), timer: 0, busy: false };
+  async function inboxPoll() {
+    if (INV.busy || document.hidden || !S.welcomed || ONLINE_URL.includes("REEMPLAZAR")) return;
+    INV.busy = true;
+    try {
+      const r = await fetch(API_URL + "/buzon/" + myFid(), { headers: { "x-k": netToken() }, cache: "no-store" });
+      if (r.status === 403) { S.fid = null; myFid(); toast("Tu código de amigo cambió (era de otro teléfono). Compártelo de nuevo."); return; }
+      if (!r.ok) return;
+      const j = await r.json();
+      const dismissed = new Set(S.invGone || []);
+      INV.list = (j.inv || []).filter(x => !dismissed.has(x.kind + x.code));
+      let fresh = 0;
+      for (const x of INV.list) { if (!INV.seen.has(x.kind + x.code)) { INV.seen.add(x.kind + x.code); fresh++; friendSeen(x.fid, x.de); } }
+      if (fresh && UI.screen !== "game") {
+        const x = INV.list[INV.list.length - 1];
+        SFX.play("gem"); haptic("medium");
+        toast(x.kind === "trato" ? `🔄 ${x.de} quiere intercambiar cartas` : `⚔️ ${x.de} te reta a un duelo`);
+        if (UI.screen === "home" || UI.screen === "online") render();
+      }
+    } catch (e) { /* sin internet: se reintenta */ }
+    finally { INV.busy = false; }
+  }
+  function inboxStart() {
+    clearInterval(INV.timer);
+    INV.timer = setInterval(() => { if (UI.screen !== "game") inboxPoll(); }, 20000);
+    setTimeout(inboxPoll, 2500);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && UI.screen !== "game") inboxPoll(); });
+  }
+  async function sendInvite(fid, code, kind) {
+    try {
+      const r = await fetch(API_URL + "/buzon/" + fid, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ de: S.player || "Jugador", fid: myFid(), code, kind }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) return toast(j.msg || "No se pudo enviar la invitación");
+      const f = friends()[fid]; toast(`📨 Invitación enviada a ${f ? f.name : "tu amigo"}`);
+    } catch (e) { toast("📶 Sin conexión: no se pudo invitar"); }
+  }
+  function invDismiss(x) { S.invGone = (S.invGone || []).concat(x.kind + x.code).slice(-40); INV.list = INV.list.filter(y => y !== x); save(); render(); }
+  function invAccept(x) {
+    invDismiss(x);
+    if (x.kind === "trato") return tradeOpen(x.code, false);
+    if (!deckCheck().ok) { UI.screen = "online"; render(); return toast("Arregla tu mazo antes de entrar al duelo"); }
+    NET.lobby = null; netOpen(x.code, false); UI.screen = "online"; render(); toast("Entrando a la sala " + x.code + "…");
+  }
+  function invitesPanel(compact) {
+    if (!INV.list.length) return null;
+    return h("div", { class: "panel inv-panel" + (compact ? " compact" : ""), "data-noicon": "" },
+      INV.list.slice(-3).reverse().map(x => h("div", { class: "row inv-row" },
+        h("span", { class: "grow" }, x.kind === "trato" ? "🔄 " : "⚔️ ", h("b", null, x.de), x.kind === "trato" ? " quiere intercambiar" : " te reta a un duelo", h("small", { class: "muted", style: "display:block" }, ago(x.t))),
+        h("button", { class: "btn gold sm", onclick: () => invAccept(x) }, "Entrar"),
+        h("button", { class: "btn ghost sm", "aria-label": "Descartar", onclick: () => invDismiss(x) }, "✕"))));
+  }
+
+  /* ---- emotes en el duelo ---- */
+  function emoteSheet() {
+    if (!G || !G.online) return;
+    const O = G.online, ov = openOverlay(null, "bottom");
+    ov.replaceChildren(h("div", { class: "sheet", "data-noicon": "" }, h("h3", null, "💬 Mensaje rápido"),
+      h("div", { class: "emo-grid" }, EMOTES.map((t, i) => h("button", { class: "chip emo-b", onclick: () => {
+        ov.remove();
+        if (Date.now() - (O.emoT || 0) < 3000) return toast("Espera un poquito");
+        if (netSend({ t: "emo", e: i })) O.emoT = Date.now(); else toast("📶 Sin conexión con la sala");
+      } }, t))),
+      h("button", { class: "btn ghost block", style: "margin-top:10px", onclick: () => { O.mute = !O.mute; ov.remove(); toast(O.mute ? `🔇 Silenciaste los mensajes de ${G.g.players[1].name}` : "🔔 Mensajes activados"); } },
+        O.mute ? "🔔 Volver a ver sus mensajes" : `🔇 Silenciar a ${G.g.players[1].name}`)));
+  }
+  function emoteShow(pi, i) {
+    if (!G || !G.online || !EMOTES[i]) return;
+    const mine = pi === G.online.you;
+    if (!mine && G.online.mute) return;
+    const anchor = document.querySelector(`.game .zone.${mine ? "me" : "enemy"} .who`) || document.querySelector(".game .zone." + (mine ? "me" : "enemy"));
+    if (!anchor) return;
+    const r = anchor.getBoundingClientRect(), app = $("#app").getBoundingClientRect();
+    const old = document.querySelector(".emo-bub." + (mine ? "me" : "riv")); if (old) old.remove();
+    const b = h("div", { class: "emo-bub " + (mine ? "me" : "riv"), "data-noicon": "", style: `left:${Math.max(8, r.left - app.left + 6)}px;top:${(mine ? r.top - app.top - 46 : r.bottom - app.top + 6)}px` }, EMOTES[i]);
+    $("#app").append(b);
+    if (!mine) SFX.play("click");
+    setTimeout(() => { b.classList.add("out"); setTimeout(() => b.remove(), 400); }, 2600);
+  }
+
+  /* ---- intercambio de cartas ---- */
+  const TR = { ws: null, code: null, create: false, want: false, tries: 0, st: null, offer: [], err: "", ping: 0, inviteTo: null };
+  function tradeLink(code) { return location.origin + location.pathname.replace(/index\.html$/, "") + "?trato=" + code; }
+  function tradeOpen(code, create, inviteTo) {
+    tradeClose();
+    Object.assign(TR, { code, create, want: true, tries: 0, st: null, offer: [], err: "", inviteTo: inviteTo || null });
+    UI.screen = "trade"; render();
+    tradeConnect();
+  }
+  function tradeConnect() {
+    if (!TR.want) return;
+    let ws; try { ws = new WebSocket(ONLINE_URL + "/trato/" + TR.code); } catch (e) { TR.err = "No se pudo conectar."; return render(); }
+    TR.ws = ws;
+    ws.onopen = () => {
+      TR.tries = 0;
+      ws.send(JSON.stringify({ t: "thello", create: TR.create, code: TR.code, token: netToken(), fid: myFid(), name: S.player || "Jugador" }));
+      clearInterval(TR.ping); TR.ping = setInterval(() => { try { ws.send('{"t":"ping"}'); } catch (e) { } }, 25000);
+    };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } tradeMsg(m); };
+    ws.onclose = () => {
+      clearInterval(TR.ping);
+      if (TR.ws !== ws || !TR.want) return;
+      TR.ws = null;
+      if (++TR.tries > 20) { TR.want = false; TR.err = "Se perdió la conexión."; return UI.screen === "trade" && render(); }
+      setTimeout(tradeConnect, Math.min(8000, 600 * TR.tries));
+    };
+  }
+  function tradeClose() { TR.want = false; clearInterval(TR.ping); if (TR.ws) { const w = TR.ws; TR.ws = null; try { w.close(1000, "chao"); } catch (e) { } } }
+  function tradeSend(m) { if (TR.ws && TR.ws.readyState === 1) { TR.ws.send(JSON.stringify(m)); return true; } toast("📶 Reconectando…"); return false; }
+  function tradeMsg(m) {
+    if (m.t === "pong") return;
+    if (m.t === "err") {
+      if (m.code === "taken" && TR.create) return tradeOpen(newSalaCode(), true, TR.inviteTo);
+      TR.err = m.msg || "Error en el intercambio."; if (m.code) { TR.want = false; tradeClose(); }
+      toast(TR.err); return UI.screen === "trade" && render();
+    }
+    if (m.t !== "trato") return;
+    const first = !TR.st;
+    TR.st = m; TR.offer = (m.offers && m.offers[m.you]) || [];
+    const other = 1 - m.you;
+    if (m.names[other]) friendSeen(m.fids[other], m.names[other]);
+    if (first && TR.inviteTo) { sendInvite(TR.inviteTo, TR.code, "trato"); TR.inviteTo = null; }
+    if (m.done) tradeApply(m);
+    if (UI.screen === "trade") render();
+  }
+  const offerKey = o => o.map(x => x.a ? "a" + x.a.id : "o" + x.o + "x" + x.n);
+  /* aplica un intercambio cerrado una sola vez (S.trades guarda los que ya se aplicaron) */
+  function tradeApply(m) {
+    S.trades = S.trades || [];
+    if (S.trades.includes(m.done.id)) return;
+    const you = m.you, give = m.done.offers[you] || [], get = m.done.offers[1 - you] || [];
+    const gotList = [];
+    let pts = 0;
+    for (const x of give) {
+      if (x.a) { delete S.allies[x.a.id]; S.deck = S.deck.filter(k => k !== aKey(x.a.id)); for (const sl of S.deckSlots || []) sl.deck = (sl.deck || []).filter(k => k !== aKey(x.a.id)); }
+      else {
+        const left = Math.max(0, (S.objects[x.o] || 0) - x.n); if (left) S.objects[x.o] = left; else delete S.objects[x.o];
+        const trim = d => { let n = 0; return (d || []).filter(k => k !== oKey(x.o) || ++n <= left); };
+        S.deck = trim(S.deck); for (const sl of S.deckSlots || []) sl.deck = trim(sl.deck);
+      }
+    }
+    for (const x of get) {
+      if (x.a) {
+        const c = K.byId[x.a.id] ? Object.assign({}, K.byId[x.a.id]) : x.a;
+        if (S.allies[c.id]) { const p = DUP_POINTS[c.tier] || 10; pts += p; gotList.push({ card: c, dup: p }); }
+        else { S.allies[c.id] = c; gotList.push({ card: c }); }
+      } else if (C.OBJECTS[x.o]) { S.objects[x.o] = (S.objects[x.o] || 0) + x.n; for (let k = 0; k < x.n; k++) gotList.push({ card: C.OBJECTS[x.o] }); }
+    }
+    S.points += pts;
+    S.trades = S.trades.concat(m.done.id).slice(-60);
+    const f = friends()[m.fids[1 - you]]; if (f) f.tr = (f.tr || 0) + 1;
+    try { ensureSlots(); } catch (e) { }
+    save();
+    SFX.play("gem"); haptic("strong"); confetti(true);
+    TR.result = { got: gotList, gave: give.length, pts };
+    toast(`🔄 ¡Intercambio listo! Recibiste ${gotList.length} carta${gotList.length === 1 ? "" : "s"}` + (pts ? ` (repetidas → ⭐ ${pts})` : ""));
+  }
+  function offerHas(x) { return TR.offer.find(y => (x.a ? y.a && y.a.id === x.a.id : y.o === x.o)); }
+  function offerCount() { return TR.offer.reduce((n, x) => n + (x.n || 1), 0); }
+  function offerSet(list) { TR.offer = list; tradeSend({ t: "offer", cards: list }); render(); }
+  function tradePicker() {
+    const ov = openOverlay(null, "bottom"), f = { q: "", tab: "a", n: 36 };
+    const draw = () => {
+      const q = f.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const grid = h("div", { class: "grid g4 trade-pick" });
+      if (f.tab === "a") {
+        const all = Object.values(S.allies).filter(c => c && (!q || String(c.name).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q)))
+          .sort((a, b) => (C.RARITIES[b.tier].order - C.RARITIES[a.tier].order) || String(a.name).localeCompare(b.name));
+        for (const c of all.slice(0, f.n)) {
+          const on = !!offerHas({ a: c }), el = cardEl(c, { compact: true });
+          if (on) el.classList.add("picked");
+          el.addEventListener("click", () => {
+            if (on) offerSet(TR.offer.filter(y => !(y.a && y.a.id === c.id)));
+            else { if (offerCount() >= 12) return toast("Máximo 12 cartas por intercambio"); offerSet(TR.offer.concat({ a: c })); }
+            draw();
+          });
+          grid.append(el);
+        }
+        if (all.length > f.n) grid.append(h("button", { class: "btn ghost", style: "grid-column:1/-1", onclick: () => { f.n += 36; draw(); } }, `Ver más (${all.length - f.n})`));
+      } else {
+        for (const [id, n] of Object.entries(S.objects).filter(([id, n]) => n > 0 && C.OBJECTS[id])) {
+          const o = C.OBJECTS[id]; if (q && !o.name.toLowerCase().includes(q)) continue;
+          const cur = offerHas({ o: Number(id) }), el = h("div", { class: "trade-obj" }, cardEl(o, { compact: true }), h("b", { class: "trade-n" }, `${cur ? cur.n : 0} / ${n}`));
+          el.addEventListener("click", () => {
+            const k = cur ? cur.n : 0;
+            if (k >= Math.min(3, n)) offerSet(TR.offer.filter(y => y.o !== Number(id)));
+            else { if (offerCount() >= 12) return toast("Máximo 12 cartas por intercambio"); offerSet(cur ? TR.offer.map(y => y === cur ? { o: y.o, n: k + 1 } : y) : TR.offer.concat({ o: Number(id), n: 1 })); }
+            draw();
+          });
+          grid.append(el);
+        }
+      }
+      const inp = h("input", { class: "cf-q", placeholder: "Buscar…", value: f.q });
+      inp.addEventListener("input", () => { f.q = inp.value; f.n = 36; const pos = inp.selectionStart; draw(); const ni = ov.querySelector(".cf-q"); ni.focus(); ni.setSelectionRange(pos, pos); });
+      ov.replaceChildren(h("div", { class: "sheet", "data-noicon": "" }, h("h3", null, "¿Qué ofreces?"),
+        h("div", { class: "chips", style: "margin-bottom:8px" },
+          h("button", { class: "chip grow" + (f.tab === "a" ? " on" : ""), onclick: () => { f.tab = "a"; f.n = 36; draw(); } }, "Aliados"),
+          h("button", { class: "chip grow" + (f.tab === "o" ? " on" : ""), onclick: () => { f.tab = "o"; draw(); } }, "Objetos")),
+        inp, h("p", { class: "muted", style: "font-size:12px;margin:6px 0" }, f.tab === "a" ? "Toca para agregar o quitar." : "Toca para sumar una copia (máx. 3); al pasarte vuelve a 0."),
+        grid, h("button", { class: "btn gold block", style: "margin-top:10px", onclick: () => ov.remove() }, "Listo")));
+    };
+    draw();
+  }
+  function offerGrid(list, mine) {
+    if (!list.length) return h("p", { class: "muted center", style: "margin:14px 0" }, mine ? "Todavía no ofreces nada." : "Nada por ahora.");
+    return h("div", { class: "grid g3 trade-grid" }, list.map(x => {
+      const card = x.a ? (K.byId[x.a.id] || x.a) : C.OBJECTS[x.o];
+      if (!card) return null;
+      const el = h("div", { class: "trade-it" }, cardEl(card, { compact: true }), x.n > 1 ? h("b", { class: "trade-n" }, "×" + x.n) : null,
+        x.a && !mine && S.allies[x.a.id] ? h("small", { class: "trade-dup" }, "Ya la tienes") : null);
+      el.addEventListener("click", () => openCard(card));
+      return el;
+    }));
+  }
+  function screenTrade() {
+    const wrap = h("div", { "data-noicon": "" }, h("h1", { class: "title" }, "🔄 Intercambio"));
+    const st = TR.st, back = () => { tradeClose(); TR.st = null; TR.result = null; go("online"); };
+    if (!TR.want && !st) {
+      wrap.append(h("div", { class: "panel" }, TR.err ? h("div", { class: "err" }, "⚠️ " + TR.err) : "Sin intercambio abierto."),
+        h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: back }, "Volver"));
+      return wrap;
+    }
+    if (!st) { wrap.append(h("div", { class: "panel center" }, h("span", { class: "sala-dots" }, "⏳"), " Conectando…")); return wrap; }
+    const you = st.you, other = 1 - you, rival = st.names[other];
+    if (st.done) {
+      const R = TR.result;
+      wrap.append(h("div", { class: "panel center" }, h("h2", { style: "margin:4px 0" }, "✅ ¡Trato hecho!"),
+        h("p", { class: "sub" }, rival ? `Intercambiaste con ${rival}.` : ""),
+        R ? h("p", null, `Entregaste ${R.gave} y recibiste ${R.got.length} carta${R.got.length === 1 ? "" : "s"}.` + (R.pts ? ` Las repetidas se convirtieron en ⭐ ${R.pts}.` : "")) : null,
+        R && R.got.length ? h("div", { class: "grid g3" }, R.got.map(x => { const el = cardEl(x.card, { compact: true }); el.addEventListener("click", () => openCard(x.card)); return el; })) : null),
+        h("button", { class: "btn gold block", style: "margin-top:12px", onclick: back }, "Listo"));
+      return wrap;
+    }
+    if (!rival) {
+      const share = async () => {
+        const txt = `¿Intercambiamos cartas en Mitos SBT? Entra con el código ${TR.code}`;
+        try { if (navigator.share) { await navigator.share({ title: "Mitos SBT · Intercambio", text: txt, url: tradeLink(TR.code) }); return; } } catch (e) { return; }
+        location.href = "https://wa.me/?text=" + encodeURIComponent(txt + " " + tradeLink(TR.code));
+      };
+      wrap.append(h("div", { class: "panel center sala-box" }, h("p", { style: "margin:0" }, "Código del intercambio"),
+        h("div", { class: "sala-code" }, TR.code),
+        h("button", { class: "btn gold", onclick: share }, "📤 Compartir"),
+        h("p", { class: "muted", style: "margin:12px 0 0" }, h("span", { class: "sala-dots" }, "⏳"), " Esperando a tu amigo… Mientras, elige qué ofreces.")));
+    }
+    const okMine = st.ok[you], okRival = st.ok[other];
+    const theirs = st.offers[other] || [], mine = st.offers[you] || TR.offer;
+    const hash = JSON.stringify([st.offers[0] || [], st.offers[1] || []].map(offerKey));
+    wrap.append(
+      h("div", { class: "panel trade-side" }, h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0" }, "Tú das"), okMine ? h("span", { class: "trade-ok" }, "✔ Aceptado") : null),
+        offerGrid(mine, true),
+        h("button", { class: "btn ghost block", style: "margin-top:8px", onclick: tradePicker }, "＋ Elegir cartas")),
+      h("div", { class: "trade-arrows" }, "⇅"),
+      h("div", { class: "panel trade-side" }, h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0" }, rival ? `${rival} da` : "Tu amigo da"), okRival ? h("span", { class: "trade-ok" }, "✔ Aceptó") : null),
+        offerGrid(theirs, false)),
+      h("p", { class: "muted", style: "font-size:12px;margin:10px 2px" }, "Si alguien cambia su oferta, hay que volver a aceptar. Las cartas que entregas salen también de tus mazos."),
+      okMine ? h("button", { class: "btn ghost block", onclick: () => tradeSend({ t: "tno" }) }, okRival ? "Esperando…" : "↩️ Cambiar de idea")
+        : h("button", { class: "btn gold block", id: "btn-trade-ok", disabled: !rival || (!mine.length && !theirs.length), onclick: () => tradeSend({ t: "tok", h: hash }) },
+          okRival ? "✅ Aceptar y cerrar el trato" : "✅ Acepto este trato"),
+      h("button", { class: "btn ghost block sm", style: "margin-top:10px", onclick: () => confirmBox("¿Salir del intercambio?", "No se intercambia nada.", "Salir", back) }, "Salir"));
+    return wrap;
+  }
+
+  /* ---- panel de amigos (dentro de la pantalla de duelos) ---- */
+  function friendsPanel() {
+    const list = Object.values(friends()).sort((a, b) => b.t - a.t);
+    const mine = myFid();
+    const copy = async () => { try { await navigator.clipboard.writeText(fidFmt(mine)); toast("Código copiado"); } catch (e) { toast("Tu código: " + fidFmt(mine)); } };
+    const addInp = h("input", { class: "cf-q", placeholder: "Código de amigo (XXXX-XXXX)", maxlength: "9", autocapitalize: "characters", autocomplete: "off", style: "text-transform:uppercase" });
+    addInp.addEventListener("input", () => { addInp.value = addInp.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 9); });
+    const add = () => {
+      const f = addInp.value.replace(/-/g, "");
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(f)) return toast("El código de amigo tiene 8 letras y números");
+      if (f === mine) return toast("Ese es tu propio código 🙂");
+      friendSeen(f, friends()[f] ? friends()[f].name : "Amigo " + f.slice(0, 4)); toast("Amigo agregado. Su nombre aparece cuando jueguen o intercambien."); render();
+    };
+    const chk = deckCheck();
+    const challenge = f => {
+      if (!chk.ok) return toast("Arregla tu mazo antes de retar");
+      NET.lobby = null; NET.inviteTo = f.fid; netOpen(newSalaCode(), true); toast(`Creando sala para ${f.name}…`); render();
+    };
+    return h("div", { class: "panel friends", "data-noicon": "" },
+      h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0" }, "👥 Amigos"),
+        h("button", { class: "chip", onclick: copy, title: "Copiar tu código de amigo" }, "Tu código: ", h("b", { style: "letter-spacing:1px" }, fidFmt(mine)))),
+      list.length ? h("div", { class: "fr-list" }, list.slice(0, 12).map(f => h("div", { class: "fr-row" },
+        h("div", { class: "grow" }, h("b", null, f.name), h("small", { class: "muted", style: "display:block" },
+          `${f.w || 0}–${f.l || 0} en duelos` + (f.tr ? ` · ${f.tr} intercambio${f.tr > 1 ? "s" : ""}` : "") + (f.t ? " · " + ago(f.t) : ""))),
+        h("button", { class: "btn gold sm", onclick: () => challenge(f), "aria-label": "Retar a " + f.name }, "⚔️"),
+        h("button", { class: "btn ghost sm", onclick: () => tradeOpen(newSalaCode(), true, f.fid), "aria-label": "Intercambiar con " + f.name }, "🔄"),
+        h("button", { class: "btn ghost sm", "aria-label": "Quitar", onclick: () => confirmBox("¿Quitar a " + f.name + "?", "Puedes volver a agregarlo con su código.", "Quitar", () => { delete friends()[f.fid]; save(); render(); }, true) }, "✕"))))
+        : h("p", { class: "muted", style: "font-size:13px" }, "Cuando juegues o intercambies con alguien, aparece aquí para retarlo con un toque. También puedes agregarlo con su código."),
+      h("div", { class: "row", style: "gap:8px;margin-top:8px" }, addInp, h("button", { class: "btn ghost sm", onclick: add }, "Agregar")));
   }
 
   /* ----- modo pruebas dentro de la partida ----- */
@@ -4056,12 +4403,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
 
   /* ---------------------------------------------------------------- arranque */
   const SCREENS = { welcome: screenWelcome, home: screenHome, tower: screenTower, packs: screenPacks, collection: screenCollection,
-    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin, mesas: screenMesas, online: screenOnline };
+    deck: screenDeck, pass: screenPass, practice: screenPractice, credits: screenCredits, admin: screenAdmin, mesas: screenMesas, online: screenOnline, trade: screenTrade };
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); UI.installEv = e; if (UI.screen === "home") render(); });
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {
     const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });
@@ -4091,7 +4438,22 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   try {      // link de invitación: ?sala=CODIGO abre la sala con el código puesto
     const q = new URLSearchParams(location.search).get("sala");
     if (q && /^[A-Za-z0-9]{5}$/.test(q)) { UI.salaJoin = q.toUpperCase(); if (S.welcomed) UI.screen = "online"; history.replaceState(null, "", location.pathname); }
+    const qt = new URLSearchParams(location.search).get("trato");      // v48: link de intercambio
+    if (qt && /^[A-Za-z0-9]{5}$/.test(qt)) { history.replaceState(null, "", location.pathname); if (S.welcomed) setTimeout(() => tradeOpen(qt.toUpperCase(), false), 300); }
   } catch (e) { }
+  if (S.welcomed && !S.gift48) {      // v48: los mazos pasan a 26 jugables / 14 oros; se completan solos una vez
+    S.gift48 = true;
+    try {
+      ensureSlots(); let added = 0; const active = S.slot;
+      S.deckSlots.forEach((sl, i) => {
+        S.slot = i; S.deck = (sl.deck || []).slice(); const n0 = deckCards().filter(c => c.type !== "oro").length;
+        setDeckFromCards(completeDeckCards(deckCards())); sl.deck = S.deck.slice();
+        if (i === active) added = deckCards().filter(c => c.type !== "oro").length - n0;
+      });
+      S.slot = active; S.deck = S.deckSlots[active].deck.slice(); save();
+      setTimeout(() => toast(added ? `🪙 Ahora los mazos llevan menos oros: sumamos ${added} carta${added > 1 ? "s" : ""} a tu mazo` : "🪙 Ahora los mazos llevan menos oros (26 cartas y 14 oros)"), 2200);
+    } catch (e) { save(); }
+  }
   if (S.welcomed && !S.gift38) {      // v38: el sobre de bienvenida ahora trae 3 objetos más; se los damos a quienes ya jugaban
     S.objects[112] = (S.objects[112] || 0) + 2; S.objects[102] = (S.objects[102] || 0) + 1; S.gift38 = true; save();
     const room = deckRoom();
@@ -4099,6 +4461,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   render();
   bootFinish();
+  inboxStart();      // v48: invitaciones de amigos
   setTimeout(devartRefresh, 1500);      // v43: imágenes de Harry Potter desde DeviantArt
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* sin SW: igual funciona */ }));

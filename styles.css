@@ -2,6 +2,8 @@
 /* Fuentes locales (SIL OFL): Cinzel para títulos y números, Alegreya Sans para el resto */
 @font-face { font-family: "Cinzel"; src: url("fonts/Cinzel-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Cinzel"; src: url("fonts/Cinzel-Black.woff") format("woff"); font-weight: 900; font-style: normal; font-display: swap; }
+/* v48: títulos de los menús con IM Fell English SC (tipografía de imprenta antigua, SIL OFL). Las cartas siguen con Cinzel. */
+@font-face { font-family: "Fell SC"; src: url("fonts/IMFellEnglishSC.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-Medium.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-Bold.woff") format("woff"); font-weight: 700 900; font-style: normal; font-display: swap; }
@@ -1452,3 +1454,71 @@ html.fondo-suave .game.mesa-sakura::before { background: linear-gradient(#000000
 .set-row small { color: #b9b0d0; font-size: 11.5px; }
 .desc .how { color: #ffd54a; }
 .cloud-code { font: 800 26px/1.2 ui-monospace, monospace; letter-spacing: 3px; text-align: center; padding: 10px; margin: 8px 0 10px; border-radius: 12px; background: #00000040; color: #ffd54a; user-select: all; }
+
+/* ================= v48 · tamaño del texto (Ajustes) ================= */
+html.fs-1 #view:not(.game-view) > * { zoom: 1.1; }
+html.fs-2 #view:not(.game-view) > * { zoom: 1.22; }
+html.fs-1 .overlay .sheet, html.fs-1 .zoom .desc, html.fs-1 .zoom .acts { zoom: 1.1; }
+html.fs-2 .overlay .sheet, html.fs-2 .zoom .desc, html.fs-2 .zoom .acts { zoom: 1.22; }
+html.fs-1 .zoom .desc { font-size: 15.5px; } html.fs-2 .zoom .desc { font-size: 17px; }
+html.fs-1 .card.compact .name { font-size: 12.4cqw; -webkit-line-clamp: 3; } html.fs-2 .card.compact .name { font-size: 14cqw; -webkit-line-clamp: 3; }
+html.fs-1 .card.compact .name.nm-l { font-size: 10.4cqw; } html.fs-2 .card.compact .name.nm-l { font-size: 11.6cqw; }
+html.fs-1 .card.compact .name.nm-xl { font-size: 9cqw; } html.fs-2 .card.compact .name.nm-xl { font-size: 10cqw; }
+html.fs-1 .card.compact .ribbon { font-size: 8cqw; } html.fs-2 .card.compact .ribbon { font-size: 9cqw; }
+html.fs-1 .ticker { font-size: 15px; } html.fs-2 .ticker { font-size: 16.5px; }
+html.fs-1 #nav, html.fs-2 #nav { font-size: 110%; }
+
+/* ================= v48 · amigos, invitaciones, emotes e intercambio ================= */
+.inv-panel { border-color: var(--gold); background: linear-gradient(180deg, #3a2b0c, #1d1530); margin-bottom: 12px; padding: 8px 10px; }
+.inv-row { gap: 8px; padding: 6px 0; } .inv-row + .inv-row { border-top: 1px solid var(--line); }
+.friends { margin-top: 4px; }
+.friends .chip b { color: var(--gold); }
+.fr-list { margin: 8px 0 2px; }
+.fr-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fr-row .btn.sm { min-width: 40px; padding-left: 8px; padding-right: 8px; }
+.friends .cf-q { flex: 1; min-width: 0; }
+.sala-code { font-family: Cinzel, serif; font-size: 42px; letter-spacing: 9px; color: var(--gold); margin: 8px 0 12px; user-select: all; }
+.emo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.emo-grid .emo-b { justify-content: center; min-height: 46px; font-size: 15px; }
+.emo-bub { position: absolute; z-index: 60; max-width: 70%; padding: 8px 14px; border-radius: 16px; background: #fff8e8; color: #2a1d08; font-weight: 800; font-size: 15px;
+  box-shadow: 0 6px 18px #000a; pointer-events: none; animation: emoIn .28s cubic-bezier(.2,1.4,.4,1) both; }
+.emo-bub.me { background: #e8f2ff; color: #0c1a33; }
+.emo-bub.riv::before, .emo-bub.me::before { content: ""; position: absolute; left: 18px; border: 7px solid transparent; }
+.emo-bub.riv::before { top: -13px; border-bottom-color: #fff8e8; } .emo-bub.me::before { bottom: -13px; border-top-color: #e8f2ff; }
+.emo-bub.out { opacity: 0; transform: translateY(-6px) scale(.9); transition: opacity .35s, transform .35s; }
+@keyframes emoIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.trade-side h3 { font-size: 16px; }
+.trade-grid { margin-top: 8px; }
+.trade-it, .trade-obj { position: relative; cursor: pointer; }
+.trade-n { position: absolute; right: 4px; bottom: 4px; background: #000c; color: var(--gold); border-radius: 10px; padding: 1px 7px; font-size: 12px; }
+.trade-dup { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 10px; color: #ffd27a; background: #000b; border-radius: 6px; }
+.trade-ok { color: #7ee08a; font-weight: 900; font-size: 13px; }
+.trade-arrows { text-align: center; font-size: 22px; color: var(--gold); margin: 2px 0; }
+.trade-pick .card.picked { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+.grid.g3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* ================= v48 · placas con marcos de Kenney (Fantasy UI Borders, CC0) y títulos de menú sin "brillo IA" ================= */
+.plaque { border-radius: 4px; box-shadow: 0 6px 16px #000a; }
+.pl-frame { background: none; -webkit-mask: none; mask: none; padding: 0; border-radius: 0; inset: 4px;
+  border: 16px solid transparent; border-image: url("art/ui/borde_placa.png") 32 / 16px / 0 stretch; }
+.pl-frame::after { display: none; }
+.pl-tower .pl-frame, .pl-mesas .pl-frame { border-image-source: url("art/ui/borde_torre.png"); }
+.pl-c { display: none; }
+.pl-t { font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; font-size: 21px; letter-spacing: .3px; line-height: 1.05;
+  background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #f2e1b4; filter: none;
+  text-shadow: 0 1px 0 #000, 0 2px 8px #000c; }
+.pl-tower .pl-t { font-size: 31px; }
+.pl-mesas .pl-t { font-size: 25px; }
+.pl-txt { padding: 0 16px 14px; }
+.pl-txt small { font-weight: 600; color: #d9cba8; }
+.pl-go { font-family: "Fell SC", serif; font-weight: 400; font-size: 15px; color: #f2e1b4; padding: 3px 10px 4px; border-radius: 2px;
+  background: #0b0718d9; box-shadow: none; border: 1px solid #d6b8707a; right: 18px; bottom: 16px; }
+.pl-emb { filter: drop-shadow(0 2px 2px #000); color: #e8d29a; opacity: .85; }
+.pl-shade { background: linear-gradient(180deg, #0000 28%, #0b0718d0 72%, #07040ff2); }
+h1.title, h2, h3, .sec, .stat b, .endcard h1, .pass-lvl, .ptip-h, .mc-info b, .banner-big, .sala-code {
+  font-family: "Fell SC", "Alegreya Sans", serif; font-weight: 400; }
+h1.title { font-size: 30px; letter-spacing: .3px; color: #f2e1b4; text-shadow: 0 1px 0 #000; }
+h1.title::after { content: ""; display: block; height: 14px; margin-top: 2px; max-width: 200px;
+  background: url("art/ui/divisor.png") left center / auto 14px no-repeat; opacity: .8; }
+.stat b { font-size: 24px; color: #f2d58c; }
+@media (max-width: 374px) { .pl-t { font-size: 18px; } .pl-tower .pl-t { font-size: 26px; } }
