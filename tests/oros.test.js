@@ -30,3 +30,10 @@ for(const id of [137,140]){const g=fresh();const p=g.players[0];p.reserve=[inst(
  ok(g.phase==='over','Robo ordenado: la partida igual termina');}
 console.log(res.join('\n'));
 const bad=res.filter(x=>x.startsWith('FALLA'));console.log(`\nOros: ${res.length-bad.length} pasaron, ${bad.length} fallaron.`);process.exitCode=bad.length?1:0;
+// v49: una sola arma por aliado y Copa de las Casas
+{const g=fresh();const p=g.players[0];g.active=0;g.phase='main';p.reserve=[inst(C.ORO),inst(C.ORO),inst(C.ORO),inst(C.ORO)];const a=put(g,0,mk());
+ p.hand=[inst(C.OBJECTS[111]),inst(C.OBJECTS[113])];E.play(g,0,p.hand[0].iid,a.inst.iid);E.play(g,0,p.hand[0].iid,a.inst.iid);
+ const r2=[];console.log((a.weapons.length===1&&a.weapons[0].card.id===113&&p.cem.some(x=>x.card.id===111)?'ok   ':'FALLA')+' · Una sola arma: la nueva reemplaza a la anterior');}
+{const g=fresh();const p=g.players[0];g.active=0;g.phase='main';p.banner='fr:hp';p.reserve=Array.from({length:6},()=>inst(C.ORO));put(g,0,mk({source:'hp',race:'hp:Gryffindor'}));
+ p.hand=[inst(mk({source:'hp',race:'hp:Ravenclaw',cost:1}))];const n=p.hand.length;E.play(g,0,p.hand[0].iid);
+ console.log((p.hand.length===1?'ok   ':'FALLA')+' · Copa de las Casas: alumno de otra casa roba 1');}

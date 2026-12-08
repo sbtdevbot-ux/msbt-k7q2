@@ -24,10 +24,15 @@ t("Oro del Clan suma +1 a la Hermandad activa", () => {
   const g = game(); const a = put(g, 0, ally(1, { race: "r1", source: "x" })); put(g, 0, ally(2, { race: "r1", source: "x" }));
   g.players[0].reserve.push(inst(C.OBJECTS[134], iid++)); assert.strictEqual(E.strength(g, 0, a), 4);
 });
-t("Estandarte Equipo de la Grieta: LoL +1 solo al atacar", () => {
+t("Estandarte Subir de nivel (LoL): gana +1 permanente al destruir en un choque (máx. +2)", () => {
   const g = game(); g.players[0].banner = "fr:lol"; const a = put(g, 0, ally(1, { race: "a" }));
-  assert.strictEqual(E.strength(g, 0, a, "atk"), 3); assert.strictEqual(E.strength(g, 0, a, "blk"), 2);
-  g.players[0].banner = null; assert.strictEqual(E.strength(g, 0, a, "atk"), 2, "sin estandarte no hay bonus");
+  a.lvl = 1; assert.strictEqual(E.strength(g, 0, a, "atk"), 3); assert.strictEqual(E.strength(g, 0, a, "blk"), 3);
+  assert.ok(E.breakdown(g, 0, a, "atk").some(b => b.label === "Nivel"));
+});
+t("Tope total: armas incluidas, un aliado gana como máximo +5", () => {
+  const C = require("../cards.js"), g = game(); const a = put(g, 0, ally(1, { race: "a", source: "x", role: "dano" }));
+  a.weapons.push({ iid: 98001, card: C.OBJECTS[113] }); a.oath = 2; a.feast = 2; a.lvl = 2;
+  assert.ok(E.strength(g, 0, a, "atk") <= 2 + 5);
 });
 t("Formación: Daño + Tanque + Soporte dan +1 a todos", () => {
   const g = game(); const a = put(g, 0, ally(1, { race: "a", source: "x", role: "dano" })); put(g, 0, ally(2, { race: "b", source: "x", role: "tanque" }));
@@ -229,13 +234,13 @@ t("Harry Potter: 52 cartas cargan con casa, dibujo propio y arquetipos", () => {
   const harry = K.byId[6000003], volde = K.byId[6000009], hermy = K.byId[6000004];
   assert.ok(C.archetypesOf(harry).includes("relampago") && C.archetypesOf(volde).includes("sombra") && C.archetypesOf(hermy).includes("academia"));
 });
-t("Harry Potter: casas como Estandarte y Ejército de Dumbledore", () => {
+t("Harry Potter: casas como Estandarte", () => {
   const g = game(); g.active = 0; const p = g.players[0];
   const gry = (id, o = {}) => ally(id, Object.assign({ source: "hp", race: "hp:Gryffindor", raceLabel: "Gryffindor" }, o));
   const a = put(g, 0, gry(6100001)); put(g, 0, gry(6100002)); put(g, 0, gry(6100003));
   p.banner = "id:hp:Gryffindor";
   assert.ok(E.breakdown(g, 0, a, "atk").some(b => b.label === "Valentía"));
-  p.banner = "fr:hp"; assert.ok(E.breakdown(g, 0, a, "blk").some(b => b.label === "Ejército de Dumbledore"));
+  p.banner = "fr:hp";
   const h = put(g, 0, ally(6100004, { source: "hp", race: "hp:Hufflepuff" })); p.banner = "id:hp:Hufflepuff";
   assert.ok(E.breakdown(g, 0, h, "blk").some(b => b.label === "Lealtad"));
   const sl = put(g, 0, ally(6100005, { source: "hp", race: "hp:Slytherin" })); p.banner = "id:hp:Slytherin";
@@ -249,7 +254,7 @@ t("Objetos de Harry Potter: hechizo más barato y arma más fuerte con un aliado
   const harry = put(g, 0, ally(6200001, { source: "hp", race: "hp:Gryffindor" }));
   assert.strictEqual(E.costOf(g, 0, avada), 3);
   const otro = put(g, 0, ally(6200002));
-  harry.weapons.push({ iid: 99001, card: varita }); otro.weapons.push({ iid: 99002, card: varita });
+  harry.weapons.push({ iid: 99001, card: varita }); otro.weapons.push({ iid: 99002, card: varita });   // (en juego real, una sola arma por aliado)
   assert.strictEqual(E.strength(g, 0, harry, "atk") - E.strength(g, 0, otro, "atk"), 1);
   assert.ok(C.OBJECTS[140] && C.OBJECTS[140].type === "oro");
 });
