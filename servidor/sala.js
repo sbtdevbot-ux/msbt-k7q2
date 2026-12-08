@@ -11,6 +11,10 @@ const ORIGINS = ["https://sbtdevbot-ux.github.io"];
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;          // sin I, O, 0 ni 1 para que no se confundan
 const MS = { wait: 15 * 60e3, mull: 45e3, turn: 100e3, block: 50e3, over: 10 * 60e3 };
 const MAX_MISSES = 3;                            // turnos seguidos sin jugar (se fue) → pierde
+const FID_RE = /^[A-HJ-NP-Z2-9]{8}$/;            // v48: código de amigo (público, 8 letras)
+const EMOTES = 8;                                // v48: emotes del duelo (la lista de textos vive en la app)
+const MS_TRATO = 30 * 60e3, TRATO_MAX = 12;      // v48: intercambio: la sala dura 30 min, máx. 12 cartas por lado
+const INV_TTL = 20 * 60e3, INV_MAX = 8;          // v48: invitaciones del buzón: duran 20 min, máx. 8 guardadas
 
 const text = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").slice(0, n);
 const url = s => { s = text(s, 1200); return /^https:\/\//.test(s) || /^art\/[\w.-]+$/.test(s) ? s : ""; };   // v43: links largos de DeviantArt y escudos locales
@@ -35,6 +39,19 @@ function cleanDeck(list) {
   if (cards.some(c => !c)) return { ok: false, errors: ["El mazo trae una carta desconocida."] };
   return E.validateDeck(cards);
 }
+/* v48: lo que ofrece un jugador en un intercambio: [{a: carta}] aliados (se rearman) y [{o: id, n}] objetos */
+function cleanOffer(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [], seenA = new Set(), objs = {};
+  for (const x of list.slice(0, 40)) {
+    if (x && x.a) { const c = cleanCard(Object.assign({}, x.a, { type: "aliado" })); if (c && !seenA.has(c.id)) { seenA.add(c.id); out.push({ a: c }); } }
+    else if (x && x.o != null) { const id = num(x.o), n = Math.max(1, Math.min(3, num(x.n) || 1)); if (C.OBJECTS[id]) objs[id] = Math.min(3, (objs[id] || 0) + n); }
+  }
+  for (const [id, n] of Object.entries(objs)) out.push({ o: Number(id), n });
+  let total = 0; return out.filter(x => (total += x.n || 1) <= TRATO_MAX);
+}
+async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+
 function cleanAct(a) {
   if (!a || typeof a !== "object") return null;
   const ids = l => (Array.isArray(l) ? l.slice(0, 40).map(num).filter(x => x != null) : []);
@@ -74,7 +91,7 @@ const BK_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function cors(req, res) {
   const o = req.headers.get("Origin") || "";
   if (ORIGINS.includes(o) || /^http:\/\/localhost(:\d+)?$/.test(o)) { res.headers.set("Access-Control-Allow-Origin", o); res.headers.set("Vary", "Origin"); }
-  res.headers.set("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS"); res.headers.set("Access-Control-Allow-Headers", "content-type");
+  res.headers.set("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS"); res.headers.set("Access-Control-Allow-Headers", "content-type, x-k");
   res.headers.set("Cache-Control", "no-store"); return res;
 }
 async function respaldo(req, env, code) {
@@ -90,6 +107,20 @@ async function respaldo(req, env, code) {
   return cors(req, new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json" } }));
 }
 
+/* v48: buzón de invitaciones. POST (sin clave): un amigo deja {de, fid, code, kind}. GET con encabezado x-k = su clave: el dueño lee las suyas.
+   La primera lectura deja guardada la huella de la clave del dueño; después solo esa clave puede leer. */
+async function buzon(req, env, fid) {
+  if (req.method === "OPTIONS") return cors(req, new Response(null, { status: 204 }));
+  const o = req.headers.get("Origin") || "";
+  if (!ORIGINS.includes(o) && !/^http:\/\/localhost(:\d+)?$/.test(o)) return new Response("Origen no permitido", { status: 403 });
+  if (!FID_RE.test(fid)) return cors(req, new Response("{}", { status: 400 }));
+  const k = text(req.headers.get("x-k"), 64);      // la clave del jugador va en un encabezado, nunca en el link
+  const stub = env.SALAS.get(env.SALAS.idFromName("buzon:" + fid));
+  const r = await stub.fetch(new Request("https://do/buzon/" + fid, { method: req.method, headers: { "x-k": k ? await sha(k) : "" },
+    body: req.method === "POST" ? (await req.text()).slice(0, 2000) : null }));
+  return cors(req, new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json" } }));
+}
+
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
@@ -97,14 +128,16 @@ export default {
     if (u.pathname === "/arte") return arte(u.searchParams.get("u") || "", ctx);
     const bk = u.pathname.match(/^\/respaldo(?:\/([A-Z2-9]{12}))?$/);      // v47: respaldo de la colección en la nube (con código, sin cuentas)
     if (bk) return respaldo(req, env, bk[1] || null);
-    const m = u.pathname.match(/^\/sala\/([A-Za-z0-9]{5})$/);
+    const bz = u.pathname.match(/^\/buzon\/([A-Z2-9]{8})$/);            // v48: buzón de invitaciones de amigos
+    if (bz) return buzon(req, env, bz[1]);
+    const m = u.pathname.match(/^\/(sala|trato)\/([A-Za-z0-9]{5})$/);   // v48: "trato" = sala de intercambio
     if (!m) return new Response("No encontrado", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Se necesita WebSocket", { status: 426 });
     const origin = req.headers.get("Origin") || "";
     if (!ORIGINS.includes(origin) && !/^http:\/\/localhost(:\d+)?$/.test(origin)) return new Response("Origen no permitido", { status: 403 });
-    const code = m[1].toUpperCase();
+    const code = m[2].toUpperCase();
     if (!CODE_RE.test(code)) return new Response("Código inválido", { status: 400 });
-    return env.SALAS.get(env.SALAS.idFromName(code)).fetch(req);
+    return env.SALAS.get(env.SALAS.idFromName(m[1] === "trato" ? "trato:" + code : code)).fetch(req);
   },
 };
 
@@ -145,18 +178,104 @@ export class Sala extends DurableObject {
       }
       return new Response("{}", { status: 405 });
     }
+    if (u.pathname.startsWith("/buzon/")) return this.buzon(req);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ pi: null, w: Date.now(), c: 0 });
+    server.serializeAttachment({ pi: null, w: Date.now(), c: 0, kind: u.pathname.startsWith("/trato/") ? "trato" : "sala" });
     return new Response(null, { status: 101, webSocket: client });
   }
+  /* v48: buzón de invitaciones (este objeto se llama "buzon:<código de amigo>") */
+  async buzon(req) {
+    const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+    const now = Date.now();
+    let list = ((await this.ctx.storage.get("inv")) || []).filter(x => now - x.t < INV_TTL);
+    if (req.method === "POST") {
+      let b; try { b = JSON.parse(await req.text()); } catch (e) { return J({ ok: false }, 400); }
+      const code = text(b.code, 5).toUpperCase(), kind = b.kind === "trato" ? "trato" : "sala", from = text(b.fid, 8);
+      if (!CODE_RE.test(code) || !FID_RE.test(from)) return J({ ok: false, msg: "Invitación inválida." }, 400);
+      if (list.filter(x => x.fid === from && now - x.t < 10e3).length) return J({ ok: false, msg: "Espera unos segundos." }, 429);
+      list = list.filter(x => !(x.fid === from && x.kind === kind)).concat({ de: text(b.de, 20) || "Un amigo", fid: from, code, kind, t: now }).slice(-INV_MAX);
+      await this.ctx.storage.put("inv", list);
+      await this.ctx.storage.setAlarm(now + INV_TTL + 1000);
+      return J({ ok: true });
+    }
+    if (req.method === "GET") {
+      const k = req.headers.get("x-k") || "", own = await this.ctx.storage.get("own");
+      if (!k) return J({ ok: false }, 401);
+      if (!own) await this.ctx.storage.put("own", k);
+      else if (own !== k) return J({ ok: false, msg: "Este código de amigo es de otro teléfono." }, 403);
+      return J({ ok: true, inv: list.map(x => ({ de: x.de, fid: x.fid, code: x.code, kind: x.kind, t: x.t })), now });
+    }
+    return J({}, 405);
+  }
+
+  /* v48: sala de intercambio entre dos amigos. Cada uno pone lo que ofrece; cuando los dos aceptan la MISMA oferta,
+     el trato queda cerrado y guardado (cada teléfono lo aplica una vez, aunque se corte la conexión). */
+  tratoMsg(pi) {
+    const st = this.st;
+    return { t: "trato", you: pi, code: st.code, names: st.players.map(p => p && p.name), fids: st.players.map(p => p && p.fid),
+      offers: st.players.map(p => (p ? p.offer : [])), ok: st.players.map(p => !!(p && p.ok)), done: st.done || null, deadline: st.deadline };
+  }
+  tratoAll() { for (const i of [0, 1]) for (const w of this.socketsOf(i)) this.send(w, this.tratoMsg(i)); }
+  async trato(ws, m, att) {
+    let st = this.st;
+    if (st && st.kind !== "trato") return this.send(ws, { t: "err", msg: "Ese código es de un duelo." });
+    if (m.t === "thello") {
+      const token = text(m.token, 64);
+      if (token.length < 16) return this.send(ws, { t: "err", msg: "Falta tu clave de jugador." });
+      const back = st ? st.players.findIndex(p => p && p.token === token) : -1;
+      if (back >= 0) { att.pi = back; ws.serializeAttachment(att); return this.tratoAll(); }
+      const P = { token, name: text(m.name, 20) || "Jugador", fid: FID_RE.test(m.fid || "") ? m.fid : null, offer: [], ok: false };
+      if (m.create) {
+        if (st) return this.send(ws, { t: "err", code: "taken", msg: "Ese código ya está en uso." });
+        this.st = st = { kind: "trato", code: text(m.code, 5).toUpperCase(), players: [P, null], done: null, deadline: Date.now() + MS_TRATO };
+        att.pi = 0;
+      } else {
+        if (!st) return this.send(ws, { t: "err", code: "none", msg: "No hay ningún intercambio con ese código." });
+        if (st.players[1]) return this.send(ws, { t: "err", code: "full", msg: "Ese intercambio ya tiene dos jugadores." });
+        st.players[1] = P; att.pi = 1;
+      }
+      ws.serializeAttachment(att);
+      await this.save(); await this.ctx.storage.setAlarm(st.deadline);
+      return this.tratoAll();
+    }
+    if (att.pi == null || !st) return this.send(ws, { t: "err", msg: "Primero entra al intercambio." });
+    const me = st.players[att.pi];
+    if (m.t === "tsync") return this.send(ws, this.tratoMsg(att.pi));
+    if (st.done) return this.send(ws, this.tratoMsg(att.pi));
+    if (m.t === "offer") { me.offer = cleanOffer(m.cards); for (const p of st.players) if (p) p.ok = false; }
+    else if (m.t === "tok") {
+      if (!st.players[1]) return this.send(ws, { t: "err", msg: "Todavía no llega tu amigo." });
+      // acepta solo si lo que vio es lo que hay (huella de las dos ofertas)
+      if (text(m.h, 200) !== JSON.stringify(st.players.map(p => p.offer.map(x => x.a ? "a" + x.a.id : "o" + x.o + "x" + x.n)))) return this.send(ws, this.tratoMsg(att.pi));
+      me.ok = true;
+      if (st.players.every(p => p && p.ok)) {
+        if (!st.players.some(p => p.offer.length)) { for (const p of st.players) p.ok = false; }
+        else { const b = new Uint8Array(8); crypto.getRandomValues(b); st.done = { id: [...b].map(x => BK_ABC[x % 32]).join(""), offers: st.players.map(p => p.offer), t: Date.now() };
+               st.deadline = Date.now() + 24 * 3600e3; await this.ctx.storage.setAlarm(st.deadline); }
+      }
+    }
+    else if (m.t === "tno") me.ok = false;
+    else return;
+    await this.save();
+    this.tratoAll();
+  }
+
+  /* v48: emotes del duelo (máx. 1 cada 3 s por jugador) */
+  emo(pi, e, att, ws) {
+    const n = num(e); if (n == null || n < 0 || n >= EMOTES) return;
+    const now = Date.now(); if (now - (att.ew || 0) < 3000) return;
+    att.ew = now; ws.serializeAttachment(att);
+    this.broadcast({ t: "emo", p: pi, e: n });
+  }
+
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch (e) { } }
   socketsOf(pi) { return this.ctx.getWebSockets().filter(w => (w.deserializeAttachment() || {}).pi === pi); }
   broadcast(m) { for (const w of this.ctx.getWebSockets()) if ((w.deserializeAttachment() || {}).pi != null) this.send(w, m); }
   syncMsg(pi) {
     const st = this.st, g = this.game();
     return { t: "sync", you: pi, phase: st.phase, start: st.start || null, acts: st.acts, n: st.acts.length, h: g ? E.stateHash(g) : "",
-      names: st.players.map(p => (p ? p.name : null)), deadline: st.deadline, now: Date.now() };
+      names: st.players.map(p => (p ? p.name : null)), fids: st.players.map(p => (p ? p.fid || null : null)), deadline: st.deadline, now: Date.now() };
   }
 
   async webSocketMessage(ws, raw) {
@@ -169,11 +288,14 @@ export class Sala extends DurableObject {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     await this.load();
     if (m.t === "ping") return this.send(ws, { t: "pong" });
+    if (att.kind === "trato") return this.trato(ws, m, att);
+    if (this.st && this.st.kind === "trato") return this.send(ws, { t: "err", msg: "Ese código es de un intercambio." });
     if (m.t === "hello") return this.hello(ws, m, att);
     if (att.pi == null || !this.st) return this.send(ws, { t: "err", msg: "Primero entra a la sala." });
     if (m.t === "sync") return this.send(ws, this.syncMsg(att.pi));
     if (m.t === "act") return this.act(att.pi, cleanAct(m.a), ws);
     if (m.t === "rematch") return this.rematch(att.pi);
+    if (m.t === "emo") return this.emo(att.pi, m.e, att, ws);
   }
 
   /* v47: revancha en la misma sala (mismos mazos, nueva semilla) cuando los dos la piden */
@@ -206,7 +328,7 @@ export class Sala extends DurableObject {
     const name = text(m.name, 20) || "Jugador";
     const chk = cleanDeck(m.deck);
     if (!chk.ok) return this.send(ws, { t: "err", msg: "Tu mazo no está listo: " + (chk.errors[0] || "revísalo") });
-    const P = { token, name, deck: chk.deck, banner: text(m.banner, 40) || null, miss: 0 };
+    const P = { token, name, fid: FID_RE.test(m.fid || "") ? m.fid : null, deck: chk.deck, banner: text(m.banner, 40) || null, miss: 0 };
     if (m.create) {
       if (st) return this.send(ws, { t: "err", code: "taken", msg: "Ese código ya está en uso." });
       this.st = { created: Date.now(), players: [P, null], acts: [], phase: "wait", start: null, deadline: Date.now() + MS.wait };
@@ -257,7 +379,17 @@ export class Sala extends DurableObject {
 
   async alarm() {
     await this.load();
-    const st = this.st; if (!st) return;
+    const st = this.st;
+    if (!st) {        // buzón: se limpian las invitaciones vencidas
+      const inv = await this.ctx.storage.get("inv");
+      if (inv) { const now = Date.now(), l = inv.filter(x => now - x.t < INV_TTL); if (l.length) { await this.ctx.storage.put("inv", l); await this.ctx.storage.setAlarm(Math.min(...l.map(x => x.t)) + INV_TTL + 1000); } else await this.ctx.storage.delete("inv"); }
+      return;
+    }
+    if (st.kind === "trato") {
+      if (Date.now() < st.deadline - 500) { await this.ctx.storage.setAlarm(st.deadline); return; }
+      for (const w of this.ctx.getWebSockets()) try { w.close(1000, "Intercambio cerrado"); } catch (e) { }
+      this.st = null; await this.ctx.storage.delete("st"); return;
+    }
     if (Date.now() < st.deadline - 500) { await this.ctx.storage.setAlarm(st.deadline); return; }
     if (st.phase === "wait" || st.phase === "over") {       // sala vencida: se borra
       for (const w of this.ctx.getWebSockets()) try { w.close(1000, st.phase === "wait" ? "Nadie entró a la sala" : "Sala cerrada"); } catch (e) { }
