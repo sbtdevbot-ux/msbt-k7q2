@@ -2599,7 +2599,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const el of document.querySelectorAll("#view .board .card[data-iid]")) {
       const r0 = before.get(el.dataset.iid); if (!r0) continue;
       const r = el.getBoundingClientRect(), dx = r0.left - r.left, dy = r0.top - r.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      if (Math.abs(dx) < 3) continue;          // v55: si solo cambió el alto de la mesa (texto del aviso), no se anima: se veía que iban y volvían
       anim(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "translate(0,0)" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
     }
   }
@@ -2642,9 +2642,11 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     SFX.play(banish ? "blade" : "destroy");
     await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
-    if (v) { try { v.death(el, { banish }); } catch (e) { console.warn(e); } camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
+    let live = false;
+    if (v) { try { live = !banish; v.death(el, { banish, live }); } catch (e) { console.warn(e); live = false; } camShake(banish ? 7 : 4, 240); if (!banish) SFX.play("fire"); }
+    if (!live) el.style.visibility = "hidden";          // v55: al quemarse, la carta real se va consumiendo (antes se escondía y aparecía un dibujo sin marco)
+    await wait(banish ? 480 : 820);
     el.style.visibility = "hidden";
-    await wait(banish ? 480 : 520);
   }
 
   /* Un choque: atacante contra bloqueador (o golpe directo al castillo). */
@@ -2667,6 +2669,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const ar = rel(A), tr = rel(T), f = B ? .74 : .86, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
       const dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, pk = palOf(it.att.card), v = VX(), m = mult();
       A.style.zIndex = 10;
+      const zA = A.closest(".zone"); if (zA) { zA.style.zIndex = 6; setTimeout(() => { zA.style.zIndex = ""; }, 1600); }   // la embestida pasa por encima de la mesa rival
       // 1) carga: la carta se echa hacia atrás, se inclina y brilla
       A.classList.add("charging");
       await anim(A, [{ transform: "translate(0,0) scale(1) rotate(0)" }, { transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }], { duration: 260, easing: "cubic-bezier(.3,0,.4,1)" });
@@ -2898,6 +2901,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     for (const a of v.players[pi].allies) {
       if (had.has(a.inst.iid)) continue;
       const el = boardEl(a.inst.iid); if (!el) continue;
+      const zn = el.closest(".zone"); if (zn) { zn.style.zIndex = 6; setTimeout(() => { zn.style.zIndex = ""; }, 1800); }   // que la carta vuele por encima de la otra mesa
       let r = rel(el); const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), vx = VX();
       { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult()); }
       if (!vx) { anim(el, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400 }); glowAt(el, "#ffd24a"); continue; }
@@ -2907,6 +2911,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         SFX.play(legend ? "heavy" : "thud");
         const back = cardRects(r); back.push({ x: r.x, y: r.y, w: r.w, h: r.h });
         vx.dust(r.cx, r.y + r.h * .9, { w: r.w * 1.1, n: legend ? 14 : 8, size: legend ? 1.5 : 1.1, behind: back });
+        // v55: además una nube detrás de toda la carta (no solo abajo)
+        vx.burst(r.cx, r.cy, { size: r.h * (legend ? 2 : 1.6), alpha: .7, life: 1.2, behind: back, rot: Math.random() * 6.28 });
+        vx.puffs(r.cx, r.cy, { tex: "dust", n: legend ? 7 : 5, w: r.w * 1.3, size: r.w / 70 * 1.2, alpha: .55, behind: back });
+        if (legend) landFire(el);
         vx.debris(r.cx, r.y + r.h * .95, { n: legend ? 12 : 5 });
         if (legend) { vx.embers(r.cx, r.cy, { pal: "oro", n: 18, w: r.w, h: r.h * .6 }); vx.screenFlash("#fff1c8", .22, 220); }
         camShake(legend ? 13 : epic ? 6 : 3, legend ? 520 : 280);
@@ -2935,6 +2943,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       setTimeout(land, D * .72 * mult());
       await pa;
     }
+  }
+  /* v55: al caer la legendaria en su hueco, el fuego la sigue un momento detrás de la carta */
+  function landFire(el) {
+    if (RM || !el || !el.isConnected) return;
+    const host = h("div", { class: "lgx-land", "aria-hidden": "true" }), f = legendFire({ hole: true, small: true });
+    host.append(f.back, f.front); $("#app").append(host); f.start(host, el);
+    setTimeout(() => f.burst(), 60); setTimeout(() => f.calm(), 1300); setTimeout(() => { f.stop(); host.remove(); }, 2300);
   }
   /* presentación de una legendaria: pantalla oscura, la carta grande girando con rayos dorados, y luego vuela a su hueco */
   async function legendShowcase(card, pk, getR) {
@@ -3091,7 +3106,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const x = c.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
     return (LF.tint[key] = c);
   }
-  function legendFire() {
+  function legendFire(opt = {}) {
     const back = h("canvas", { class: "lf-back", "aria-hidden": "true" }), front = h("canvas", { class: "lf-front", "aria-hidden": "true" });
     const bx = back.getContext("2d"), fx2 = front.getContext("2d");
     const P = [];                          // { k, x, y, vx, vy, s, gs, r, vr, t, life, layer, cols, add, a }
@@ -3099,16 +3114,17 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const rnd = (a, b) => a + Math.random() * (b - a);
     const FIRE = ["core", "hot", "fire", "deep"];
     function size() {
-      const r = host.getBoundingClientRect(); hr = r; D = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      const r = host.getBoundingClientRect(); hr = r; D = Math.min(matchMedia("(pointer: coarse)").matches ? 1.5 : 2, devicePixelRatio || 1); W = r.width; H = r.height;   // en el teléfono, menos resolución = menos memoria de gráficos
       for (const c of [back, front]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
       const q = card.getBoundingClientRect(); cr = { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
     }
     function add(p) { p.t = 0; P.push(p); if (P.length > 420) P.shift(); }
     function flameAt(x, y, big, up) {          // una lengua de fuego que sube y se apaga de amarilla a roja
       const q = Math.random();
-      if (q < .6) add({ k: "flame", x, y, vx: rnd(-10, 10), vy: -rnd(70, 160) * (up || 1), s: rnd(.45, .8) * big, sy: rnd(1.2, 1.9), gs: rnd(-.2, .25),
+      const SC = Math.max(.3, Math.min(1.3, cr.w / 190));        // el fuego se ajusta al tamaño de la carta
+      if (q < .6) add({ k: "flame", x, y, vx: rnd(-10, 10), vy: -rnd(70, 160) * (up || 1) * SC, s: rnd(.45, .8) * big * SC, sy: rnd(1.2, 1.9), gs: rnd(-.2, .25),
         r: rnd(-.25, .25), vr: rnd(-.5, .5), life: rnd(.45, .9), layer: 0, cols: FIRE, add: 1, a: rnd(.7, 1) });
-      else add({ k: q < .85 ? "wisp" : "fire2", x, y, vx: rnd(-14, 14), vy: -rnd(60, 150) * (up || 1), s: rnd(.22, .4) * big, gs: rnd(.3, .8),
+      else add({ k: q < .85 ? "wisp" : "fire2", x, y, vx: rnd(-14, 14), vy: -rnd(60, 150) * (up || 1) * SC, s: rnd(.22, .4) * big * SC, gs: rnd(.3, .8),
         r: rnd(-.5, .5), vr: rnd(-1.2, 1.2), life: rnd(.55, 1), layer: 0, cols: FIRE, add: 1, a: rnd(.4, .7) });
     }
     function ember(x, y, sp) {
@@ -3137,7 +3153,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       for (const [x, L] of [[bx, 0], [fx2, 1]]) { x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, H); }
       // resplandor detrás de la carta, late suave
       const g = lfTint("glow", LF_COL.fire);
-      if (g) { const pul = 1 + Math.sin(tAll * 5) * .04, sz = Math.max(cr.w, cr.h) * 2.1 * (.6 + heat * .5) * pul;
+      if (g) { const pul = 1 + Math.sin(tAll * 5) * .04, sz = Math.max(cr.w, cr.h) * (opt.small ? 1.5 : 2.1) * (.6 + heat * .5) * pul;
         bx.globalCompositeOperation = "lighter"; bx.globalAlpha = .18 + heat * .2; bx.drawImage(g, cr.x + cr.w / 2 - sz / 2, cr.y + cr.h / 2 - sz / 2, sz, sz); }
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i]; p.t += dt; const u = p.t / p.life;
@@ -3165,6 +3181,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         x.restore();
       }
       bx.globalAlpha = 1; fx2.globalAlpha = 1;
+      if (opt.hole && cr) { bx.globalCompositeOperation = "destination-out"; bx.fillStyle = "#000"; bx.fillRect(cr.x + 3, cr.y + 3, cr.w - 6, cr.h - 6); bx.globalCompositeOperation = "source-over"; }   // la carta real está debajo del lienzo: se le hace un hueco para que el fuego quede detrás
     }
     function start(sp, sc) {
       host = sp; card = sc;
@@ -3173,15 +3190,15 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     }
     function burst() {                           // la carta se da vuelta: estallido de fuego, anillos y destellos
       if (RM || !cr) return; mode = "burst"; heat = 1;
-      const cx = cr.x + cr.w / 2, cy = cr.y + cr.h / 2;
-      for (let i = 0; i < 70; i++) {
-        const ang = rnd(0, 6.28), v = rnd(220, 620);
+      const cx = cr.x + cr.w / 2, cy = cr.y + cr.h / 2, K = opt.small ? .4 : 1;     // small: al caer en la mesa, más contenido
+      for (let i = 0; i < 70 * K; i++) {
+        const ang = rnd(0, 6.28), v = rnd(220, 620) * K;
         add({ k: Math.random() < .5 ? "fire1" : "fire2", x: cx + Math.cos(ang) * cr.w * .2, y: cy + Math.sin(ang) * cr.h * .2, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 60,
-          drag: .04, lift: 120, s: rnd(.35, .7), gs: rnd(.6, 1.4), r: rnd(0, 6.28), vr: rnd(-3, 3), life: rnd(.7, 1.35), layer: 0, cols: FIRE, add: 1, a: rnd(.6, 1) });
+          drag: .04, lift: 120, s: rnd(.35, .7) * Math.max(.3, Math.min(1.3, cr.w / 190)), gs: rnd(.6, 1.4), r: rnd(0, 6.28), vr: rnd(-3, 3), life: rnd(.7, 1.35), layer: 0, cols: FIRE, add: 1, a: rnd(.6, 1) });
       }
-      for (let i = 0; i < 2; i++) add({ k: "twirl", x: cx, y: cy, vx: 0, vy: 0, s: .9 + i * .5, gs: 1.6, r: rnd(0, 6.28), vr: i ? -2.4 : 3, life: .9 + i * .3, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
-      add({ k: "glow", x: cx, y: cy, vx: 0, vy: 0, s: 2.2, gs: .6, life: .55, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
-      for (let i = 0; i < 46; i++) { const ang = rnd(0, 6.28), v = rnd(160, 520); add({ k: "dot", x: cx, y: cy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, drag: .2, lift: 90, s: rnd(1.4, 3.2), life: rnd(.9, 2.2), layer: 1, wob: rnd(0, 6), col: Math.random() < .5 ? "#fff0b0" : "#ffae3a", a: 1 }); }
+      if (!opt.small) for (let i = 0; i < 2; i++) add({ k: "twirl", x: cx, y: cy, vx: 0, vy: 0, s: .9 + i * .5, gs: 1.6, r: rnd(0, 6.28), vr: i ? -2.4 : 3, life: .9 + i * .3, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
+      if (!opt.small) add({ k: "glow", x: cx, y: cy, vx: 0, vy: 0, s: 2.2, gs: .6, life: .55, layer: 0, cols: ["core", "hot", "fire"], add: 1, a: .9 });
+      for (let i = 0; i < 46 * K; i++) { const ang = rnd(0, 6.28), v = rnd(160, 520) * K; add({ k: "dot", x: cx, y: cy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, drag: .2, lift: 90, s: rnd(1.4, 3.2), life: rnd(.9, 2.2), layer: 1, wob: rnd(0, 6), col: Math.random() < .5 ? "#fff0b0" : "#ffae3a", a: 1 }); }
       const corners = [[cr.x, cr.y], [cr.x + cr.w, cr.y], [cr.x, cr.y + cr.h], [cr.x + cr.w, cr.y + cr.h]];
       corners.forEach(([x, y], i) => setTimeout(() => add({ k: "star", x, y, vx: 0, vy: 0, s: .55, gs: .4, r: 0, vr: 1.2, life: .8, layer: 1, cols: ["core", "gold"], add: 1, a: 1 }), 120 + i * 90));
       setTimeout(() => { if (mode === "burst") mode = "idle"; }, 1100);
@@ -4621,7 +4638,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   new MutationObserver(muts => { for (const m of muts) { m.addedNodes.forEach(iconify); if (m.type === "characterData") iconify(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   document.body.append(h("div", { id: "ic-fx" })); iconify(document.body);
-  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet, openPack, legendShowcase };   // ayuda para pruebas
+  window.__mitos = { get S() { return S; }, get G() { return G; }, E, K, C, SFX, Fuse, emoteShow, emoteSheet, openPack, legendShowcase, renderGame: () => renderGame() };   // ayuda para pruebas
   /* polvo mágico de fondo: canvas liviano, 30 fps como máximo, en pausa si la pestaña no se ve */
   (function dust() {
     const app = $("#app"), cv = h("canvas", { id: "dust", "aria-hidden": "true" });

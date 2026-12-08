@@ -500,6 +500,8 @@
     const out = mk(), ox = out.getContext("2d"), mC = mk(), mx = mC.getContext("2d"), eC = mk(), ex = eC.getContext("2d");
     const mI = mx.createImageData(w, hh), M = mI.data, eI = ex.createImageData(w, hh), Ed = eI.data;
     const life = o.life || .8, EDGE = .07;
+    const live = !!o.live && typeof el.style.maskImage === "string" || (!!o.live && typeof el.style.webkitMaskImage === "string");
+    if (live) { el.style.webkitMaskSize = el.style.maskSize = "100% 100%"; el.style.webkitMaskRepeat = el.style.maskRepeat = "no-repeat"; }
     let lastTh = -1;
     add({ life, draw(dt, k) {
       const th = -0.05 + k * 1.12;
@@ -520,12 +522,18 @@
           } else Ed[p + 3] = 0;
         }
         mx.putImageData(mI, 0, 0); ex.putImageData(eI, 0, 0);
+        if (live) {          // v55: se quema la carta de verdad (con su marco): la máscara se le aplica al elemento y el lienzo solo pone el filo encendido
+          const u = `url(${mC.toDataURL()})`; el.style.webkitMaskImage = u; el.style.maskImage = u;
+          ox.globalCompositeOperation = "copy"; ox.drawImage(eC, 0, 0); ox.globalCompositeOperation = "source-over";
+        } else {
         ox.globalCompositeOperation = "copy"; ox.drawImage(base, 0, 0);
         ox.globalCompositeOperation = "destination-in"; ox.drawImage(mC, 0, 0);
         ox.globalCompositeOperation = "source-atop"; ox.drawImage(eC, 0, 0);
         ox.globalCompositeOperation = "source-over";
+        }
       }
       cx.globalAlpha = 1; cx.drawImage(out, r.x, r.y, r.w, r.h);
+      if (live && k > .97) { el.style.visibility = "hidden"; }
     } });
     // brasas que se desprenden del filo y humo real subiendo
     let tE = 0; add({ life: life * .95, draw(dt, k) {
@@ -606,7 +614,7 @@
     if (RM || !el || !el.animate) return;
     const prev = SHK.get(el); if (prev) { try { prev.cancel(); } catch (e) { } }
     const kf = [], n = 9;
-    for (let i = 0; i <= n; i++) { const p = power * Math.pow(1 - i / n, 2); kf.push({ transform: i === n ? "none" : `translate(${rnd(-p, p).toFixed(1)}px,${rnd(-p, p).toFixed(1)}px) rotate(${(rnd(-p, p) * .06).toFixed(2)}deg)` }); }
+    for (let i = 0; i <= n; i++) { const p = power * Math.pow(1 - i / n, 2); kf.push({ transform: i === n ? "none" : `translate3d(${rnd(-p, p).toFixed(1)}px,${rnd(-p, p).toFixed(1)}px,0)` }); }
     const an = el.animate(kf, { duration: ms, easing: "linear" }); SHK.set(el, an);
     an.finished.then(() => SHK.delete(el)).catch(() => { });
   }

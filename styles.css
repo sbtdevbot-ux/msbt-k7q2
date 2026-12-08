@@ -1778,3 +1778,18 @@ html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70
   .zoom .desc { font-size: 13px; padding: 8px 10px; }
   .zoom .acts .btn { min-height: 38px; }
 }
+
+/* ===== v55 · animaciones en pantalla ancha y teléfono acostado ===== */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 1000px) and (min-height: 620px) {
+  .game > .zone { overflow: visible; position: relative; }        /* antes se cortaban las cartas al bajar y al atacar ("por debajo de la mesa") */
+  .game > .tickrow .ticker { height: 40px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+  .lgx-card { --w: min(190px, calc(58dvh * .714)); width: var(--w); top: 46%; margin: calc(var(--w) * -.7) 0 0 calc(var(--w) * -.5); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .game > .tickrow .ticker { height: 28px; }
+  .game > .tickrow .ticker br, .game > .tickrow .ticker .tk-ic { display: none; }
+}
+.lgx-land { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.lgx-land canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* el reverso que asoma del sobre al abrirlo: el mismo de las cartas (antes rayas de relleno) */
+.pk-peekcard { background: url("art/reverso.jpg") center / cover no-repeat; border: 2px solid #c9a24a; }
