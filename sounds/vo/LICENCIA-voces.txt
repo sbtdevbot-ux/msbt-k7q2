@@ -1,0 +1,4 @@
+Voces de las cartas (gritos al bajar, al atacar y al caer):
+- Hombre: "RPG Male Vocal" de konakuma (https://konakuma.itch.io/rpg-male-vocal), gratis; el autor pide crédito.
+- Mujer: "TSUKAERU BATTLE female" (demo gratis) de MITSUGETSU eight (https://mitsugetsu-eight.itch.io/), libre de regalías, sin crédito obligatorio; prohibido redistribuir los archivos sueltos o usarlos para entrenar IA.
+Archivos recortados, normalizados y convertidos a m4a; el tono se varía por personaje al reproducir.
