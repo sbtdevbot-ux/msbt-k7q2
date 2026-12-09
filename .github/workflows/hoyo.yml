@@ -1,0 +1,28 @@
+# Mitos SBT · baja las imágenes y voces de Genshin y Star Rail (ver tools/hoyo/build_assets.py)
+name: Recursos HoYoverse
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/hoyo/lista.json", "tools/hoyo/build_assets.py", ".github/workflows/hoyo.yml"]
+permissions:
+  contents: write
+jobs:
+  recursos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q pillow
+      - name: Bajar y preparar
+        run: python tools/hoyo/build_assets.py
+      - name: Guardar en el repo
+        run: |
+          git config user.name "mitos-sbt-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add art/gi art/hsr sounds/gi sounds/hsr tools/hoyo/resultado.json || true
+          git diff --cached --quiet || (git commit -m "Recursos de Genshin y Star Rail (automático)" && git push)
