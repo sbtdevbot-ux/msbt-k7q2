@@ -14,7 +14,7 @@
   const ICONS = { sword: "⚔️", shield: "🛡️", gold: "🪙", star: "⭐", castle: "🏰", grave: "🪦", tower: "🗼", pack: "🎁", home: "🏠", cards: "🃏", tools: "🛠️",
     practice: "🎯", crown: "👑", gem: "💎", lock: "🔒", check: "✓", spell: "📜", totem: "🚩", weapon: "🗡️", clock: "⏳", trophy: "🏆", skull: "💀", fire: "🔥", sparkle: "✨", pass: "🎖️", book: "📖",
     heal: "💚", ghost: "👻", hands: "🤝", sleep: "💤", sound: "🔊", mute: "🔇", clash: "💥", magic: "🔮", laurel: "🌿", rank: "🥇", random: "🎲" };
-  const ICON_FILES = new Set(["e_lion", "e_snake", "e_eagle", "e_badger", "e_moon", "e_bolt", "e_dragon", "e_ice", "e_mecha", "e_grad", "e_axe", "e_leaf", "e_cog", "e_sun", "e_shoot", "e_portal", "e_pirate", "e_mush", "e_laurel", "e_metal", "e_rainbow", "e_storm", "book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_hp", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
+  const ICON_FILES = new Set(["e_lion", "e_snake", "e_eagle", "e_badger", "e_moon", "e_bolt", "e_dragon", "e_ice", "e_mecha", "e_grad", "e_axe", "e_leaf", "e_cog", "e_sun", "e_shoot", "e_portal", "e_pirate", "e_mush", "e_laurel", "e_metal", "e_rainbow", "e_storm", "book", "cards", "castle", "check", "clash", "clock", "crown", "fire", "g_anime", "g_clan", "g_cosmere", "g_hp", "g_gi", "g_hsr", "g_guerrero", "g_lol", "g_muralla", "g_sabio", "g_sanador", "gem", "ghost", "gold", "grave", "hands", "heal", "home", "laurel", "lock", "magic", "mute", "pack", "pass", "practice", "random", "rank", "shield", "skull", "sleep", "sound", "sparkle", "spell", "star", "sword", "tools", "totem", "tower", "trophy", "weapon"]);
   function icon(name, cls) {
     if (ICON_FILES.has(name)) return h("span", { class: "ico svg " + (cls || ""), "data-ic": name, style: `-webkit-mask-image:url(icons/ui/${name}.svg);mask-image:url(icons/ui/${name}.svg)` });
     return h("span", { class: "ico " + (cls || "") }, ICONS[name] || name);
@@ -356,7 +356,7 @@
     if (cause === "linaje") return "#ffa030";
     return null;
   }
-  const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138, 139, 140].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
+  const GOLD_ART = Object.fromEntries([131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 164, 165, 166, 167].map(id => [id, `art/oro_${id}.jpg`]));   // v7: pinturas de J. W. Bjerk (CC-BY 3.0)
   /* Caché de cartas: armar una carta cuesta ~4 ms en un celular (gemas, marco, textos); si se ve igual que antes,
      se copia la ya armada (copiar es nativo y casi gratis) y se le pone la misma imagen ya cargada del dibujo anterior. */
   const CE = new Map();

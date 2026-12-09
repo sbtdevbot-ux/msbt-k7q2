@@ -379,7 +379,7 @@
     if (c.source && hasGold(p, "oro_" + c.source)) add("linaje", "Oro de Linaje", 1);
     add("oath", "Juramentos", ally.oath || 0);
     add("lvl", "Nivel", ally.lvl || 0);
-    add("rx", "Reacción elemental", ally.rx || 0);
+    add("rx", "Reacción elemental", mode === "atk" ? (ally.rx || 0) : 0);     // v59: solo al atacar
     add("feast", "Hambre del Vacío", ally.feast || 0);
     const idOn = identityOn(p, c.race);
     if (idOn && c.race === "lol:Shurima") add("ident", "Ascensión", Math.min(2, Math.floor(p.cem.length / 5)));
@@ -397,7 +397,7 @@
     if (mode === "atk") {
       add("totem", "Estandarte de Guerra", hasTotem(p, "totem_guerra"));
       if (idOn && c.race === "lol:Noxus") add("ident", "Fuerza Noxiana", 1);
-      if (c.source === "hsr" && franchiseOn(p, "hsr")) add("fr", "Ruptura", 1);     // v58 · Estandarte Star Rail
+      if (c.source === "hsr" && franchiseOn(p, "hsr") && c.cost <= 2) add("fr", "Ruptura", 1);     // v59 · Estandarte Star Rail: solo coste 2 o menos
       if (idOn && c.race === "hp:Gryffindor") add("ident", "Valentía", 1);
       if (idOn && c.race === "cos:Scadrial") add("ident", "Alomancia", Math.min(2, p.talisTurn || 0));
       if (c.role === "dano" && hasRoles(p, "dano", "tanque")) add("lanza", "Punta de lanza", 1);
@@ -526,9 +526,9 @@
       const HOUSES = /^hp:(Gryffindor|Slytherin|Ravenclaw|Hufflepuff)$/;
       const copa = HOUSES.test(c.race) && franchiseOn(p, "hp") && !p.copaTurn && p.allies.some(o => HOUSES.test(o.card.race) && o.card.race !== c.race);
       // v58 · Reacción elemental (Estandarte Genshin): si ya hay en juego un aliado de Genshin de otro elemento, el que entra gana +1 permanente (una vez por turno)
-      const rx = c.source === "gi" && franchiseOn(p, "gi") && !p.rxTurn && p.allies.some(o => o.card.source === "gi" && o.card.elem && c.elem && o.card.elem !== c.elem);
+      const rx = c.source === "gi" && franchiseOn(p, "gi") && !p.rxTurn && !p.rxDone && p.allies.some(o => o.card.source === "gi" && o.card.elem && c.elem && o.card.elem !== c.elem);
       p.allies.push(ally);
-      if (rx) { p.rxTurn = true; ally.rx = 1; log(g, `🌀 Reacción elemental: ${c.name} gana +1 permanente`, pi); }
+      if (rx) { p.rxTurn = true; p.rxDone = true; ally.rx = 1; log(g, `🌀 Reacción elemental: ${c.name} gana +1 al atacar`, pi); }     // v59: una vez por partida
       if (copa) { p.copaTurn = true; log(g, `🏆 Copa de las Casas: ${p.name} roba 1 carta`, pi); draw(g, pi, 1); }
       if (p.warriorPending) { ally.temp += p.warriorPending; log(g, `⚔️ ${c.name} recibe el +${p.warriorPending} del Oro Guerrero`, pi); p.warriorPending = 0; }
       log(g, `✨ ${p.name} invoca a ${c.name} (${c.str})`, pi);

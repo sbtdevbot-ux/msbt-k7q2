@@ -113,6 +113,10 @@
     [133, "Oro de Linaje: Cosmere", "raro",  "🌌", "oro_cosmere",  "Mientras esté en tu reserva, tus aliados del Cosmere tienen +1."],
     [139, "Oro de Linaje: Harry Potter", "raro", "🪄", "oro_hp",   "Mientras esté en tu reserva, tus aliados de Harry Potter tienen +1."],
     [140, "Galeón de Gringotts", "comun", "🪙", "oro_sabio",   "Al bajarlo robas 1 carta, pero ese turno no te da oro. Desde el turno siguiente paga 1, como cualquier oro."],
+    [164, "Oro de Linaje: Genshin", "raro", "🌀", "oro_gi",      "Mientras esté en tu reserva, tus aliados de Genshin Impact tienen +1."],
+    [165, "Oro de Linaje: Star Rail", "raro", "🚂", "oro_hsr",   "Mientras esté en tu reserva, tus aliados de Honkai: Star Rail tienen +1."],
+    [166, "Mora",                   "comun", "🪙", "oro_sabio",   "Al bajarlo robas 1 carta, pero ese turno no te da oro. Desde el turno siguiente paga 1, como cualquier oro."],
+    [167, "Jade Estelar",           "comun", "💎", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno (si no tienes, el próximo que bajes)."],
     [134, "Oro del Clan",           "epico", "🤝", "oro_clan",     "Mientras esté en tu reserva, el bonus de Clan da +1 extra."],
     [135, "Oro Guerrero",           "comun", "⚔️", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno (si no tienes, el próximo que bajes)."],
     [136, "Oro Muralla",            "raro",  "🛡️", "oro_muralla",  "Mientras esté en tu reserva, tus aliados tienen +1 al bloquear."],
@@ -125,8 +129,8 @@
     anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
     cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
     hp:      { name: "Copa de las Casas",   text: "Al bajar: si bajas a alguien de una casa de Hogwarts y ya tienes en juego a alguien de otra casa, robas 1 carta (una vez por turno)." },
-    gi:      { name: "Reacción elemental",  text: "Al bajar: si ya tienes en juego un aliado de Genshin de otro elemento, el que bajas gana +1 permanente (una vez por turno)." },
-    hsr:     { name: "Ruptura",             text: "Siempre: tus aliados de Star Rail tienen +1 al atacar." },
+    gi:      { name: "Reacción elemental",  text: "Una vez por partida: al bajar un aliado de Genshin teniendo en juego otro de distinto elemento, el que bajas gana +1 al atacar para siempre." },
+    hsr:     { name: "Ruptura",             text: "Siempre: tus aliados de Star Rail de coste 2 o menos tienen +1 al atacar." },
   };
   // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
