@@ -1,0 +1,436 @@
+{
+ "7000030": {
+  "name": "Zhongli",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000052": {
+  "name": "Raiden Shogun",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000022": {
+  "name": "Venti",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000073": {
+  "name": "Nahida",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000089": {
+  "name": "Furina",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000106": {
+  "name": "Mavuika",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000046": {
+  "name": "Hu Tao",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000047": {
+  "name": "Kaedehara Kazuha",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000037": {
+  "name": "Ganyu",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000026": {
+  "name": "Xiao",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000016": {
+  "name": "Diluc",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000087": {
+  "name": "Neuvillette",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000096": {
+  "name": "Arlecchino",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000058": {
+  "name": "Yae Miko",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000002": {
+  "name": "Kamisato Ayaka",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000078": {
+  "name": "Alhaitham",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000033": {
+  "name": "Tartaglia",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000029": {
+  "name": "Klee",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000042": {
+  "name": "Keqing",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000032": {
+  "name": "Bennett",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000025": {
+  "name": "Xingqiu",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000023": {
+  "name": "Xiangling",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000031": {
+  "name": "Fischl",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000015": {
+  "name": "Kaeya",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000006": {
+  "name": "Lisa",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000024": {
+  "name": "Beidou",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000039": {
+  "name": "Diona",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000056": {
+  "name": "Kujou Sara",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000050": {
+  "name": "Thoma",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000021": {
+  "name": "Amber",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000034": {
+  "name": "Noelle",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000014": {
+  "name": "Barbara",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000020": {
+  "name": "Razor",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000044": {
+  "name": "Xinyan",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000027": {
+  "name": "Ningguang",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000036": {
+  "name": "Chongyun",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000053": {
+  "name": "Sayu",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000067": {
+  "name": "Collei",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "7000072": {
+  "name": "Candace",
+  "img": true,
+  "voz": true,
+  "atk": true
+ },
+ "8001005": {
+  "name": "Kafka",
+  "img": true,
+  "voz": true
+ },
+ "8001308": {
+  "name": "Acheron",
+  "img": true,
+  "voz": true
+ },
+ "8001310": {
+  "name": "Firefly",
+  "img": true,
+  "voz": true
+ },
+ "8001204": {
+  "name": "Jing Yuan",
+  "img": true,
+  "voz": true
+ },
+ "8001205": {
+  "name": "Blade",
+  "img": true,
+  "voz": true
+ },
+ "8001006": {
+  "name": "Silver Wolf",
+  "img": true,
+  "voz": true
+ },
+ "8001003": {
+  "name": "Himeko",
+  "img": true,
+  "voz": true
+ },
+ "8001004": {
+  "name": "Welt",
+  "img": true,
+  "voz": true
+ },
+ "8001102": {
+  "name": "Seele",
+  "img": true,
+  "voz": true
+ },
+ "8001101": {
+  "name": "Bronya",
+  "img": true,
+  "voz": true
+ },
+ "8001212": {
+  "name": "Jingliu",
+  "img": true,
+  "voz": true
+ },
+ "8001213": {
+  "name": "Dan Heng • Imbibitor Lunae",
+  "img": true,
+  "voz": true
+ },
+ "8001303": {
+  "name": "Ruan Mei",
+  "img": true,
+  "voz": true
+ },
+ "8001307": {
+  "name": "Black Swan",
+  "img": true,
+  "voz": true
+ },
+ "8001306": {
+  "name": "Sparkle",
+  "img": true,
+  "voz": true
+ },
+ "8001217": {
+  "name": "Huohuo",
+  "img": true,
+  "voz": true
+ },
+ "8001304": {
+  "name": "Aventurine",
+  "img": true,
+  "voz": true
+ },
+ "8001305": {
+  "name": "Dr. Ratio",
+  "img": true,
+  "voz": true
+ },
+ "8001001": {
+  "name": "March 7th",
+  "img": true,
+  "voz": true
+ },
+ "8001002": {
+  "name": "Dan Heng",
+  "img": true,
+  "voz": true
+ },
+ "8001013": {
+  "name": "Herta",
+  "img": true,
+  "voz": true
+ },
+ "8001009": {
+  "name": "Asta",
+  "img": true,
+  "voz": true
+ },
+ "8001106": {
+  "name": "Pela",
+  "img": true,
+  "voz": true
+ },
+ "8001202": {
+  "name": "Tingyun",
+  "img": true,
+  "voz": true
+ },
+ "8001201": {
+  "name": "Qingque",
+  "img": true,
+  "voz": true
+ },
+ "8001301": {
+  "name": "Gallagher",
+  "img": true,
+  "voz": true
+ },
+ "8001210": {
+  "name": "Guinaifen",
+  "img": true,
+  "voz": true
+ },
+ "8001111": {
+  "name": "Luka",
+  "img": true,
+  "voz": true
+ },
+ "8001008": {
+  "name": "Arlan",
+  "img": true,
+  "voz": true
+ },
+ "8001103": {
+  "name": "Serval",
+  "img": true,
+  "voz": true
+ },
+ "8001105": {
+  "name": "Natasha",
+  "img": true,
+  "voz": true
+ },
+ "8001108": {
+  "name": "Sampo",
+  "img": true,
+  "voz": true
+ },
+ "8001109": {
+  "name": "Hook",
+  "img": true,
+  "voz": true
+ },
+ "8001110": {
+  "name": "Lynx",
+  "img": true,
+  "voz": true
+ },
+ "8001206": {
+  "name": "Sushang",
+  "img": true,
+  "voz": true
+ },
+ "8001207": {
+  "name": "Yukong",
+  "img": true,
+  "voz": true
+ },
+ "8001312": {
+  "name": "Misha",
+  "img": true,
+  "voz": true
+ },
+ "8001214": {
+  "name": "Xueyi",
+  "img": true,
+  "voz": true
+ },
+ "8001215": {
+  "name": "Hanya",
+  "img": true,
+  "voz": true
+ },
+ "8001223": {
+  "name": "Moze",
+  "img": true,
+  "voz": true
+ }
+}
