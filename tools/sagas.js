@@ -9,7 +9,7 @@ const K = require(path.join(ROOT, "catalog.js"));
 const B = require(path.join(ROOT, "tools", "balance.js"));
 const N = Number(process.argv[2]) || 1500;
 const res = {};
-for (const fr of ["anime", "lol", "cosmere", "hp", "mezcla"]) {
+for (const fr of (process.env.SAGAS ? process.env.SAGAS.split(",") : ["anime", "lol", "cosmere", "hp", "gi", "hsr", "mezcla"])) {
   const rng = E.mulberry32(4000 + fr.length);
   let w = 0, n = 0, banner = 0, spike = 0, seen = 0;
   for (let i = 0; i < N; i++) {
