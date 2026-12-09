@@ -138,13 +138,50 @@
       const o = JSON.parse(raw), d = DEF();
       // al cargar: las cartas de LoL y Cosmere toman imagen, splash y crédito actuales del catálogo
       for (const a of Object.values(o.allies || {})) {
-        if (a && (a.source === "lol" || a.source === "cosmere" || a.source === "hp") && K.byId[a.id]) { const c = K.byId[a.id]; a.image = c.image; a.splash = c.splash || null; a.credit = c.credit; }
+        if (a && (a.source === "lol" || a.source === "cosmere" || a.source === "hp" || a.source === "gi" || a.source === "hsr") && K.byId[a.id]) { const c = K.byId[a.id]; a.image = c.image; a.splash = c.splash || null; a.credit = c.credit; }
       }
       return Object.assign(d, o, { packs: Object.assign(d.packs, o.packs || {}), practice: Object.assign(d.practice, o.practice || {}),
         allies: o.allies || {}, objects: o.objects || {}, deck: Array.isArray(o.deck) ? o.deck : [] });
     } catch (e) { return DEF(); }
   }
   let S = load();
+  function seedOf(c) { return String(c && c.id).split("").reduce((n, ch) => (n * 131 + ch.charCodeAt(0)) >>> 0, 17); }
+  function volOf() { const v = S.vol || {}; const f = x => (typeof x === "number" ? Math.max(0, Math.min(1, x)) : 1); return { all: f(v.all), sfx: f(v.sfx), voice: f(v.voice), music: f(v.music) }; }
+  /* v57: hombre o mujer de las cartas de anime (para la voz al bajarlas). Las cartas guardadas antes no lo traen: se pregunta a AniList una vez. */
+  function animeGender(card) {
+    if (!card || card.source !== "anime") return null;
+    const own = S.allies && S.allies[card.id];
+    const g = card.gender || (own && own.gender);
+    if (g === "m" || g === "f") return g;
+    return null;
+  }
+  /* v57: voz de cada carta (hombre / mujer / sin voz) para los gritos al bajar, atacar y caer */
+  const LOL_F = new Set(["Ahri", "Akali", "Ambessa", "Anivia", "Annie", "Ashe", "Aurora", "Belveth", "Briar", "Caitlyn", "Camille", "Cassiopeia", "Diana", "Elise", "Evelynn", "Fiora", "Gwen", "Illaoi", "Irelia", "Janna", "Jinx", "Kaisa", "Kalista", "Karma", "Katarina", "Kayle", "Leblanc", "Leona", "Lillia", "Lissandra", "Lulu", "Lux", "Mel", "MissFortune", "Morgana", "Naafiri", "Nami", "Neeko", "Nidalee", "Nilah", "Orianna", "Poppy", "Qiyana", "Quinn", "RekSai", "Rell", "Renata", "Riven", "Samira", "Sejuani", "Senna", "Seraphine", "Shyvana", "Sivir", "Sona", "Soraka", "Syndra", "Taliyah", "Tristana", "Vayne", "Vex", "Vi", "Xayah", "Yunara", "Yuumi", "Zeri", "Zoe", "Zyra"]), LOL_O = new Set(["Blitzcrank", "Fiddlesticks", "Kindred", "Nocturne", "Velkoz", "Zac"]);
+  const COS_F = /^(Vin|Marasi|Steris|Shallan|Jasnah|Navani|Syl|Venli|Lift|Vivenna|Siri|Khriss|Sarene|Shai|Tress|Yumi)\b/;
+  const COS_O = /^(Sangre Nocturna)/;
+  const HP_F = /^(Hermione|Minerva|Bellatrix|Luna|Ginny|Nymphadora|Fleur|Dolores|Molly|Cho|Pomona|Hannah|Padma)\b/;
+  const HP_O = /^(Fawkes|Colacuerno|Buckbeak|Nagini|Hedwig)\b/;
+  function cardGender(card) {
+    if (!card || card.type !== "aliado") return null;
+    const hsh = () => (String(card.id).split("").reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) & 1) ? "f" : "m";
+    if (card.source === "anime") { const g = animeGender(card); return g || hsh(); }
+    if (card.source === "lol") { const m = /\/([A-Za-z]+)_\d+\.jpg/.exec(card.image || card.splash || ""); const k = m && m[1];
+      return !k ? "m" : LOL_O.has(k) ? null : LOL_F.has(k) ? "f" : "m"; }
+    if (card.source === "cosmere") return COS_O.test(card.name) ? null : COS_F.test(card.name) ? "f" : "m";
+    if (card.source === "hp") return HP_O.test(card.name) ? null : HP_F.test(card.name) ? "f" : "m";
+    if (card.source === "gi" || card.source === "hsr") { const k = K.byId[card.id]; return (k && k.gender) || card.gender || hsh(); }
+    return hsh();
+  }
+  async function fillAnimeGenders() {
+    const miss = Object.values(S.allies || {}).filter(a => a && a.source === "anime" && !a.gender).map(a => a.id);
+    if (!miss.length || !navigator.onLine || !K.animeGenders) return;
+    try {
+      const got = await K.animeGenders(miss.slice(0, 500));
+      for (const [id, g] of Object.entries(got)) if (S.allies[id]) S.allies[id].gender = g;
+      save(true);
+    } catch (e) { /* sin internet o AniList caído: se intenta en la próxima apertura */ }
+  }
+  setTimeout(fillAnimeGenders, 4000);
   const totalPacks = () => S.packs.normal + S.packs.epico + (S.packs.legendario || 0);
   function save(noCloud) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar tu progreso"); } if (!noCloud && typeof cloudSoon === "function") cloudSoon(); }
 
@@ -685,8 +722,9 @@
           h("button", { class: "chip" + (S.sound === false ? "" : " on"), id: "home-sound", onclick: toggleSound }, S.sound === false ? "🔇 Sin sonido" : "🔊 Sonido")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Música", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Orquestal de Scott Buckley")),
           h("button", { class: "chip" + (S.music === false ? "" : " on"), id: "home-music", onclick: toggleMusic }, S.music === false ? "Sin música" : "♪ Música")),
-        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "Los campeones de LoL hablan al bajar (español latino)")),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "LoL, Cosmere, Genshin y Star Rail hablan al bajar; las demás cartas gritan al bajar, atacar y caer")),
           h("button", { class: "chip" + (S.voices === false ? "" : " on"), id: "home-voices", onclick: () => { S.voices = S.voices === false; save(); render(); } }, S.voices === false ? "Sin voces" : "🗣️ Voces")),
+        soundMixer(),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Respaldo en la nube", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.cloud ? "Código " + S.cloud.code + (S.cloud.t ? " · guardado " + new Date(S.cloud.t).toLocaleDateString("es-CL") : "") : "Para no perder tu colección si cambias de teléfono")),
           h("button", { class: "chip" + (S.cloud ? " on" : ""), id: "home-cloud", onclick: () => cloudSheet() }, "☁️ Respaldo")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Mecha de turno", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "75 s por turno; arde en los últimos 20 s")),
@@ -1277,7 +1315,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       [["rareza", "Rareza"], ["nombre", "Nombre"], ["fuerza", "Fuerza"], ["coste", "Coste"]].map(([k, l]) => h("option", { value: k }, "Orden: " + l)));
     sortSel.value = f.sort || "rareza";
     sortSel.addEventListener("change", () => { f.sort = sortSel.value; UI.collPage = 0; draw(); });
-    const SRC_SHORT = { anime: "Anime", lol: "LoL", cosmere: "Cosmere", hp: "Harry Potter" };
+    const SRC_SHORT = { gi: "Genshin", hsr: "Star Rail", anime: "Anime", lol: "LoL", cosmere: "Cosmere", hp: "Harry Potter" };
     const sep = () => h("i", { class: "cf-sep" });
     const bar = h("div", { class: "cfbar", id: "coll-bar" },
       h("div", { class: "cf-row" }, search, sortSel),
@@ -1941,7 +1979,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const legal = (t, s) => h("div", { class: "legal" }, h("b", null, t), s);
     return h("div", null, h("h1", { class: "title" }, "📖 Cómo se juega"), rulesList(), h("h2", { class: "sec" }, "Sinergias"), synergyList(),
       h("h2", { class: "sec" }, "Créditos y legal"),
-      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel, Alegreya Sans e IM Fell English SC (Igino Marini), licencia SIL Open Font License."), legal("Marcos de los menús", "Kenney (kenney.nl): Fantasy UI Borders, licencia CC0. Fuego de las cartas legendarias: Kenney (kenney.nl), Particle Pack, licencia CC0. Texturas de las mesas (cuero, nogal, tablones, losas y adoquines): Poly Haven (polyhaven.com), licencia CC0."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Proyecto de fans", L.fan),
+      legal("Sonidos", "Kenney (kenney.nl): Casino Audio e Impact Sounds, licencia CC0. HaelDB (OpenGameArt): Card Game sounds, licencia CC0. artisticdude (RPG Sound Pack) y rubberduck (80 CC0 RPG SFX), OpenGameArt, CC0."), legal("Música", "Scott Buckley (www.scottbuckley.com.au): 'Memories Of Stone', 'Crusader' y 'Song Of The Forge', licencia CC-BY 4.0."), legal("Fuentes", "Fuentes: Cinzel, Alegreya Sans e IM Fell English SC (Igino Marini), licencia SIL Open Font License."), legal("Marcos de los menús", "Kenney (kenney.nl): Fantasy UI Borders, licencia CC0. Fuego de las cartas legendarias: Kenney (kenney.nl), Particle Pack, licencia CC0. Texturas de las mesas (cuero, nogal, tablones, losas y adoquines): Poly Haven (polyhaven.com), licencia CC0. Voces de batalla: «RPG Male Vocal» de konakuma (konakuma.itch.io) y «TSUKAERU BATTLE female» de MITSUGETSU eight (mitsugetsu-eight.itch.io)."), legal("Sonidos 2", "Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, CC-BY 3.0. Kenney: Interface Sounds (CC0). Won! por spuispuin, CC-BY 4.0. Mecha: themightyglider y AntumDeluge, CC0."), legal("Íconos", "Íconos: game-icons.net — Lorc, Delapouite, Skoll, sbed, Zeromancer, Faithtoken, Quoting, Caro Asercion · CC BY 3.0"), legal("Ilustraciones de talismanes, armas, tótems y oros especiales", "J. W. Bjerk (eleazzaar), www.jwbjerk.com/art. Painterly Spell Icons, licencia CC-BY 3.0, desde opengameart.org."), legal("Riot Games", L.riot), legal("Humo, polvo y fuego", "Simulaciones de humo y fuego de Unity Labs (Unity Technologies), liberadas como CC0. Tajos y destellos: Kenney Particle Pack (kenney.nl), CC0."), legal("Voces de LoL", "Frases de selección de campeón de League of Legends, propiedad de Riot Games, servidas desde CommunityDragon (raw.communitydragon.org). Uso de fans según la política Legal Jibber Jabber de Riot."), legal("Anime (AniList)", L.anime), legal("Cosmere", L.cosmere), legal("Harry Potter", L.hp), legal("Genshin Impact y Honkai: Star Rail", L.hoyo), legal("Proyecto de fans", L.fan),
       h("p", { class: "sub" }, "📲 Para instalar: en el menú del navegador elige «Agregar a la pantalla de inicio»."),
       h("h2", { class: "sec" }, "Tus datos"),
       h("p", { class: "sub" }, "Tu progreso se guarda solo en este teléfono."),
@@ -2226,7 +2264,12 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   const FILEVOL = { click: .5, gold: .8, castle: .9, destroy: .85, swing: .7, blade: .85, metal: .85, stones: .9, spell: .8, gem: .85, unsheathe: .8, fire: .9, fuse_start: .8, fuse_end: .9, heavy: .8, win: 1, lose: .95, open: .6, castle: .95 };
   const SFX = (() => {
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* Safari 17+ suena aunque esté en silencio */ }
-    let ctx = null, master = null, verbIn = null, pink = null;
+    let ctx = null, master = null, verbIn = null, pink = null, final = null, voBus = null;
+    function applyVol() {          // v57: S.vol = { all, sfx, voice, music } entre 0 y 1
+      if (!ctx || !final) return;
+      const v = volOf();
+      final.gain.value = v.all; master.gain.value = .9 * v.sfx; voBus.gain.value = v.voice;
+    }
     const files = {};
     let lastRevSnd = 0;
     const on = () => S.sound !== false;
@@ -2259,7 +2302,10 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
       ctx = new AC();
       const comp = ctx.createDynamicsCompressor(); master = ctx.createGain(); master.gain.value = 0.9;
-      master.connect(comp); comp.connect(ctx.destination);
+      // v57: buses para el menú de sonido: efectos (master) y voces (voBus) van a "final" (volumen general)
+      final = ctx.createGain(); voBus = ctx.createGain();
+      master.connect(final); voBus.connect(final); final.connect(comp); comp.connect(ctx.destination);
+      applyVol();
       verbIn = ctx.createGain(); const conv = ctx.createConvolver(); conv.buffer = impulse(ctx, 1.9, 2.8);
       const wet = ctx.createGain(); wet.gain.value = .55; verbIn.connect(conv); conv.connect(wet); wet.connect(master);
       pink = makePink(ctx, 3);
@@ -2408,10 +2454,27 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (!ctx) return;
       try { if (voSrc) voSrc.stop(); } catch (e) { }
       const s2 = ctx.createBufferSource(), g = ctx.createGain(); s2.buffer = b; g.gain.value = o.vol == null ? 1 : o.vol;
-      s2.connect(g); g.connect(master); s2.start(); voSrc = s2; s2.onended = () => { if (voSrc === s2) voSrc = null; };
+      s2.connect(g); g.connect(voBus || master); s2.start(); voSrc = s2; s2.onended = () => { if (voSrc === s2) voSrc = null; };
       Music.duck && Music.duck(Math.min(4, b.duration + .3));
     }
+    /* v57: gritos de batalla (packs de konakuma y MITSUGETSU eight): no cortan la frase de LoL y cada personaje tiene su tono */
+    const BARKS = { m: { inv: 7, atk: 6, die: 5 }, f: { inv: 1, atk: 2, die: 0 } };
+    let lastBark = 0;
+    async function bark(g, kind, seed, o = {}) {
+      if (!on() || S.voices === false || !g || !BARKS[g]) return;
+      const n = o.url ? 1 : BARKS[g][kind]; if (!n) return;
+      const nw = performance.now(); if (nw - lastBark < 120) return; lastBark = nw;
+      if (!ensure()) return; if (ctx.state !== "running") resume();
+      const u = o.url || `sounds/vo/${g}_${kind}_${1 + Math.floor(Math.random() * n)}.m4a`;
+      const b = await voLoad(u); if (!b || !ctx || (G && G.skip)) return;
+      const h = ((seed >>> 0) % 1000) / 1000, rate = o.url ? 1 : g === "f" ? .94 + h * .18 : .86 + h * .24;   // tono fijo por personaje (la voz original va tal cual)
+      try {
+        const s2 = ctx.createBufferSource(), gn = ctx.createGain(); s2.buffer = b; s2.playbackRate.value = rate;
+        gn.gain.value = o.vol == null ? .9 : o.vol; s2.connect(gn); gn.connect(voBus || master); s2.start();
+      } catch (e) { }
+    }
     return {
+      bark, applyVol, finalNode: () => final,
       voice, voPrefetch: urls => { if (on() && S.voices !== false && ensure()) voLoad(urls[0]); },
       resume, remake, ensure, _ctx: () => ctx, _files: files,
       play(name, arg) {
@@ -2497,18 +2560,47 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       if (el && want !== cur) { const old = el; fade(old, 0, 900, () => { old.pause(); old.src = ""; }); el = null; }
       cur = want;
       if (!want) return;
-      if (!el) { el = new Audio(TRACKS[want]); el.loop = true; el.preload = "auto"; el.volume = 0; el.playsInline = true; }
+      if (el && el._ctx && el._ctx !== SFX._ctx()) { try { el.pause(); } catch (e) { } el = null; }     // el audio del iPhone se rearmó: la música va con el nuevo
+      if (!el) { el = new Audio(TRACKS[want]); el.loop = true; el.preload = "auto"; el.volume = 0; el.playsInline = true; route(el); }
       const a = el, p = a.play(); if (p && p.catch) p.catch(() => { });
-      fade(a, VOL[want], 1400);
+      fade(a, lvl(want), 1400);
     }
-    function duck(sec) {        // baja la música mientras habla un personaje (en iPhone el volumen de música no se puede cambiar: ahí no hace nada)
+    /* v57: volumen de la música. En iPhone <audio>.volume no hace nada: la música pasa por Web Audio con su propia ganancia */
+    function route(a) {
+      try {
+        const c = SFX.ensure && SFX.ensure(), fin = SFX.finalNode && SFX.finalNode();
+        if (!c || !fin || !c.createMediaElementSource) return;
+        const src = c.createMediaElementSource(a), g = c.createGain(); src.connect(g); g.connect(fin);
+        a._g = g; a._ctx = c; applyGain(a); if (c.state !== "running" && SFX.resume) SFX.resume();
+      } catch (e) { }
+    }
+    function applyGain(a) { if (a && a._g) a._g.gain.value = (VOL[cur] || .35) * volOf().music; }
+    function lvl(k) { return el && el._g ? 1 : VOL[k] * volOf().music * volOf().all; }      // con ganancia propia el elemento va a 1 y manda la ganancia
+    function setVol() { if (!el || !cur) return; if (el._g) { applyGain(el); el.volume = 1; } else el.volume = Math.max(0, Math.min(1, lvl(cur))); }
+    function duck(sec) {        // baja la música mientras habla un personaje
       const a = el, k = cur; if (!a || !k) return;
-      fade(a, VOL[k] * .35, 200, () => setTimeout(() => { if (el === a) fade(a, VOL[k], 700); }, sec * 1000));
+      fade(a, lvl(k) * .35, 200, () => setTimeout(() => { if (el === a) fade(a, lvl(k), 700); }, sec * 1000));
     }
-    return { sync, duck };
+    return { sync, duck, setVol };
   })();
   ["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => Music.sync(), { passive: true }));
   document.addEventListener("visibilitychange", () => Music.sync());
+  /* v57: menú de sonido: volumen general, música, efectos y voces (0-100) */
+  function soundMixer() {
+    const v = volOf();
+    const rows = [["all", "🔊 General"], ["music", "♪ Música"], ["sfx", "💥 Efectos"], ["voice", "🗣️ Voces"]];
+    let tTest = 0;
+    return h("div", { class: "mixer" }, h("div", { class: "mix-t" }, "Volumen"),
+      rows.map(([k, t]) => {
+        const out = h("b", { class: "mix-v" }, Math.round(v[k] * 100) + "%");
+        const inp = h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(v[k] * 100), "aria-label": t,
+          oninput: e => { S.vol = Object.assign({}, S.vol || {}, { [k]: Number(e.target.value) / 100 }); out.textContent = e.target.value + "%"; SFX.applyVol(); Music.setVol();
+            const nw = performance.now(); if (nw - tTest > 350) { tTest = nw; if (k === "sfx" || k === "all") SFX.play("click"); if (k === "voice") SFX.bark("m", "inv", 7, {}); } },
+          onchange: () => save() });
+        return h("label", { class: "mix-row" }, h("span", { class: "mix-n" }, t), inp, out);
+      }),
+      h("small", { class: "mix-hint" }, "Las voces de LoL son las originales del juego; las demás cartas gritan al bajar, atacar y caer."));
+  }
   function toggleMusic() { S.music = S.music === false; save(); Music.sync(); render(); }
   function toggleSound() { S.sound = S.sound === false; save(); Music.sync(); if (S.sound) SFX.play("click"); if (UI.screen === "game" && G) renderGame(); else render(); }
   function cycleSpeed() { const ks = Object.keys(SPEED); S.speed = ks[(ks.indexOf(S.speed) + 1) % ks.length]; save(); toast("Velocidad: " + SPEED_NAME[S.speed]); if (UI.screen === "game" && G) renderGame(); else render(); }
@@ -2639,6 +2731,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
   async function destroyEl(el, pi, card, banish, fromHit) {
     if (!el) return;
+    if (card) SFX.bark(cardGender(card), "die", seedOf(card), { vol: .8 });       // v57: quejido al caer
     SFX.play(banish ? "blade" : "destroy");
     if (!fromHit) await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
@@ -2670,6 +2763,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const ar = rel(A), tr = rel(T), f = B ? .74 : .86, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
       const dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, pk = palOf(it.att.card), v = VX(), m = mult();
       A.style.zIndex = 10;
+      SFX.bark(cardGender(it.att.card), "atk", seedOf(it.att.card), { vol: .85, url: it.att.card.source === "gi" ? `sounds/gi/${it.att.card.id - 7000000}_atk.m4a` : null });      // v57: grito al atacar (Genshin: su habilidad, en japonés)
       const zA = A.closest(".zone"); if (zA) { zA.style.zIndex = 6; setTimeout(() => { zA.style.zIndex = ""; }, 1600); }   // la embestida pasa por encima de la mesa rival
       // 1) carga: la carta se echa hacia atrás, se inclina y brilla
       A.classList.add("charging");
@@ -2889,6 +2983,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   }
   function voiceUrls(card) {
     if (cosVo(card, "inv")) return cosVo(card, card.tier === "legendario" ? "leg" : "inv");
+    if (card && card.source === "gi") return [`sounds/gi/${card.id - 7000000}.m4a`];          // v58: voz japonesa original (estallido elemental)
+    if (card && card.source === "hsr") return [`sounds/hsr/${card.id - 8000000}.m4a`];        // v58: voz japonesa original ("Primer encuentro")
     if (!card || card.source !== "lol" || !(card.id > 10000000)) return null;
     const champ = Math.floor((card.id - 10000000) / 1000);
     return [`${VO_BASE}es_mx/v1/champion-choose-vo/${champ}.ogg`, `${VO_BASE}default/v1/champion-choose-vo/${champ}.ogg`];
@@ -2906,7 +3002,8 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const el = boardEl(a.inst.iid); if (!el) continue;
       const zn = el.closest(".zone"); if (zn) { zn.style.zIndex = 6; setTimeout(() => { zn.style.zIndex = ""; }, 1800); }   // que la carta vuele por encima de la otra mesa
       let r = rel(el); const legend = a.card.tier === "legendario", epic = a.card.tier === "epico", pk = palOf(a.card), vx = VX();
-      { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult()); }
+      { const vu = voiceUrls(a.card); if (vu) setTimeout(() => SFX.voice(vu, { vol: pi === 0 ? 1 : .85 }), (legend ? 120 : 300) * mult());
+        else setTimeout(() => SFX.bark(cardGender(a.card), "inv", seedOf(a.card), { vol: pi === 0 ? .95 : .8 }), (legend ? 120 : 260) * mult()); }   // v57: las que no tienen frase propia gritan
       if (!vx) { anim(el, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400 }); glowAt(el, "#ffd24a"); continue; }
       el.style.opacity = "0";
       const land = () => {          // el golpe contra la mesa: polvo real por detrás de la carta, astillas y temblor

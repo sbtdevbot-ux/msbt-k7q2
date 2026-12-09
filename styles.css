@@ -1793,3 +1793,10 @@ html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70
 .lgx-land canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* el reverso que asoma del sobre al abrirlo: el mismo de las cartas (antes rayas de relleno) */
 .pk-peekcard { background: url("art/reverso.jpg") center / cover no-repeat; border: 2px solid #c9a24a; }
+/* v57 · menú de sonido */
+.mixer { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: #0002; border: 1px solid var(--line); }
+.mix-t { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+.mix-row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; font-weight: 700; }
+.mix-row input[type=range] { width: 100%; accent-color: #e0b24a; height: 28px; }
+.mix-v { text-align: right; font-variant-numeric: tabular-nums; opacity: .85; }
+.mix-hint { display: block; opacity: .6; font-size: 11px; margin-top: 4px; }

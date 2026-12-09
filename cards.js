@@ -32,6 +32,8 @@
     lol:     { name: "League of Legends", emoji: "🎮" },
     cosmere: { name: "Cosmere", emoji: "🌌" },
     hp:      { name: "Harry Potter", emoji: "🪄" },
+    gi:      { name: "Genshin Impact", emoji: "🌀" },
+    hsr:     { name: "Honkai: Star Rail", emoji: "🚂" },
   };
 
   // Coste y fuerza por rareza: [opción baja, opción alta]; el valor decide cuál sale.
@@ -66,7 +68,7 @@
     return {
       id: src.id, type: "aliado", name: src.name, source: src.source, race: src.race,
       raceLabel: src.raceLabel || src.race, tier, value: src.value || 0, role, cost, str, abil,
-      image: src.image, splash: src.splash || null, credit: src.credit || "", extra: src.extra || "",
+      image: src.image, splash: src.splash || null, credit: src.credit || "", extra: src.extra || "", gender: src.gender || null, elem: src.elem || null,
     };
   }
 
@@ -110,11 +112,11 @@
     [132, "Oro de Linaje: LoL",     "raro",  "🎮", "oro_lol",      "Mientras esté en tu reserva, tus aliados de LoL tienen +1."],
     [133, "Oro de Linaje: Cosmere", "raro",  "🌌", "oro_cosmere",  "Mientras esté en tu reserva, tus aliados del Cosmere tienen +1."],
     [139, "Oro de Linaje: Harry Potter", "raro", "🪄", "oro_hp",   "Mientras esté en tu reserva, tus aliados de Harry Potter tienen +1."],
-    [140, "Galeón de Gringotts", "comun", "🪙", "oro_sabio",   "Al bajarlo, robas 1 carta. Ese turno no paga nada."],
+    [140, "Galeón de Gringotts", "comun", "🪙", "oro_sabio",   "Al bajarlo robas 1 carta, pero ese turno no te da oro. Desde el turno siguiente paga 1, como cualquier oro."],
     [134, "Oro del Clan",           "epico", "🤝", "oro_clan",     "Mientras esté en tu reserva, el bonus de Clan da +1 extra."],
     [135, "Oro Guerrero",           "comun", "⚔️", "oro_guerrero", "Al bajarlo, tu aliado más fuerte gana +2 este turno (si no tienes, el próximo que bajes)."],
     [136, "Oro Muralla",            "raro",  "🛡️", "oro_muralla",  "Mientras esté en tu reserva, tus aliados tienen +1 al bloquear."],
-    [137, "Oro Sabio",              "comun", "📜", "oro_sabio",    "Al bajarlo, robas 1 carta. Ese turno no paga nada."],
+    [137, "Oro Sabio",              "comun", "📜", "oro_sabio",    "Al bajarlo robas 1 carta, pero ese turno no te da oro. Desde el turno siguiente paga 1, como cualquier oro."],
     [138, "Oro Sanador",            "comun", "💧", "oro_sanador",  "Al bajarlo, devuelve 1 carta de tu cementerio al fondo de tu castillo."],
   ];
   // Sinergias de franquicia (con 3 o más aliados de esa franquicia en juego)
@@ -123,6 +125,8 @@
     anime:   { name: "Nakama",              text: "Al ser destruido: cuando cae un aliado de anime, tus otros aliados de anime ganan +1 permanente." },
     cosmere: { name: "Investidura",         text: "Siempre: tus talismanes cuestan 1 menos." },
     hp:      { name: "Copa de las Casas",   text: "Al bajar: si bajas a alguien de una casa de Hogwarts y ya tienes en juego a alguien de otra casa, robas 1 carta (una vez por turno)." },
+    gi:      { name: "Reacción elemental",  text: "Al bajar: si ya tienes en juego un aliado de Genshin de otro elemento, el que bajas gana +1 permanente (una vez por turno)." },
+    hsr:     { name: "Ruptura",             text: "Siempre: tus aliados de Star Rail tienen +1 al atacar." },
   };
   // Identidades: se activan si las eliges como Estandarte de tu mazo (5+ aliados de esa región o mundo).
   const IDENTITIES = {
@@ -192,7 +196,8 @@
     if (!card || card.type !== "aliado") return [];
     const key = card.id + "|" + card.name;
     if (_arch.has(key)) return _arch.get(key);
-    const txt = [card.name, card.extra, card.raceLabel].filter(Boolean).join(" ");
+    // v58: en Genshin y Star Rail no se mira la saga ("Star Rail" no es Estelar), sino nombre, región y elemento
+    const txt = (card.source === "gi" || card.source === "hsr" ? [card.name, card.raceLabel, card.elem] : [card.name, card.extra, card.raceLabel]).filter(Boolean).join(" ");
     const out = Object.keys(ARCHETYPES).filter(k => ARCHETYPES[k].kw.test(txt));
     // v49: en Harry Potter solo Harry es Relámpago (antes "Harry Potter" en la saga hacía Relámpago a las 52 cartas)
     if (card.source === "hp" && /^Harry Potter\b/.test(card.name) && !out.includes("relampago")) out.unshift("relampago");
@@ -244,6 +249,9 @@
         "Los escudos de las casas son dibujos propios del juego; los dibujos de fans llevan el nombre de su artista.",
     cosmere: "Cosmere © Brandon Sanderson / Dragonsteel. Ilustraciones de fans desde la Coppermind " +
              "(coppermind.net), con el nombre de su artista en cada carta. Uso no comercial.",
+    hoyo: "Genshin Impact y Honkai: Star Rail © HoYoverse (COGNOSPHERE). Arte y voces de los juegos, servidos por Project Amber / Yatta " +
+          "(yatta.moe). Contenido de fans, privado y sin fines de lucro, según las pautas de creaciones de fans de HoYoverse. " +
+          "Mitos SBT no está respaldado por HoYoverse.",
     fan: "Proyecto de fans gratuito y sin fines de lucro. No se vende ninguna carta.",
   };
 
