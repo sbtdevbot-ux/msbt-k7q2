@@ -13,16 +13,21 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MitosSBT-fan-proj
 OUT = "sounds/lol"
 
 
-def get(url, tries=4):
+LAST = {"err": ""}
+
+
+def get(url, tries=4, pause=2):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            if e.code == 404: return None
-            time.sleep(2 + i * 4)
-        except Exception:
-            time.sleep(2 + i * 4)
+            LAST["err"] = f"HTTP {e.code}"
+            if e.code in (403, 404): return None          # 403 = bloqueo: reintentar no sirve
+            time.sleep(pause + i * 2)
+        except Exception as e:
+            LAST["err"] = type(e).__name__
+            time.sleep(pause + i * 2)
     return None
 
 
@@ -47,7 +52,16 @@ def main():
     ids = sorted(c["id"] for c in champs if 0 < c.get("id", -1) < 10000)      # los de 60000+ no son campeones
     wiki = json.load(open("tools/lol/wiki_vo.json")) if os.path.exists("tools/lol/wiki_vo.json") else {}
     index, falta, wfail = {}, [], 0
-    for cid in ids:
+    # prueba rápida: si la wiki no deja bajar desde aquí, no se pierde tiempo reintentando 800 archivos
+    wiki_ok = True
+    if wiki:
+        probe = next(iter(wiki.values()))
+        test = (probe.get("a") or probe.get("d") or [None])[0]
+        wiki_ok = bool(test and get(test, tries=2))
+        print(f"wiki: {'responde' if wiki_ok else 'NO responde (' + LAST['err'] + ')'}", flush=True)
+    seguidas = 0
+    for n_c, cid in enumerate(ids):
+        if n_c % 20 == 0: print(f"… {n_c}/{len(ids)} campeones", flush=True)
         e = {}
         dest = f"{OUT}/{cid}.m4a"
         if not have(dest):
@@ -59,11 +73,15 @@ def main():
         w = wiki.get(str(cid), {})
         for key, kind in (("a", "atk"), ("d", "muerte")):
             n = 0
-            for url in w.get(key, []):
+            for url in (w.get(key, []) if wiki_ok else []):
                 p = f"{OUT}/{cid}_{kind}_{n + 1}.m4a"
                 if not have(p):
-                    data = get(url)
-                    if not (data and len(data) > 1500 and to_m4a(data, p, 5)): wfail += 1; continue
+                    data = get(url, tries=2)
+                    if not (data and len(data) > 1500 and to_m4a(data, p, 5)):
+                        wfail += 1; seguidas += 1
+                        if seguidas >= 25: wiki_ok = False; print(f"wiki: 25 fallas seguidas ({LAST['err']}), se deja", flush=True)
+                        continue
+                    seguidas = 0
                 n += 1
             if n: e[key] = n
         if e: index[str(cid)] = e
@@ -72,7 +90,7 @@ def main():
     na = sum(1 for v in index.values() if v.get("a")); nd = sum(1 for v in index.values() if v.get("d"))
     print(f"campeones: {len(ids)} · selección: {sum(1 for v in index.values() if v.get('i'))} · ataque: {na} · muerte: {nd} · fallas wiki: {wfail} · sin selección: {falta[:20]}")
     if sum(1 for v in index.values() if v.get("i")) < len(ids) * 0.8: sys.exit("faltan demasiadas voces de selección")
-    if wiki and na < len(wiki) * 0.5: sys.exit("la wiki no dejó bajar las voces de ataque (¿bloqueo?)")
+    if wiki and na < len(wiki) * 0.5: print("AVISO: la wiki no dejó bajar las voces de ataque/muerte (" + LAST["err"] + "); se guardan solo las de selección")
 
 
 main()
