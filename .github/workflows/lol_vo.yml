@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["tools/lol/build_vo.py", ".github/workflows/lol_vo.yml"]
+    paths: ["tools/lol/build_vo.py", "tools/lol/wiki_vo.json", ".github/workflows/lol_vo.yml"]
 permissions:
   contents: write
 jobs:
@@ -23,5 +23,5 @@ jobs:
         run: |
           git config user.name "mitos-sbt-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add sounds/lol || true
+          git add -A sounds/lol || true
           git diff --cached --quiet || (git commit -m "Voces de LoL (automático)" && git pull --rebase -X theirs origin main && git push)
