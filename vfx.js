@@ -7,7 +7,14 @@
   let cv = null, cx = null, host = null, W = 0, H = 0, DPR = 1, running = false, last = 0;
   const P = [];          // partículas y efectos: { kind, ..., t, life, draw(dt) }
   const LOW = (navigator.hardwareConcurrency || 4) <= 4;
-  const CAP = LOW ? 420 : 900;
+  let CAP = LOW ? 420 : 900;
+  /* v61: calidad de efectos. "auto" mide los cuadros mientras hay efectos y, si el equipo no da abasto, pasa solo a
+     "lite" (y lo recuerda). lite = lienzo de efectos a menos resolución, menos partículas y sin columnas de humo. */
+  let QMODE = "auto", LITE = false;
+  try { QMODE = localStorage.getItem("mitos-fxq") || "auto"; LITE = QMODE === "lite" || (QMODE === "auto" && localStorage.getItem("mitos-fx-slow") === "1"); } catch (e) { }
+  const applyQ = () => { CAP = LITE ? 260 : LOW ? 420 : 900; sizeDirty = true; };
+  let slowN = 0, fastN = 0;
+  if (LITE) CAP = 260;
 
   /* El tamaño del lienzo se actualiza solo cuando la pantalla cambia (ResizeObserver): medir en cada cuadro obligaba al
      celular a recalcular toda la página justo en los combates (eso eran los tirones al atacar). */
@@ -22,7 +29,8 @@
     }
     if (sizeDirty) {
       sizeDirty = !ro;          // sin ResizeObserver se sigue midiendo (navegadores viejos)
-      const d = Math.min(1.5, window.devicePixelRatio || 1), w = host.clientWidth, hh = host.clientHeight;
+      const w = host.clientWidth, hh = host.clientHeight, BUDGET = LITE ? 5e5 : 1.2e6;      // v61: tope de píxeles del lienzo (en PC 1080p ya no es 2 millones)
+      let d = Math.min(1.5, window.devicePixelRatio || 1); if (w * hh * d * d > BUDGET) d = Math.sqrt(BUDGET / Math.max(1, w * hh));
       if (w !== W || hh !== H || d !== DPR) { W = w; H = hh; DPR = d; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
     }
     return cx;
@@ -32,7 +40,11 @@
      (unos pocos clearRect, baratísimo) y se pega una vez debajo de los demás efectos */
   let bcv = null, bcx = null;
   function loop(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now);
+    const raw = now - last, dt = Math.max(0, Math.min(0.05, raw / 1000)); last = Math.max(last, now);
+    if (QMODE === "auto" && !LITE && P.length >= 2 && raw > 0 && raw < 400) {        // v61: ¿el equipo no da abasto con los efectos?
+      if (raw > 30) slowN++; else fastN++;
+      if (slowN + fastN >= 90) { if (slowN > 40) { LITE = true; applyQ(); try { localStorage.setItem("mitos-fx-slow", "1"); } catch (e) { } } slowN = fastN = 0; }
+    }
     ensure(); cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
     let anyBack = false;
     for (const p of P) if (p.back) { anyBack = true; break; }
@@ -488,8 +500,40 @@
     return out;
   }
   /* la carta se quema: el fuego avanza desde un borde con un filo encendido, deja brasas y sube humo real */
+  /* v61: quema "en vivo" sin máscaras ni repintado: sobre la carta real se pone una capa con un degradado
+     (transparente → filo encendido → carbón) que solo se desplaza hacia arriba (transform), la carta se apaga con
+     opacity al final, y en el lienzo van unas pocas llamas y brasas sobre el filo. Todo lo hace la GPU sin volver a
+     dibujar la carta: antes la máscara que cambiaba en cada cuadro obligaba a redibujarla entera (bajones de fps en PC
+     modestos y en celulares). */
+  function burnLive(el, o = {}) {
+    const r = rel(el), life = o.life || .8, ms = life * 1000;
+    const ov = document.createElement("div"); ov.className = "burnfx";
+    const band = document.createElement("i"); ov.append(band); el.append(ov);
+    const TILT = rnd(-9, 9), tan = Math.tan(TILT * Math.PI / 180);         // el filo sube un poco inclinado, distinto cada vez
+    try {
+      band.animate([{ transform: `rotate(${TILT}deg) translateY(0)` }, { transform: `rotate(${TILT}deg) translateY(-40%)` }], { duration: ms, easing: "linear", fill: "forwards" });
+      el.animate([{ opacity: 1 }, { opacity: 1, offset: .62 }, { opacity: 0 }], { duration: ms * 1.02, easing: "ease-in", fill: "forwards" });
+    } catch (e) { }
+    setTimeout(() => { el.style.visibility = "hidden"; ov.remove(); }, ms + 60);
+    const front = (k, fx = .5) => r.y + r.h * (1 - 1.2 * k) + (fx - .5) * r.w * tan;           // el filo, en pantalla (mismo ritmo que la capa)
+    if (ok("flame")) {
+      const NF = LITE ? 3 : 5, F = Array.from({ length: NF }, (_, i) => ({ x: (i + .5) / NF + rnd(-.08, .08), hs: rnd(.55, 1.2), t0: rnd(0, 1), dy: rnd(-.05, .03) }));
+      add({ life, draw(dt, k) {
+        const fy = front(k); if (fy < r.y - r.h * .1) return;
+        const A = k < .1 ? k / .1 : k > .85 ? (1 - k) / .15 : 1;
+        cx.globalCompositeOperation = "lighter";
+        for (const f of F) flameAt(r.x + f.x * r.w, Math.max(r.y, front(k, f.x) + f.dy * r.h), r.w * .42 * f.hs, A * .9, f.t0 + k * life);
+      } });
+    }
+    let tE = 0; add({ life: life * .95, draw(dt, k) {
+      tE += dt; if (tE < .06) return; tE = 0;
+      const fx = rnd(.1, .9); embers(r.x + fx * r.w, Math.max(r.y, front(k, fx)), { pal: "fuego", n: LITE ? 1 : 2, w: 20, h: 8 });
+    } });
+    if (!LITE) column(r.cx, r.y + r.h * .95, { w: r.w * 1.25, h: r.h * 1.4, life: life + .5, alpha: .55 });
+  }
   function burnAway(el, o = {}) {
     if (!el) return;
+    if (o.live && typeof el.animate === "function") return burnLive(el, o);
     const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img);
     const live0 = !!o.live && (typeof el.style.maskImage === "string" || typeof el.style.webkitMaskImage === "string");
     /* v60: con la carta real (live) la máscara y el filo se calculan en chico (~1/3) y se estiran: el celular ya no
@@ -711,5 +755,7 @@
     return { x: r.left - a.left, y: r.top - a.top, w: r.width, h: r.height, cx: r.left - a.left + r.width / 2, cy: r.top - a.top + r.height / 2 };
   }
   FX.rel = rel;
+  FX.setQuality = m => { QMODE = m || "auto"; try { localStorage.setItem("mitos-fxq", QMODE); if (QMODE !== "auto") localStorage.removeItem("mitos-fx-slow"); } catch (e) { } LITE = QMODE === "lite"; applyQ(); };
+  FX.quality = () => ({ mode: QMODE, lite: LITE });
   window.VFX = FX;
 })();

@@ -726,6 +726,13 @@
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "LoL, Cosmere, Genshin y Star Rail hablan al bajar; las demás cartas gritan al bajar, atacar y caer")),
           h("button", { class: "chip" + (S.voices === false ? "" : " on"), id: "home-voices", onclick: () => { S.voices = S.voices === false; save(); render(); } }, S.voices === false ? "Sin voces" : "🗣️ Voces")),
         soundMixer(),
+        (() => {        // v61: calidad de los efectos (fuego, humo, chispas)
+          const q = (window.VFX && VFX.quality) ? VFX.quality() : { mode: "auto", lite: false };
+          const L = { auto: "Automático", lite: "Ligeros", full: "Completos" }, nx = { auto: "lite", lite: "full", full: "auto" };
+          const sub = q.mode === "auto" ? (q.lite ? "Este equipo va mejor con efectos ligeros" : "Se aligeran solos si el equipo no da abasto") : q.mode === "lite" ? "Menos humo y partículas: más fluido en equipos modestos" : "Todo el fuego y el humo";
+          return h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Efectos visuales", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, sub)),
+            h("button", { class: "chip on", onclick: () => { if (window.VFX && VFX.setQuality) VFX.setQuality(nx[q.mode] || "auto"); render(); } }, L[q.mode] || "Automático"));
+        })(),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Jugar sin internet", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.offDl ? "Bajado el " + new Date(S.offDl.t).toLocaleDateString("es-CL") + (S.offDl.all ? " · todas las cartas" : " · tus cartas") : "Baja las imágenes y voces de las cartas")),
           h("button", { class: "chip" + (S.offDl ? " on" : ""), id: "home-offline", onclick: () => offlineSheet() }, "📥 Bajar")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Respaldo en la nube", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.cloud ? "Código " + S.cloud.code + (S.cloud.t ? " · guardado " + new Date(S.cloud.t).toLocaleDateString("es-CL") : "") : "Para no perder tu colección si cambias de teléfono")),
@@ -1289,7 +1296,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (c.coin) out.push(c.coin);
     if (GOLD_ART[c.id]) out.push(GOLD_ART[c.id]);
     const vu = voiceUrls(c); if (vu) out.push(vu.length > 1 ? vu : vu[0]);      // LoL: la del repo, o español, o la original
-    { const ld = lolDie(c); if (ld) out.push(ld); }
+    for (const u of [...(lolDie(c, true) || []), ...(lolAtk(c, true) || [])]) out.push(u);
     if (c.source === "gi") out.push(`sounds/gi/${c.id - 7000000}_atk.m4a`);
     if (COS_VO[c.id]) for (const k of ["inv", "leg", "sel"]) out.push(`voices/${COS_VO[c.id]}_${k}.m4a`);
   }
@@ -2555,13 +2562,16 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     const BARKS = { m: { inv: 7, atk: 6, die: 5 }, f: { inv: 1, atk: 2, die: 0 } };
     let lastBark = 0;
     async function bark(g, kind, seed, o = {}) {
-      if (!on() || S.voices === false || !g || !BARKS[g]) return;
-      const n = o.url ? 1 : BARKS[g][kind]; if (!n) return;
+      if (!on() || S.voices === false) return;
+      if (!o.url && (!g || !BARKS[g])) return;
+      // v61: el pack femenino no trae quejidos de muerte: las mujeres usan los genéricos del pack masculino, más agudos
+      const src = !o.url && g === "f" && kind === "die" && !BARKS.f.die ? "m" : g;
+      const n = o.url ? 1 : BARKS[src][kind]; if (!n) return;
       const nw = performance.now(); if (nw - lastBark < 120) return; lastBark = nw;
       if (!ensure()) return; if (ctx.state !== "running") resume();
-      const u = o.url || `sounds/vo/${g}_${kind}_${1 + Math.floor(Math.random() * n)}.m4a`;
+      const u = o.url || `sounds/vo/${src}_${kind}_${1 + Math.floor(Math.random() * n)}.m4a`;
       const b = await voLoad(u); if (!b || !ctx || (G && G.skip)) return;
-      const h = ((seed >>> 0) % 1000) / 1000, rate = o.url ? 1 : g === "f" ? .94 + h * .18 : .86 + h * .24;   // tono fijo por personaje (la voz original va tal cual)
+      const h = ((seed >>> 0) % 1000) / 1000, rate = o.url ? 1 : src !== g ? 1.3 + h * .12 : g === "f" ? .94 + h * .18 : .86 + h * .24;   // tono fijo por personaje (la voz original va tal cual)
       try {
         const s2 = ctx.createBufferSource(), gn = ctx.createGain(); s2.buffer = b; s2.playbackRate.value = rate;
         gn.gain.value = o.vol == null ? .9 : o.vol; s2.connect(gn); gn.connect(voBus || master); s2.start();
@@ -2825,7 +2835,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
   async function destroyEl(el, pi, card, banish, fromHit) {
     if (!el) return;
-    if (card) { const ld = lolDie(card); if (ld) SFX.voice([ld], { vol: .85 }); else SFX.bark(cardGender(card), "die", seedOf(card), { vol: .8 }); }       // v57: quejido al caer · v60: LoL dice su frase de bloqueo
+    if (card) { const ld = lolDie(card); SFX.bark(cardGender(card), "die", seedOf(card), { vol: ld ? .9 : .8, url: ld }); }       // v57: quejido al caer · v61: LoL, su frase de muerte del juego; el resto, los genéricos
     SFX.play(banish ? "blade" : "destroy");
     if (!fromHit) await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
@@ -2857,7 +2867,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       const ar = rel(A), tr = rel(T), f = B ? .74 : .86, dx = (tr.cx - ar.cx) * f, dy = (tr.cy - ar.cy) * f;
       const dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, pk = palOf(it.att.card), v = VX(), m = mult();
       A.style.zIndex = 10;
-      SFX.bark(cardGender(it.att.card), "atk", seedOf(it.att.card), { vol: .85, url: it.att.card.source === "gi" ? `sounds/gi/${it.att.card.id - 7000000}_atk.m4a` : null });      // v57: grito al atacar (Genshin: su habilidad, en japonés)
+      SFX.bark(cardGender(it.att.card), "atk", seedOf(it.att.card), { vol: .85, url: it.att.card.source === "gi" ? `sounds/gi/${it.att.card.id - 7000000}_atk.m4a` : lolAtk(it.att.card) });      // v57: grito al atacar (Genshin: su habilidad, en japonés · v61: LoL, su frase de ataque del juego)
       const zA = A.closest(".zone"); if (zA) { zA.style.zIndex = 6; setTimeout(() => { zA.style.zIndex = ""; }, 1600); }   // la embestida pasa por encima de la mesa rival
       // 1) carga: la carta se echa hacia atrás, se inclina y brilla
       A.classList.add("charging");
@@ -3080,8 +3090,16 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   var LOL_VO = null;
   fetch("sounds/lol/index.json").then(r => r.ok ? r.json() : null).then(j => { LOL_VO = j; }).catch(() => { });
   const lolChamp = card => Math.floor((card.id - 10000000) / 1000);
-  const lolHas = (champ, k) => !!(LOL_VO && LOL_VO[champ] && LOL_VO[champ].includes(k));
-  function lolDie(card) { if (!card || card.source !== "lol" || !(card.id > 10000000)) return null; const ch = lolChamp(card); return lolHas(ch, "d") ? `sounds/lol/${ch}_die.m4a` : null; }
+  // v61: index.json = {"<id>": {"i": 1, "a": n, "d": n}} (selección, ataque, muerte); el formato viejo era un texto "id"
+  const lolHas = (champ, k) => { const v = LOL_VO && LOL_VO[champ]; return !!v && (typeof v === "string" ? k === "i" && v.includes("i") : !!v[k]); };
+  function lolPick(card, k, kind, all) {
+    if (!card || card.source !== "lol" || !(card.id > 10000000)) return null;
+    const ch = lolChamp(card), v = LOL_VO && LOL_VO[ch], n = v && typeof v === "object" ? v[k] || 0 : 0;
+    if (!n) return null;
+    if (all) return Array.from({ length: n }, (_, i) => `sounds/lol/${ch}_${kind}_${i + 1}.m4a`);
+    return `sounds/lol/${ch}_${kind}_${1 + Math.floor(Math.random() * n)}.m4a`;
+  }
+  const lolDie = (card, all) => lolPick(card, "d", "muerte", all), lolAtk = (card, all) => lolPick(card, "a", "atk", all);
   function voiceUrls(card) {
     if (cosVo(card, "inv")) return cosVo(card, card.tier === "legendario" ? "leg" : "inv");
     if (card && card.source === "gi") return [`sounds/gi/${card.id - 7000000}.m4a`];          // v58: voz japonesa original (estallido elemental)
