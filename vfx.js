@@ -505,31 +505,65 @@
      opacity al final, y en el lienzo van unas pocas llamas y brasas sobre el filo. Todo lo hace la GPU sin volver a
      dibujar la carta: antes la máscara que cambiaba en cada cuadro obligaba a redibujarla entera (bajones de fps en PC
      modestos y en celulares). */
+  /* v63: quema nueva (el usuario: "el fuego de quemar la carta quedó muy feo": era un bloque café con borde recto).
+     Un filo irregular que se come la carta (se ve la mesa detrás) con un borde de brasa encima. La forma se calcula
+     una vez por quema en un lienzo chico; después la máscara y el borde solo se desplazan (nada se recalcula por cuadro). */
+  function burnSheets(w, h) {
+    const S = .5, cw = Math.max(24, Math.round(w * S)), ch = Math.max(30, Math.round(h * 3 * S)), hh = ch / 3;
+    const amp = hh * .16, ph = [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)];
+    const edge = new Float32Array(cw);          // alto del filo en cada columna (curvas grandes + mordiscos chicos)
+    for (let x = 0; x < cw; x++) { const u = x / cw;
+      edge[x] = hh * 1.5 + amp * (.55 * Math.sin(u * 6.3 + ph[0]) + .3 * Math.sin(u * 15.1 + ph[1]) + .15 * Math.sin(u * 33 + ph[2]) + .12 * Math.sin(u * 71 + ph[3])) + rnd(-.6, .6); }
+    const m = document.createElement("canvas"), e = document.createElement("canvas"); m.width = e.width = cw; m.height = e.height = ch;
+    const mx = m.getContext("2d"), ex = e.getContext("2d"), mI = mx.createImageData(cw, ch), eI = ex.createImageData(cw, ch), M = mI.data, E = eI.data;
+    const GLOW = 3.2, CHAR = 11;          // px (en el lienzo chico) de brasa y de chamuscado por encima del filo
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const d = edge[x] - y, p = (y * cw + x) * 4;          // d > 0: lo que queda de carta
+      if (d <= 0) continue;
+      M[p + 3] = d < 1 ? 255 * d : 255;
+      if (d < GLOW) { const q = d / GLOW;          // filo: blanco-amarillo → naranja → rojo oscuro
+        E[p] = 255; E[p + 1] = 245 - q * 150; E[p + 2] = 170 - q * 165; E[p + 3] = 255; }
+      else if (d < GLOW + CHAR) { const q = (d - GLOW) / CHAR;          // chamuscado que se aclara hacia arriba
+        E[p] = 70 - q * 40; E[p + 1] = 22 - q * 10; E[p + 2] = 6; E[p + 3] = 235 * (1 - q) * (1 - q); }
+    }
+    mx.putImageData(mI, 0, 0); ex.putImageData(eI, 0, 0);
+    return { mask: m.toDataURL(), edgeC: e, edge, cw, hh, amp };
+  }
   function burnLive(el, o = {}) {
-    const r = rel(el), life = o.life || .8, ms = life * 1000;
+    const r = rel(el), life = o.life || .9, ms = life * 1000, W = el.offsetWidth || r.w, H = el.offsetHeight || r.h;
+    const B = burnSheets(W, H), sc = W / B.cw, ampPx = B.amp * sc;
+    const y0 = -0.5 * H + ampPx + 2, y1 = -1.5 * H - ampPx - 2;          // el filo parte bajo la carta y termina sobre ella
     const ov = document.createElement("div"); ov.className = "burnfx";
-    const band = document.createElement("i"); ov.append(band); el.append(ov);
-    const TILT = rnd(-9, 9), tan = Math.tan(TILT * Math.PI / 180);         // el filo sube un poco inclinado, distinto cada vez
+    const glow = B.edgeC; glow.className = "burn-edge"; glow.style.width = W + "px"; glow.style.height = 3 * H + "px"; ov.append(glow); el.append(ov);
+    const mk = `url(${B.mask})`, rad0 = el.style.borderRadius, cf = el.querySelector(".cf");
+    el.style.borderRadius = cf ? getComputedStyle(cf).borderRadius : "8px";          // la máscara recorta por el borde redondeado de la carta (que en la mesa es enorme: salía ovalada)
+    el.style.webkitMaskImage = el.style.maskImage = mk;
+    el.style.webkitMaskSize = el.style.maskSize = `${W}px ${3 * H}px`;
+    el.style.webkitMaskRepeat = el.style.maskRepeat = "no-repeat";
+    const ease = "cubic-bezier(.35,.1,.65,1)";
     try {
-      band.animate([{ transform: `rotate(${TILT}deg) translateY(0)` }, { transform: `rotate(${TILT}deg) translateY(-40%)` }], { duration: ms, easing: "linear", fill: "forwards" });
-      el.animate([{ opacity: 1 }, { opacity: 1, offset: .62 }, { opacity: 0 }], { duration: ms * 1.02, easing: "ease-in", fill: "forwards" });
+      el.animate([{ webkitMaskPosition: `0 ${y0}px`, maskPosition: `0 ${y0}px` }, { webkitMaskPosition: `0 ${y1}px`, maskPosition: `0 ${y1}px` }], { duration: ms, easing: ease, fill: "forwards" });
+      glow.animate([{ transform: `translateY(${y0}px)` }, { transform: `translateY(${y1}px)` }], { duration: ms, easing: ease, fill: "forwards" });
     } catch (e) { }
-    setTimeout(() => { el.style.visibility = "hidden"; ov.remove(); }, ms + 60);
-    const front = (k, fx = .5) => r.y + r.h * (1 - 1.2 * k) + (fx - .5) * r.w * tan;           // el filo, en pantalla (mismo ritmo que la capa)
+    setTimeout(() => { el.style.visibility = "hidden"; ov.remove(); el.style.webkitMaskImage = el.style.maskImage = ""; el.style.borderRadius = rad0; }, ms + 60);
+    // en pantalla: dónde va el filo en cada columna (misma curva que la animación, aprox.)
+    const bez = k => { const u = 1 - k; return 3 * u * u * k * .1 + 3 * u * k * k * 1 + k * k * k; };
+    const front = (k, fx) => { const i = Math.min(B.cw - 1, Math.max(0, (fx * B.cw) | 0)); return r.y + (y0 + (y1 - y0) * bez(k)) * (r.h / H) + B.edge[i] * sc * (r.h / H); };
     if (ok("flame")) {
-      const NF = LITE ? 3 : 5, F = Array.from({ length: NF }, (_, i) => ({ x: (i + .5) / NF + rnd(-.08, .08), hs: rnd(.55, 1.2), t0: rnd(0, 1), dy: rnd(-.05, .03) }));
+      const NF = LITE ? 3 : 6, F = Array.from({ length: NF }, (_, i) => ({ x: (i + .5) / NF + rnd(-.07, .07), hs: rnd(.35, .8), t0: rnd(0, 1) }));
       add({ life, draw(dt, k) {
-        const fy = front(k); if (fy < r.y - r.h * .1) return;
-        const A = k < .1 ? k / .1 : k > .85 ? (1 - k) / .15 : 1;
+        const A = k < .08 ? k / .08 : k > .8 ? (1 - k) / .2 : 1;
         cx.globalCompositeOperation = "lighter";
-        for (const f of F) flameAt(r.x + f.x * r.w, Math.max(r.y, front(k, f.x) + f.dy * r.h), r.w * .42 * f.hs, A * .9, f.t0 + k * life);
+        for (const f of F) { const fy = front(k, f.x); if (fy < r.y - 4 || fy > r.y + r.h + 4) continue;
+          flameAt(r.x + f.x * r.w, fy + 2, r.w * .3 * f.hs, A * .75, f.t0 + k * life); }
       } });
     }
     let tE = 0; add({ life: life * .95, draw(dt, k) {
-      tE += dt; if (tE < .06) return; tE = 0;
-      const fx = rnd(.1, .9); embers(r.x + fx * r.w, Math.max(r.y, front(k, fx)), { pal: "fuego", n: LITE ? 1 : 2, w: 20, h: 8 });
+      tE += dt; if (tE < .05) return; tE = 0;
+      const fx = rnd(.05, .95), fy = front(k, fx); if (fy < r.y || fy > r.y + r.h) return;
+      embers(r.x + fx * r.w, fy, { pal: "fuego", n: LITE ? 1 : 3, w: 14, h: 6 });
     } });
-    if (!LITE) column(r.cx, r.y + r.h * .95, { w: r.w * 1.25, h: r.h * 1.4, life: life + .5, alpha: .55 });
+    if (!LITE) column(r.cx, r.y + r.h * .9, { w: r.w * 1.1, h: r.h * 1.3, life: life + .5, alpha: .4 });
   }
   function burnAway(el, o = {}) {
     if (!el) return;

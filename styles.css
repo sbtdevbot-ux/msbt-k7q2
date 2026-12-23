@@ -1810,11 +1810,16 @@ html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70
    el destello que gira en el marco de épicas y legendarias obligaba a rehacer la máscara del marco de cada una en cada
    cuadro (la mitad del trabajo de la GPU en la mesa); en partida queda quieto. Las velas y la esfera de la mesa
    titilan a saltos (unas pocas veces por segundo en vez de 60). */
-html.ingame .card .fring::before { animation: none; display: none; }
+html.ingame .card .fring::before { animation: none; transform: rotate(140deg); }
+/* v63: sin el destello que gira, las legendarias de la mesa se veían comunes (el usuario: "bajé a Venti y no se mostró como legendario"):
+   destello quieto + marco dorado y brillo fijo (nada se anima, no cuesta fps) */
+html.ingame .card.compact.t-legendario .fring { background: repeating-linear-gradient(45deg, #ffffff40 0 1.2cqw, #0000 1.2cqw 2.6cqw),
+  linear-gradient(135deg, #fff6d0, #e8c25a 14%, #8a6a2a 34%, #f3d27a 52%, #8a6a2a 72%, #ffe39a 90%, #fff6d0); }
+html.ingame .card.compact.t-legendario .cf { box-shadow: 0 0 0 1.5px #ffd24a, 0 0 14px 2px #f1c40fbb, 0 3px 10px #000b; }
+html.ingame .card.compact.t-epico .cf { box-shadow: 0 0 0 1px #b77ce0, 0 0 10px 1px #9b59b699, 0 3px 10px #000b; }
 html.ingame .p-candle .mp-g, html.ingame .p-brazier .mp-g { animation-timing-function: steps(3); }
 html.ingame .p-sphere .mp-g { animation-timing-function: steps(3); }
 
 /* v61 · carta que se quema: capa que sube sobre la carta real (ver burnLive en vfx.js) */
 .burnfx { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 30; }
-.burnfx > i { position: absolute; left: -25%; right: -25%; top: 0; height: 300%; transform-origin: 50% 16.7%; will-change: transform;
-  background: linear-gradient(to bottom, transparent 0 32.6%, rgba(255,236,170,.0) 32.6%, rgba(255,226,140,.95) 33.4%, rgba(255,140,40,.92) 34.4%, rgba(150,40,8,.9) 36%, rgba(28,12,6,.96) 38.6%, rgba(12,6,4,.98) 100%); }
+.burnfx > .burn-edge { position: absolute; left: 0; top: 0; will-change: transform; image-rendering: auto; }

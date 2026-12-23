@@ -2869,17 +2869,34 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       A.style.zIndex = 10;
       SFX.bark(cardGender(it.att.card), "atk", seedOf(it.att.card), { vol: .85, url: it.att.card.source === "gi" ? `sounds/gi/${it.att.card.id - 7000000}_atk.m4a` : lolAtk(it.att.card) });      // v57: grito al atacar (Genshin: su habilidad, en japonés · v61: LoL, su frase de ataque del juego)
       const zA = A.closest(".zone"); if (zA) { zA.style.zIndex = 6; setTimeout(() => { zA.style.zIndex = ""; }, 1600); }   // la embestida pasa por encima de la mesa rival
-      // 1) carga: la carta se echa hacia atrás, se inclina y brilla
-      A.classList.add("charging");
-      await anim(A, [{ transform: "translate(0,0) scale(1) rotate(0)" }, { transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }], { duration: 260, easing: "cubic-bezier(.3,0,.4,1)" });
-      if (G !== GG || G.skip) { A.classList.remove("charging"); return; }
-      // 2) embestida rápida con estela de luz
+      /* v63: un solo movimiento continuo de ida y vuelta (el usuario: "se ve entrecortada o como con rebote").
+         Antes eran 3 animaciones separadas que soltaban y volvían a tomar la carta entre cada una (saltos de cuadros)
+         y la vuelta rebotaba (curva que se pasaba). Ahora: carga → embestida → golpe → vuelta suave, todo en una. */
+      const rot = ux > 0 ? -6 : 6, back = `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${rot}deg)`, hit = `translate(${dx}px,${dy}px) scale(1.18) rotate(0deg)`;
+      const T1 = 260 * m, T2 = 210 * m, T3 = 90 * m, T4 = 440 * m, TT = T1 + T2 + T3 + T4;
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      A.style.willChange = "transform"; A.classList.add("charging");
+      let run = null;
+      if (fxOn() && A.animate) try {
+        run = A.animate([
+          { transform: "translate(0px,0px) scale(1) rotate(0deg)", easing: "cubic-bezier(.3,0,.4,1)" },
+          { offset: T1 / TT, transform: back, easing: "cubic-bezier(.45,0,.7,.85)" },
+          { offset: (T1 + T2) / TT, transform: hit, easing: "ease-out" },
+          { offset: (T1 + T2 + T3) / TT, transform: `translate(${dx * .96}px,${dy * .96}px) scale(1.16) rotate(0deg)`, easing: "cubic-bezier(.25,.75,.35,1)" },
+          { transform: "translate(0px,0px) scale(1) rotate(0deg)" }], { duration: TT });
+      } catch (e) { run = null; }
+      const cancel = () => { try { run && run.cancel(); } catch (e) { } };
+      if (G.skipFns) G.skipFns.add(cancel);
+      const done = () => { A.classList.remove("charging"); A.style.willChange = ""; if (G && G.skipFns) G.skipFns.delete(cancel); };
+      await sleep(T1);
+      if (G !== GG || G.skip) { cancel(); done(); return; }
+      // embestida rápida con estela de luz
       SFX.play("swing");
-      const stop = v ? v.trail(A, { pal: pk, from: { x: ar.cx - ux * 16, y: ar.cy - uy * 16 }, to: { x: ar.cx + dx, y: ar.cy + dy }, dur: 170 * m, w: ar.w, h: ar.h }) : () => { };
-      await anim(A, [{ transform: `translate(${-ux * 16}px,${-uy * 16}px) scale(1.12) rotate(${ux > 0 ? -6 : 6}deg)` }, { transform: `translate(${dx}px,${dy}px) scale(1.2) rotate(0)` }], { duration: 170, easing: "cubic-bezier(.6,0,1,.6)" });
+      const stop = v ? v.trail(A, { pal: pk, from: { x: ar.cx - ux * 16, y: ar.cy - uy * 16 }, to: { x: ar.cx + dx, y: ar.cy + dy }, dur: T2, w: ar.w, h: ar.h }) : () => { };
+      await sleep(T2);
       stop();
-      if (G !== GG || G.skip) { A.classList.remove("charging"); A.style.transform = ""; return; }
-      // 3) impacto: congelado de un instante, tajo, chispas, onda, temblor
+      if (G !== GG || G.skip) { cancel(); done(); return; }
+      // impacto: tajo, chispas, onda, temblor
       const ix = B ? ar.cx + dx + ux * ar.w * .25 : tr.cx, iy = B ? ar.cy + dy + uy * ar.h * .3 : tr.cy;
       if (B) {
         SFX.play(it.blk.card.role === "tanque" || it.blk.card.abil.includes("guardian") ? "metal" : "blade"); SFX.play("heavy");
@@ -2892,12 +2909,13 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
         if (v) { v.castleHit(ix, iy, { power: as }); if (di === 0) v.vignette(); else v.screenFlash("#ffb070", .2, 180); }
         camShake(Math.min(20, 7 + as * 1.6), 480); T.classList.add("hit"); floatText(`−${as}`, T, "dmg");
       }
-      await new Promise(r => setTimeout(r, 90 * m));          // hit-stop
-      // v56: el que muere empieza a quemarse en el mismo golpe (antes esperaba a que el atacante volviera: se veía una pausa)
+      await sleep(T3);          // golpe sostenido un instante
+      // v56: el que muere empieza a quemarse en el mismo golpe
       if (B && deaths.includes(blkName)) early.b = destroyEl(B, di, it.blk.card, false, true);
-      // 4) vuelve a su lugar con rebote
       A.classList.remove("charging");
-      await anim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.2)` }, { transform: `translate(${dx * .55}px,${dy * .55}px) scale(1.1)`, offset: .3 }, { transform: "translate(0,0) scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.3,1.2)" });
+      // vuelve a su lugar suave, sin rebote
+      if (run) await run.finished.catch(() => { }); else await sleep(T4);
+      done();
     } else await wait(400);
     if (G !== GG || G.skip) return;
     if (!it.blk) { tickerSet(`💥 Golpe directo: −${as} al castillo`); showView(adjust(view, di, acc + as)); await wait(500); return; }
@@ -4915,6 +4933,18 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   inboxStart();      // v48: invitaciones de amigos
   setTimeout(devartRefresh, 1500);      // v43: imágenes de Harry Potter desde DeviantArt
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* sin SW: igual funciona */ }));
+    // v63: registrar aunque "load" ya haya pasado y buscar versión nueva al abrir y al volver a la app (en el teléfono la app vuelve del fondo sin recargar)
+    const swReg = () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => {
+      const upd = () => { try { r.update(); } catch (e) { } };
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) upd(); });
+      setInterval(upd, 30 * 60 * 1000);
+    }).catch(() => { /* sin SW: igual funciona */ });
+    if (document.readyState === "complete") swReg(); else window.addEventListener("load", swReg);
+    let swReloaded = false; const swHad = !!navigator.serviceWorker.controller;   // la primera instalación no recarga
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (swReloaded || !swHad) return;
+      if (UI.screen === "game") { toast("✨ Hay una versión nueva: se usa al terminar la partida o al reabrir"); return; }
+      swReloaded = true; location.reload();
+    });
   }
 })();
