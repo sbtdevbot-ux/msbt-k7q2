@@ -1,0 +1,27 @@
+# Mitos SBT · voces originales de LoL en m4a (ver tools/lol/build_vo.py)
+name: Voces de LoL
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/lol/build_vo.py", ".github/workflows/lol_vo.yml"]
+permissions:
+  contents: write
+jobs:
+  voces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Herramientas
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Bajar y convertir
+        run: python tools/lol/build_vo.py
+      - name: Guardar en el repo
+        run: |
+          git config user.name "mitos-sbt-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add sounds/lol || true
+          git diff --cached --quiet || (git commit -m "Voces de LoL (automático)" && git pull --rebase -X theirs origin main && git push)
