@@ -1,7 +1,7 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v62";
+const VERSION = "mitos-sbt-v63";
 const RUNTIME = "mitos-sbt-img-v1";
 const OFFLINE = "mitos-sbt-offline";          // v60: lo que se baja desde Ajustes › Jugar sin internet (no se borra al cambiar de versión)
 const EXT = /(^|\.)(ddragon\.leagueoflegends\.com|coppermind\.net|anilist\.co|communitydragon\.org)$/;
@@ -17,7 +17,14 @@ const CORE = [
 self.addEventListener("install", e => {
   // cache: "reload" = baja cada archivo de nuevo desde GitHub; sin esto el celular podía guardar en la versión nueva
   // un vfx.js/app.js viejo de su caché de 10 minutos (salía "v33" pero con efectos de la anterior)
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  // v63: uno por uno y con reintento; si algo menor falla igual se instala (antes un solo archivo caído dejaba el teléfono pegado en la versión vieja)
+  const MUST = ["./", "index.html", "app.js", "engine.js", "cards.js", "catalog.js", "vfx.js", "styles.css", "data/cards_data.js"];
+  const get = (c, u, n) => fetch(new Request(u, { cache: "reload" })).then(r => { if (!r.ok) throw r.status; return c.put(u, r); })
+    .catch(err => n > 0 ? new Promise(ok => setTimeout(ok, 800)).then(() => get(c, u, n - 1)) : Promise.reject(err));
+  e.waitUntil(caches.open(VERSION).then(c => {
+    const all = CORE.map(u => get(c, u, 2).catch(err => { if (MUST.includes(u)) throw err; }));
+    return Promise.all(all);
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
