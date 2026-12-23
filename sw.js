@@ -1,7 +1,7 @@
 /* Mitos SBT · service worker.
  * Archivos propios: se guardan al instalar (se puede jugar sin internet).
  * Imágenes externas (LoL, Coppermind, AniList): caché en tiempo de ejecución. */
-const VERSION = "mitos-sbt-v60";
+const VERSION = "mitos-sbt-v61";
 const RUNTIME = "mitos-sbt-img-v1";
 const OFFLINE = "mitos-sbt-offline";          // v60: lo que se baja desde Ajustes › Jugar sin internet (no se borra al cambiar de versión)
 const EXT = /(^|\.)(ddragon\.leagueoflegends\.com|coppermind\.net|anilist\.co|communitydragon\.org)$/;
