@@ -38,7 +38,7 @@ def to_m4a(data, dest):
 def main():
     os.makedirs(OUT, exist_ok=True)
     champs = json.loads(get(BASE + "default/v1/champion-summary.json"))
-    ids = sorted(c["id"] for c in champs if c.get("id", -1) > 0)
+    ids = sorted(c["id"] for c in champs if 0 < c.get("id", -1) < 10000)      # los de 60000+ no son campeones (modos especiales)
     index, falta = {}, []
     for cid in ids:
         got = ""
