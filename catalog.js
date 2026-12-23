@@ -101,7 +101,39 @@
       body: JSON.stringify({ query: ANILIST_QUERY, variables: { page } }) });
     if (!resp.ok) throw new Error("AniList " + resp.status);
     const data = await resp.json();
+    animeStore(page, data.data.Page.characters);
     return data.data.Page.characters.map((c, i) => fromAnime(c, (page - 1) * 50 + i + 1));
+  }
+  /* v60: sin internet. Cada página de AniList que llega se guarda en el teléfono (caché "mitos-sbt-offline"); sin conexión,
+     los sobres pueden dar personajes de anime de esas páginas, pero solo los que ya tienen su imagen guardada. */
+  const OFF_CACHE = "mitos-sbt-offline", ANIME_KEY = "__offline/anime-";
+  function hasCaches() { return typeof caches !== "undefined"; }
+  function animeStore(page, chars) {
+    if (!hasCaches()) return;
+    caches.open(OFF_CACHE).then(c => c.put(ANIME_KEY + page + ".json", new Response(JSON.stringify(chars), { headers: { "content-type": "application/json" } }))).catch(() => { });
+  }
+  async function offlineAnime(tier, rng = Math.random) {
+    if (!hasCaches()) return null;
+    try {
+      const c = await caches.open(OFF_CACHE), [lo, hi] = ANIME_PAGES[tier], cand = [];
+      for (const req of await c.keys()) {
+        const m = /__offline\/anime-(\d+)\.json$/.exec(req.url); if (!m) continue;
+        const page = +m[1]; if (page < lo || page > hi) continue;
+        const chars = await (await c.match(req)).json();
+        chars.forEach((ch, i) => cand.push(fromAnime(ch, (page - 1) * 50 + i + 1)));
+      }
+      const list = cand.filter(a => a.tier === tier);
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      for (const a of list.slice(0, 15)) if (await caches.match(a.image)) return a;     // solo si la imagen ya está en el teléfono
+    } catch (e) { }
+    return null;
+  }
+  /* Sobre sin internet: misma mezcla de sagas que con internet; anime solo si hay alguno guardado con imagen */
+  async function offlinePick(tier, rng = Math.random) {
+    let src = pickSource(rng);
+    if (src === "anime") { const a = await offlineAnime(tier, rng); if (a) return a; }
+    while (src === "anime" || !(byTier[src] && byTier[src][tier] && byTier[src][tier].length)) src = pickSource(rng);
+    return pick(byTier[src][tier], rng);
   }
 
   function pick(list, rng) { return list[Math.floor(rng() * list.length)]; }
@@ -134,7 +166,7 @@
     return pick(byTier[src][tier] || byTier.lol[tier], rng);
   }
 
-  const api = { fromLol, fromCosmere, fromHp, fromAnime, animeGenders, randomAlly, offlineAlly, byId, byTier, tierOfValue, SOURCE_WEIGHTS };
+  const api = { fromLol, fromCosmere, fromHp, fromAnime, animeGenders, randomAlly, offlineAlly, offlinePick, offlineAnime, byId, byTier, tierOfValue, SOURCE_WEIGHTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SBT_CATALOG = api;
 })(typeof window !== "undefined" ? window : globalThis);

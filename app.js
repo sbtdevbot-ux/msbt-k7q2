@@ -340,6 +340,7 @@
     img.addEventListener("error", () => {
       if (IMG_OK.has(src)) return; IMG_BAD.add(src);
       if (src !== orig && !IMG_BAD.has(orig)) { img.src = orig; return; }       // si no hay versión chica, la original
+      { const sm = smallSrc(orig); if (src === orig && sm !== orig && !IMG_BAD.has(sm)) { img.src = sm; return; } }   // v60: sin internet, la chica guardada
       const p = img.parentNode; img.remove(); if (p && p.classList) p.classList.add("err");
     });
     img.addEventListener("load", () => { if (img.getAttribute("src") !== src) IMG_OK.add(img.getAttribute("src")); });
@@ -725,6 +726,8 @@
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Voces", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "LoL, Cosmere, Genshin y Star Rail hablan al bajar; las demás cartas gritan al bajar, atacar y caer")),
           h("button", { class: "chip" + (S.voices === false ? "" : " on"), id: "home-voices", onclick: () => { S.voices = S.voices === false; save(); render(); } }, S.voices === false ? "Sin voces" : "🗣️ Voces")),
         soundMixer(),
+        h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Jugar sin internet", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.offDl ? "Bajado el " + new Date(S.offDl.t).toLocaleDateString("es-CL") + (S.offDl.all ? " · todas las cartas" : " · tus cartas") : "Baja las imágenes y voces de las cartas")),
+          h("button", { class: "chip" + (S.offDl ? " on" : ""), id: "home-offline", onclick: () => offlineSheet() }, "📥 Bajar")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Respaldo en la nube", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, S.cloud ? "Código " + S.cloud.code + (S.cloud.t ? " · guardado " + new Date(S.cloud.t).toLocaleDateString("es-CL") : "") : "Para no perder tu colección si cambias de teléfono")),
           h("button", { class: "chip" + (S.cloud ? " on" : ""), id: "home-cloud", onclick: () => cloudSheet() }, "☁️ Respaldo")),
         h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "grow", style: "font-weight:800;font-size:14px" }, "Mecha de turno", h("small", { style: "display:block;font-weight:600;opacity:.65;font-size:11px" }, "75 s por turno; arde en los últimos 20 s")),
@@ -778,7 +781,8 @@
       if (navigator.onLine === false) throw new Error("sin conexión");
       const a = await withTimeout(K.randomAlly(tier, Math.random), 5000);
       if (a) return a;
-    } catch (e) { /* sin internet: LoL / Cosmere */ }
+    } catch (e) { /* sin internet: lo que esté en el teléfono (v60) */ }
+    try { const a = await withTimeout(K.offlinePick(tier, Math.random), 3000); if (a) return a; } catch (e) { }
     return K.offlineAlly(tier, Math.random);
   }
   async function resolveAllies(tiers) {      // en tandas, para no pedir decenas de veces a AniList a la vez
@@ -823,6 +827,7 @@
     for (let i = 0; i < count; i++) slots.push(...E.packSlots(kind));
     const allyIdx = slots.map((s, i) => s.kind === "ally" ? i : -1).filter(i => i >= 0);
     const cards = await resolveAllies(allyIdx.map(i => slots[i].tier));
+    offGrab(cards);       // v60: si ya bajaste para jugar sin internet, también sus voces
     let items = [], dups = [], ptsGain = 0, ci = 0;
     const seen = new Set(Object.keys(S.allies)), objCount = {};
     for (const s of slots) {
@@ -1272,6 +1277,95 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
       h("button", { class: "btn ghost block", onclick: () => closeModal() }, "Cerrar"));
     function confirmCloud() { return !Object.keys(S.allies).length || window.__cloudOk || (window.__cloudOk = true, toast("Toca Recuperar otra vez para confirmar: se reemplaza tu colección actual"), false); }
     return openOverlay(body);
+  }
+  /* v60: jugar sin internet. Baja al teléfono (caché "mitos-sbt-offline" del service worker) las imágenes y voces
+     de las cartas, la música y los sonidos. Lo propio del juego ya queda guardado al instalar; esto suma lo externo
+     (LoL, Cosmere, AniList, voces de LoL) y lo que no está en el núcleo (arte de Genshin/Star Rail/HP, voces, música). */
+  const OFF_CACHE = "mitos-sbt-offline";
+  const OFF = { run: false, stop: false, done: 0, total: 0, fail: 0, all: false };
+  function offCardFiles(c, out) {
+    if (!c) return;
+    if (c.image) out.push(smallSrc(c.image));
+    if (c.coin) out.push(c.coin);
+    if (GOLD_ART[c.id]) out.push(GOLD_ART[c.id]);
+    const vu = voiceUrls(c); if (vu) out.push(vu.length > 1 ? vu : vu[0]);      // LoL: la del repo, o español, o la original
+    { const ld = lolDie(c); if (ld) out.push(ld); }
+    if (c.source === "gi") out.push(`sounds/gi/${c.id - 7000000}_atk.m4a`);
+    if (COS_VO[c.id]) for (const k of ["inv", "leg", "sel"]) out.push(`voices/${COS_VO[c.id]}_${k}.m4a`);
+  }
+  function offList(all) {
+    const out = ["music/menu.m4a", "music/battle.m4a", "music/boss.m4a"];
+    for (const n of Object.values(SOUND_GROUPS).flat()) if (n !== "fuse_end") out.push(`sounds/${n}.m4a`);
+    const cards = new Map();
+    for (const c of Object.values(S.allies)) cards.set("a" + c.id, c);
+    for (const id of Object.keys(S.objects || {})) if (C.OBJECTS[id]) cards.set("o" + id, C.OBJECTS[id]);
+    if (all) { for (const c of Object.values(K.byId)) cards.set("a" + c.id, c); for (const c of Object.values(C.OBJECTS)) cards.set("o" + c.id, c); }
+    for (const c of cards.values()) offCardFiles(c, out);
+    const seen = new Set();
+    return out.filter(u => { const k = [].concat(u)[0]; if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  }
+  async function offHave(u) { for (const x of [].concat(u)) if (await caches.match(x, { ignoreSearch: true })) return true; return false; }
+  async function offGet(cache, u) {
+    if (await offHave(u)) return true;
+    for (const x of [].concat(u)) {
+      const own = new URL(x, location.href).origin === location.origin;
+      try { const r = await fetch(x, { mode: own ? "same-origin" : "cors", cache: "no-cache" }); if (r.ok) { await cache.put(x, r); return true; } }
+      catch (e) {
+        if (own) continue;
+        try { const r = await fetch(x, { mode: "no-cors" }); if (r.type === "opaque") { await cache.put(x, r); return true; } } catch (e2) { }
+      }
+    }
+    return false;
+  }
+  async function offRun(all, list) {
+    if (OFF.run || !("caches" in window)) return;
+    Object.assign(OFF, { run: true, stop: false, done: 0, fail: 0, all });
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { }   // que el teléfono no lo borre cuando le falte espacio
+    list = list || offList(all); OFF.total = list.length; offPaint();
+    const cache = await caches.open(OFF_CACHE);
+    let i = 0;
+    const worker = async () => { while (!OFF.stop && i < list.length) { const u = list[i++]; if (!(await offGet(cache, u))) OFF.fail++; OFF.done++; if (OFF.done % 5 === 0 || OFF.done === OFF.total) offPaint(); } };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    OFF.run = false;
+    if (!list.silent) { S.offDl = { t: Date.now(), all: all || (S.offDl && S.offDl.all) || false }; save(); }
+    offPaint();
+    if (!list.silent) toast(OFF.stop ? "Descarga detenida" : OFF.fail ? `Listo · ${OFF.fail} archivo(s) no se pudieron bajar` : "📥 Listo: ya puedes jugar sin internet");
+  }
+  /* cartas nuevas (sobres, intercambios): si ya bajaste para jugar sin internet, se bajan solas en segundo plano */
+  function offGrab(cards) {
+    if (!S.offDl || OFF.run || navigator.onLine === false || !("caches" in window)) return;
+    const out = []; for (const c of cards || []) offCardFiles(c, out);
+    if (!out.length) return; out.silent = true;
+    setTimeout(() => offRun(false, out), 1500);
+  }
+  async function offSize() {
+    try { const e = await navigator.storage.estimate(); return e.usage || 0; } catch (e) { return 0; }
+  }
+  function offPaint() {
+    const el = document.getElementById("off-prog"); if (!el) return;
+    const pct = OFF.total ? Math.round(100 * OFF.done / OFF.total) : 0;
+    el.querySelector("i").style.width = pct + "%";
+    el.querySelector("small").textContent = OFF.run ? `Bajando… ${OFF.done} de ${OFF.total} (${pct} %)` : OFF.total ? `Listo: ${OFF.done - OFF.fail} de ${OFF.total} archivos` : "";
+    const b = document.getElementById("off-stop"); if (b) b.style.display = OFF.run ? "" : "none";
+  }
+  function offlineSheet() {
+    const mine = offList(false).length, all = offList(true).length;
+    const used = h("b", null, "…");
+    offSize().then(n => { used.textContent = (n / 1048576).toFixed(0) + " MB"; });
+    const body = h("div", { class: "sheet" }, h("h3", null, "📥 Jugar sin internet"),
+      h("p", { class: "sub" }, "Sin internet ya puedes jugar contra la máquina, la Torre y abrir sobres. Lo que falta son las imágenes y voces de las cartas que no has visto: bájalas aquí con wifi. Los duelos con amigos, los intercambios y el respaldo siguen necesitando internet."),
+      h("p", { class: "sub", style: "margin:6px 0" }, "Guardado en este teléfono: ", used, S.offDl ? ` · última descarga ${new Date(S.offDl.t).toLocaleDateString("es-CL")}` : ""),
+      h("button", { class: "btn gold block", onclick: () => offRun(false) }, `Bajar mis cartas (${mine} archivos)`),
+      h("button", { class: "btn ghost block", onclick: () => offRun(true) }, `Bajar todas las cartas (${all} archivos, ~${Math.round(all * 0.055)} MB)`),
+      h("p", { class: "sub", style: "margin:2px 0 8px;font-size:11px" }, "Todas = cada carta de LoL, Cosmere, Harry Potter, Genshin y Star Rail con sus voces, más tus cartas de anime. Usa wifi. Las de anime que no tienes no se pueden bajar todas (son miles): las que veas con internet quedan guardadas y luego pueden salir en sobres sin conexión."),
+      h("div", { id: "off-prog", class: "off-prog" }, h("div", { class: "bar" }, h("i", { style: "width:0" })), h("small", null, "")),
+      h("button", { class: "btn ghost block", id: "off-stop", style: "display:none", onclick: () => { OFF.stop = true; } }, "Detener"),
+      S.offDl ? h("p", { class: "sub", style: "margin:8px 0 0;font-size:11px" }, "Las cartas nuevas que consigas se bajan solas mientras tengas internet.") : null,
+      h("button", { class: "btn ghost block", style: "margin-top:10px", onclick: async () => {
+        if (!window.__offDel) { window.__offDel = true; toast("Toca otra vez para borrar las descargas"); return; }
+        window.__offDel = false; OFF.stop = true; try { await caches.delete(OFF_CACHE); } catch (e) { } S.offDl = null; save(); closeModal(); toast("Descargas borradas"); } }, "Borrar descargas"),
+      h("button", { class: "btn ghost block", onclick: () => closeModal() }, "Cerrar"));
+    const ov = openOverlay(body); setTimeout(offPaint, 0); return ov;
   }
   /* v47: logros de colección: completar un grupo (casa de Hogwarts, región de LoL, mundo del Cosmere) da puntos y un título */
   function collSets() {
@@ -2731,7 +2825,7 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
   /* muerte: la carta tiembla, se pone blanca y se quiebra en trozos de su propia imagen que arden */
   async function destroyEl(el, pi, card, banish, fromHit) {
     if (!el) return;
-    if (card) SFX.bark(cardGender(card), "die", seedOf(card), { vol: .8 });       // v57: quejido al caer
+    if (card) { const ld = lolDie(card); if (ld) SFX.voice([ld], { vol: .85 }); else SFX.bark(cardGender(card), "die", seedOf(card), { vol: .8 }); }       // v57: quejido al caer · v60: LoL dice su frase de bloqueo
     SFX.play(banish ? "blade" : "destroy");
     if (!fromHit) await anim(el, [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-3px,1px) rotate(-2deg)", offset: .3 }, { transform: "translate(3px,-1px) rotate(2deg)", offset: .65 }, { transform: "translate(0,0) rotate(0)" }], { duration: banish ? 120 : 220, easing: "linear" });
     const v = VX();
@@ -2981,13 +3075,22 @@ ${stars.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === 1 ? 4.2 : 2.
     if (key) { if (VO_SAID.has(key)) return false; VO_SAID.add(key); }
     SFX.voice(u, o); return true;
   }
+  /* v60: voces de LoL en m4a dentro del repo (las baja la Action "Voces de LoL"); index.json dice qué campeón tiene qué:
+     "i" = frase de selección (al bajar), "d" = frase de bloqueo (al caer) */
+  var LOL_VO = null;
+  fetch("sounds/lol/index.json").then(r => r.ok ? r.json() : null).then(j => { LOL_VO = j; }).catch(() => { });
+  const lolChamp = card => Math.floor((card.id - 10000000) / 1000);
+  const lolHas = (champ, k) => !!(LOL_VO && LOL_VO[champ] && LOL_VO[champ].includes(k));
+  function lolDie(card) { if (!card || card.source !== "lol" || !(card.id > 10000000)) return null; const ch = lolChamp(card); return lolHas(ch, "d") ? `sounds/lol/${ch}_die.m4a` : null; }
   function voiceUrls(card) {
     if (cosVo(card, "inv")) return cosVo(card, card.tier === "legendario" ? "leg" : "inv");
     if (card && card.source === "gi") return [`sounds/gi/${card.id - 7000000}.m4a`];          // v58: voz japonesa original (estallido elemental)
     if (card && card.source === "hsr") return [`sounds/hsr/${card.id - 8000000}.m4a`];        // v58: voz japonesa original ("Primer encuentro")
     if (!card || card.source !== "lol" || !(card.id > 10000000)) return null;
-    const champ = Math.floor((card.id - 10000000) / 1000);
-    return [`${VO_BASE}es_mx/v1/champion-choose-vo/${champ}.ogg`, `${VO_BASE}default/v1/champion-choose-vo/${champ}.ogg`];
+    const champ = lolChamp(card);
+    // v60: primero la copia en m4a del repo (suena en iPhone y sin internet); si no está, la de CommunityDragon
+    const cdn = [`${VO_BASE}es_mx/v1/champion-choose-vo/${champ}.ogg`, `${VO_BASE}default/v1/champion-choose-vo/${champ}.ogg`];
+    return lolHas(champ, "i") ? [`sounds/lol/${champ}.m4a`, ...cdn] : cdn;
   }
   /* Invocación (estilo Hearthstone): la energía se junta en el hueco, se abre un portal de luz, la carta sale disparada y
      aterriza con onda de choque y polvo. Las legendarias primero se presentan en grande en el centro y después caen a su lugar. */

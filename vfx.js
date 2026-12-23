@@ -490,7 +490,11 @@
   /* la carta se quema: el fuego avanza desde un borde con un filo encendido, deja brasas y sube humo real */
   function burnAway(el, o = {}) {
     if (!el) return;
-    const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img), w = base.width, hh = base.height;
+    const r = rel(el), img = el.querySelector(".art img"), base = cardSnap(r, img);
+    const live0 = !!o.live && (typeof el.style.maskImage === "string" || typeof el.style.webkitMaskImage === "string");
+    /* v60: con la carta real (live) la máscara y el filo se calculan en chico (~1/3) y se estiran: el celular ya no
+       recorre todos los píxeles ni codifica un PNG grande en cada cuadro (eso bajaba los fps al matar una carta) */
+    const LS = live0 ? .34 : 1, w = Math.max(16, Math.round(base.width * LS)), hh = Math.max(22, Math.round(base.height * LS));
     /* Ojo: las imágenes de LoL, AniList y Coppermind vienen de otros sitios, así que NO se puede leer sus píxeles
        (getImageData daba error y la carta desaparecía sin animación). Por eso el fuego se arma con dos máscaras
        propias (qué queda en pie y el filo encendido) y la carta solo se dibuja, nunca se lee. */
@@ -500,13 +504,13 @@
     const out = mk(), ox = out.getContext("2d"), mC = mk(), mx = mC.getContext("2d"), eC = mk(), ex = eC.getContext("2d");
     const mI = mx.createImageData(w, hh), M = mI.data, eI = ex.createImageData(w, hh), Ed = eI.data;
     const life = o.life || .8, EDGE = .07;
-    const live = !!o.live && typeof el.style.maskImage === "string" || (!!o.live && typeof el.style.webkitMaskImage === "string");
+    const live = live0;
     if (live) { el.style.webkitMaskSize = el.style.maskSize = "100% 100%"; el.style.webkitMaskRepeat = el.style.maskRepeat = "no-repeat"; }
-    let lastTh = -1;
+    let lastTh = -1, lastT = 0;
     add({ life, draw(dt, k) {
-      const th = -0.05 + k * 1.12;
-      if (Math.abs(th - lastTh) > .004) {          // se recalcula solo si avanzó el fuego
-        lastTh = th;
+      const th = -0.05 + k * 1.12, nowT = performance.now();
+      if (Math.abs(th - lastTh) > .004 && (!live || nowT - lastT > 45 || k > .95)) {          // se recalcula solo si avanzó el fuego (live: a ~20 por segundo)
+        lastTh = th; lastT = nowT;
         for (let i = 0, p = 0; i < N.length; i++, p += 4) {
           const n = N[i];
           if (n < th) { M[p + 3] = 0; Ed[p + 3] = 0; continue; }
@@ -524,7 +528,6 @@
         mx.putImageData(mI, 0, 0); ex.putImageData(eI, 0, 0);
         if (live) {          // v55: se quema la carta de verdad (con su marco): la máscara se le aplica al elemento y el lienzo solo pone el filo encendido
           const u = `url(${mC.toDataURL()})`; el.style.webkitMaskImage = u; el.style.maskImage = u;
-          ox.globalCompositeOperation = "copy"; ox.drawImage(eC, 0, 0); ox.globalCompositeOperation = "source-over";
         } else {
         ox.globalCompositeOperation = "copy"; ox.drawImage(base, 0, 0);
         ox.globalCompositeOperation = "destination-in"; ox.drawImage(mC, 0, 0);
@@ -532,7 +535,7 @@
         ox.globalCompositeOperation = "source-over";
         }
       }
-      cx.globalAlpha = 1; cx.drawImage(out, r.x, r.y, r.w, r.h);
+      cx.globalAlpha = 1; cx.drawImage(live ? eC : out, r.x, r.y, r.w, r.h);
       if (live && k > .97) { el.style.visibility = "hidden"; }
     } });
     // brasas que se desprenden del filo y humo real subiendo

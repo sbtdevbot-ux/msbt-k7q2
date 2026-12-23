@@ -1800,3 +1800,16 @@ html.fondo-suave .game.mesa-clasico::before { background: radial-gradient(90% 70
 .mix-row input[type=range] { width: 100%; accent-color: #e0b24a; height: 28px; }
 .mix-v { text-align: right; font-variant-numeric: tabular-nums; opacity: .85; }
 .mix-hint { display: block; opacity: .6; font-size: 11px; margin-top: 4px; }
+
+/* v60 · Jugar sin internet */
+.off-prog { margin: 10px 0 4px; }
+.off-prog .bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+.off-prog .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a24a, #f3d27a); transition: width .3s; }
+.off-prog small { display: block; margin-top: 4px; opacity: .75; font-size: 11px; min-height: 14px; }
+/* v60 · rendimiento en partida (el usuario: "baja mucho de fps cuando atacan las cartas"):
+   el destello que gira en el marco de épicas y legendarias obligaba a rehacer la máscara del marco de cada una en cada
+   cuadro (la mitad del trabajo de la GPU en la mesa); en partida queda quieto. Las velas y la esfera de la mesa
+   titilan a saltos (unas pocas veces por segundo en vez de 60). */
+html.ingame .card .fring::before { animation: none; display: none; }
+html.ingame .p-candle .mp-g, html.ingame .p-brazier .mp-g { animation-timing-function: steps(3); }
+html.ingame .p-sphere .mp-g { animation-timing-function: steps(3); }
