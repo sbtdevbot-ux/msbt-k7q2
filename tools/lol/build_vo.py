@@ -73,9 +73,10 @@ def main():
         w = wiki.get(str(cid), {})
         for key, kind in (("a", "atk"), ("d", "muerte")):
             n = 0
-            for url in (w.get(key, []) if wiki_ok else []):
+            for url in w.get(key, []):
                 p = f"{OUT}/{cid}_{kind}_{n + 1}.m4a"
                 if not have(p):
+                    if not wiki_ok: continue            # v61: los que ya están en el repo (subidos a mano) se cuentan igual
                     data = get(url, tries=2)
                     if not (data and len(data) > 1500 and to_m4a(data, p, 5)):
                         wfail += 1; seguidas += 1
