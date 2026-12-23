@@ -1,0 +1,2001 @@
+{
+"1": {
+"nombre": "Annie",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Annie_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Annie_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Annie_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Annie_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Annie_Original_Death_1.ogg"
+]
+},
+"2": {
+"nombre": "Olaf",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Olaf_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Olaf_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Olaf_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Olaf_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Olaf_Original_Death_1.ogg"
+]
+},
+"3": {
+"nombre": "Galio",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Galio_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Galio_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Galio_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Galio_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Galio_Original_Death_1.ogg"
+]
+},
+"4": {
+"nombre": "Twisted Fate",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Twisted_Fate_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twisted_Fate_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twisted_Fate_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Twisted_Fate_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twisted_Fate_Original_Death_1.ogg"
+]
+},
+"5": {
+"nombre": "Xin Zhao",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Xin_Zhao_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xin_Zhao_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xin_Zhao_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Xin_Zhao_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xin_Zhao_Original_Death_1.ogg"
+]
+},
+"6": {
+"nombre": "Urgot",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Urgot_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Urgot_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Urgot_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Urgot_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Urgot_Original_Death_1.ogg"
+]
+},
+"7": {
+"nombre": "LeBlanc",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/LeBlanc_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/LeBlanc_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/LeBlanc_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/LeBlanc_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/LeBlanc_Original_Death_1.ogg"
+]
+},
+"8": {
+"nombre": "Vladimir",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Vladimir_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vladimir_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vladimir_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Vladimir_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vladimir_Original_Death_1.ogg"
+]
+},
+"9": {
+"nombre": "Fiddlesticks",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Fiddlesticks_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiddlesticks_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiddlesticks_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Fiddlesticks_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiddlesticks_Original_Death_1.ogg"
+]
+},
+"10": {
+"nombre": "Kayle",
+"a": [],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kayle_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kayle_Original_Death_1.ogg"
+]
+},
+"11": {
+"nombre": "Master Yi",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Master_Yi_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Master_Yi_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Master_Yi_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Master_Yi_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Master_Yi_Original_Death_1.ogg"
+]
+},
+"12": {
+"nombre": "Alistar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Alistar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Alistar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Alistar_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Alistar_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Alistar_Original_Death_1.ogg"
+]
+},
+"13": {
+"nombre": "Ryze",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ryze_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ryze_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ryze_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ryze_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ryze_Original_Death_1.ogg"
+]
+},
+"14": {
+"nombre": "Sion",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sion_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sion_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sion_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Sion_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sion_Original_Death_1.ogg"
+]
+},
+"15": {
+"nombre": "Sivir",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sivir_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sivir_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sivir_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Sivir_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sivir_Original_Death_1.ogg"
+]
+},
+"16": {
+"nombre": "Soraka",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Soraka_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Soraka_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Soraka_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Soraka_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Soraka_Original_Death_1.ogg"
+]
+},
+"17": {
+"nombre": "Teemo",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Teemo_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Teemo_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Teemo_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Teemo_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Teemo_Original_Death_1.ogg"
+]
+},
+"18": {
+"nombre": "Tristana",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Tristana_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tristana_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tristana_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Tristana_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tristana_Original_Death_1.ogg"
+]
+},
+"20": {
+"nombre": "Nunu",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nunu_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nunu_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nunu_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nunu_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nunu_Original_Death_1.ogg"
+]
+},
+"21": {
+"nombre": "Miss Fortune",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Miss_Fortune_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Miss_Fortune_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Miss_Fortune_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Miss_Fortune_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Miss_Fortune_Original_Death_1.ogg"
+]
+},
+"22": {
+"nombre": "Ashe",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ashe_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ashe_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ashe_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ashe_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ashe_Original_Death_1.ogg"
+]
+},
+"23": {
+"nombre": "Tryndamere",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Tryndamere_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tryndamere_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tryndamere_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Tryndamere_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tryndamere_Original_Death_1.ogg"
+]
+},
+"24": {
+"nombre": "Jax",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Jax_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jax_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jax_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Jax_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jax_Original_Death_1.ogg"
+]
+},
+"25": {
+"nombre": "Morgana",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Morgana_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Morgana_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Morgana_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Morgana_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Morgana_Original_Death_1.ogg"
+]
+},
+"26": {
+"nombre": "Zilean",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zilean_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zilean_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zilean_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zilean_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zilean_Original_Death_1.ogg"
+]
+},
+"27": {
+"nombre": "Singed",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Singed_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Singed_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Singed_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Singed_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Singed_Original_Death_1.ogg"
+]
+},
+"28": {
+"nombre": "Evelynn",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Evelynn_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Evelynn_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Evelynn_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Evelynn_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Evelynn_Original_Death_1.ogg"
+]
+},
+"29": {
+"nombre": "Twitch",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Twitch_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twitch_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twitch_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Twitch_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Twitch_Original_Death_1.ogg"
+]
+},
+"30": {
+"nombre": "Karthus",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Karthus_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karthus_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karthus_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Karthus_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karthus_Original_Death_1.ogg"
+]
+},
+"31": {
+"nombre": "Cho'Gath",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Cho%27Gath_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cho%27Gath_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cho%27Gath_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Cho%27Gath_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cho%27Gath_Original_Death_1.ogg"
+]
+},
+"32": {
+"nombre": "Amumu",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Amumu_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Amumu_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Amumu_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Amumu_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Amumu_Original_Death_1.ogg"
+]
+},
+"33": {
+"nombre": "Rammus",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rammus_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rammus_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rammus_Original_Attack_2.ogg"
+],
+"d": []
+},
+"34": {
+"nombre": "Anivia",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Anivia_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Anivia_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Anivia_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Anivia_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Anivia_Original_Death_1.ogg"
+]
+},
+"35": {
+"nombre": "Shaco",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Shaco_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shaco_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shaco_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Shaco_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shaco_Original_Death_1.ogg"
+]
+},
+"36": {
+"nombre": "Dr. Mundo",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Dr._Mundo_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Dr._Mundo_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Dr._Mundo_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Dr._Mundo_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Dr._Mundo_Original_Death_1.ogg"
+]
+},
+"37": {
+"nombre": "Sona",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sona_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sona_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sona_Original_Attack_10.ogg"
+],
+"d": []
+},
+"38": {
+"nombre": "Kassadin",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kassadin_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kassadin_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kassadin_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kassadin_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kassadin_Original_Death_1.ogg"
+]
+},
+"39": {
+"nombre": "Irelia",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Irelia_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Irelia_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Irelia_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Irelia_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Irelia_Original_Death_1.ogg"
+]
+},
+"40": {
+"nombre": "Janna",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Janna_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Janna_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Janna_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Janna_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Janna_Original_Death_1.ogg"
+]
+},
+"41": {
+"nombre": "Gangplank",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Gangplank_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gangplank_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gangplank_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Gangplank_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gangplank_Original_Death_1.ogg"
+]
+},
+"42": {
+"nombre": "Corki",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Corki_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Corki_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Corki_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Corki_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Corki_Original_Death_1.ogg"
+]
+},
+"43": {
+"nombre": "Karma",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Karma_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karma_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karma_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Karma_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Karma_Original_Death_1.ogg"
+]
+},
+"44": {
+"nombre": "Taric",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Taric_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taric_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taric_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Taric_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taric_Original_Death_1.ogg"
+]
+},
+"45": {
+"nombre": "Veigar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Veigar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Veigar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Veigar_Original_Attack_2.ogg"
+],
+"d": []
+},
+"48": {
+"nombre": "Trundle",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Trundle_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Trundle_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Trundle_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Trundle_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Trundle_Original_Death_1.ogg"
+]
+},
+"50": {
+"nombre": "Swain",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Swain_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Swain_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Swain_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Swain_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Swain_Original_Death_1.ogg"
+]
+},
+"51": {
+"nombre": "Caitlyn",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Caitlyn_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Caitlyn_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Caitlyn_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Caitlyn_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Caitlyn_Original_Death_1.ogg"
+]
+},
+"53": {
+"nombre": "Blitzcrank",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Blitzcrank_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Blitzcrank_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Blitzcrank_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Blitzcrank_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Blitzcrank_Original_Death_1.ogg"
+]
+},
+"54": {
+"nombre": "Malphite",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Malphite_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malphite_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malphite_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Malphite_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malphite_Original_Death_1.ogg"
+]
+},
+"55": {
+"nombre": "Katarina",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Katarina_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Katarina_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Katarina_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Katarina_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Katarina_Original_Death_1.ogg"
+]
+},
+"56": {
+"nombre": "Nocturne",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nocturne_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nocturne_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nocturne_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nocturne_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nocturne_Original_Death_1.ogg"
+]
+},
+"57": {
+"nombre": "Maokai",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Maokai_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Maokai_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Maokai_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Maokai_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Maokai_Original_Death_1.ogg"
+]
+},
+"58": {
+"nombre": "Renekton",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Renekton_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renekton_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renekton_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Renekton_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renekton_Original_Death_1.ogg"
+]
+},
+"59": {
+"nombre": "Jarvan IV",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Jarvan_IV_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jarvan_IV_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jarvan_IV_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Jarvan_IV_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jarvan_IV_Original_Death_1.ogg"
+]
+},
+"60": {
+"nombre": "Elise",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Elise_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Elise_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Elise_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Elise_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Elise_Original_Death_1.ogg"
+]
+},
+"61": {
+"nombre": "Orianna",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Orianna_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Orianna_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Orianna_Original_Attack_2.ogg"
+],
+"d": []
+},
+"62": {
+"nombre": "Wukong",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Wukong_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Wukong_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Wukong_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Wukong_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Wukong_Original_Death_1.ogg"
+]
+},
+"63": {
+"nombre": "Brand",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Brand_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Brand_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Brand_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Brand_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Brand_Original_Death_1.ogg"
+]
+},
+"64": {
+"nombre": "Lee Sin",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lee_Sin_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lee_Sin_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lee_Sin_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lee_Sin_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lee_Sin_Original_Death_1.ogg"
+]
+},
+"67": {
+"nombre": "Vayne",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Vayne_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vayne_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vayne_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Vayne_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vayne_Original_Death_1.ogg"
+]
+},
+"68": {
+"nombre": "Rumble",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rumble_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rumble_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rumble_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Rumble_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rumble_Original_Death_1.ogg"
+]
+},
+"69": {
+"nombre": "Cassiopeia",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Cassiopeia_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cassiopeia_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cassiopeia_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Cassiopeia_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Cassiopeia_Original_Death_1.ogg"
+]
+},
+"72": {
+"nombre": "Skarner",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Skarner_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Skarner_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Skarner_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Skarner_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Skarner_Original_Death_1.ogg"
+]
+},
+"74": {
+"nombre": "Heimerdinger",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Heimerdinger_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Heimerdinger_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Heimerdinger_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Heimerdinger_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Heimerdinger_Original_Death_1.ogg"
+]
+},
+"75": {
+"nombre": "Nasus",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nasus_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nasus_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nasus_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nasus_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nasus_Original_Death_1.ogg"
+]
+},
+"76": {
+"nombre": "Nidalee",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nidalee_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nidalee_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nidalee_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nidalee_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nidalee_Original_Death_1.ogg"
+]
+},
+"77": {
+"nombre": "Udyr",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Udyr_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Udyr_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Udyr_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Udyr_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Udyr_Original_Death_1.ogg"
+]
+},
+"78": {
+"nombre": "Poppy",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Poppy_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Poppy_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Poppy_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Poppy_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Poppy_Original_Death_1.ogg"
+]
+},
+"79": {
+"nombre": "Gragas",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Gragas_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gragas_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gragas_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Gragas_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gragas_Original_Death_1.ogg"
+]
+},
+"80": {
+"nombre": "Pantheon",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Pantheon_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pantheon_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pantheon_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Pantheon_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pantheon_Original_Death_1.ogg"
+]
+},
+"81": {
+"nombre": "Ezreal",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ezreal_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ezreal_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ezreal_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ezreal_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ezreal_Original_Death_1.ogg"
+]
+},
+"82": {
+"nombre": "Mordekaiser",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Mordekaiser_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mordekaiser_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mordekaiser_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Mordekaiser_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mordekaiser_Original_Death_1.ogg"
+]
+},
+"83": {
+"nombre": "Yorick",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Yorick_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yorick_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yorick_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Yorick_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yorick_Original_Death_1.ogg"
+]
+},
+"84": {
+"nombre": "Akali",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Akali_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akali_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akali_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Akali_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akali_Original_Death_1.ogg"
+]
+},
+"85": {
+"nombre": "Kennen",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kennen_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kennen_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kennen_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kennen_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kennen_Original_Death_1.ogg"
+]
+},
+"86": {
+"nombre": "Garen",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Garen_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Garen_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Garen_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Garen_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Garen_Original_Death_1.ogg"
+]
+},
+"89": {
+"nombre": "Leona",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Leona_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Leona_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Leona_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Leona_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Leona_Original_Death_1.ogg"
+]
+},
+"90": {
+"nombre": "Malzahar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Malzahar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malzahar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malzahar_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Malzahar_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Malzahar_Original_Death_1.ogg"
+]
+},
+"91": {
+"nombre": "Talon",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Talon_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Talon_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Talon_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Talon_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Talon_Original_Death_1.ogg"
+]
+},
+"92": {
+"nombre": "Riven",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Riven_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Riven_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Riven_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Riven_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Riven_Original_Death_1.ogg"
+]
+},
+"96": {
+"nombre": "Kog'Maw",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kog%27Maw_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kog%27Maw_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kog%27Maw_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kog%27Maw_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kog%27Maw_Original_Death_1.ogg"
+]
+},
+"98": {
+"nombre": "Shen",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Shen_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shen_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shen_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Shen_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shen_Original_Death_1.ogg"
+]
+},
+"99": {
+"nombre": "Lux",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lux_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lux_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lux_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lux_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lux_Original_Death_1.ogg"
+]
+},
+"101": {
+"nombre": "Xerath",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Xerath_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xerath_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xerath_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Xerath_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xerath_Original_Death_1.ogg"
+]
+},
+"102": {
+"nombre": "Shyvana",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Shyvana_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shyvana_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Shyvana_Original_Attack_10.ogg"
+],
+"d": []
+},
+"103": {
+"nombre": "Ahri",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ahri_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ahri_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ahri_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ahri_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ahri_Original_Death_1.ogg"
+]
+},
+"104": {
+"nombre": "Graves",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Graves_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Graves_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Graves_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Graves_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Graves_Original_Death_1.ogg"
+]
+},
+"105": {
+"nombre": "Fizz",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Fizz_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fizz_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fizz_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Fizz_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fizz_Original_Death_1.ogg"
+]
+},
+"106": {
+"nombre": "Volibear",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Volibear_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Volibear_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Volibear_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Volibear_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Volibear_Original_Death_1.ogg"
+]
+},
+"107": {
+"nombre": "Rengar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rengar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rengar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rengar_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Rengar_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rengar_Original_Death_1.ogg"
+]
+},
+"110": {
+"nombre": "Varus",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Varus_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Varus_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Varus_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Varus_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Varus_Original_Death_1.ogg"
+]
+},
+"111": {
+"nombre": "Nautilus",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nautilus_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nautilus_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nautilus_Original_Attack_2.ogg"
+],
+"d": []
+},
+"112": {
+"nombre": "Viktor",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Viktor_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viktor_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viktor_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Viktor_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viktor_Original_Death_1.ogg"
+]
+},
+"113": {
+"nombre": "Sejuani",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sejuani_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sejuani_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sejuani_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Sejuani_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sejuani_Original_Death_1.ogg"
+]
+},
+"114": {
+"nombre": "Fiora",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Fiora_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiora_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiora_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Fiora_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Fiora_Original_Death_1.ogg"
+]
+},
+"115": {
+"nombre": "Ziggs",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ziggs_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ziggs_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ziggs_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ziggs_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ziggs_Original_Death_1.ogg"
+]
+},
+"117": {
+"nombre": "Lulu",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lulu_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lulu_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lulu_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lulu_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lulu_Original_Death_1.ogg"
+]
+},
+"119": {
+"nombre": "Draven",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Draven_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Draven_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Draven_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Draven_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Draven_Original_Death_1.ogg"
+]
+},
+"120": {
+"nombre": "Hecarim",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Hecarim_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hecarim_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hecarim_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Hecarim_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hecarim_Original_Death_1.ogg"
+]
+},
+"121": {
+"nombre": "Kha'Zix",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kha%27Zix_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kha%27Zix_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kha%27Zix_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kha%27Zix_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kha%27Zix_Original_Death_1.ogg"
+]
+},
+"122": {
+"nombre": "Darius",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Darius_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Darius_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Darius_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Darius_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Darius_Original_Death_1.ogg"
+]
+},
+"126": {
+"nombre": "Jayce",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Jayce_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jayce_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jayce_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Jayce_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jayce_Original_Death_1.ogg"
+]
+},
+"127": {
+"nombre": "Lissandra",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lissandra_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lissandra_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lissandra_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lissandra_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lissandra_Original_Death_1.ogg"
+]
+},
+"131": {
+"nombre": "Diana",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Diana_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Diana_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Diana_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Diana_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Diana_Original_Death_1.ogg"
+]
+},
+"133": {
+"nombre": "Quinn",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Quinn_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Quinn_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Quinn_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Quinn_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Quinn_Original_Death_1.ogg"
+]
+},
+"134": {
+"nombre": "Syndra",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Syndra_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Syndra_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Syndra_Original_Attack_2.ogg"
+],
+"d": []
+},
+"136": {
+"nombre": "Aurelion Sol",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Aurelion_Sol_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurelion_Sol_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurelion_Sol_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Aurelion_Sol_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurelion_Sol_Original_Death_1.ogg"
+]
+},
+"141": {
+"nombre": "Kayn",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kayn_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kayn_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kayn_Original_Attack_10.ogg"
+],
+"d": []
+},
+"142": {
+"nombre": "Zoe",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zoe_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zoe_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zoe_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zoe_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zoe_Original_Death_1.ogg"
+]
+},
+"143": {
+"nombre": "Zyra",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zyra_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zyra_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zyra_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zyra_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zyra_Original_Death_1.ogg"
+]
+},
+"147": {
+"nombre": "Seraphine",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Seraphine_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Seraphine_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Seraphine_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Seraphine_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Seraphine_Original_Death_1.ogg"
+]
+},
+"150": {
+"nombre": "Gnar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Gnar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gnar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gnar_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Gnar_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gnar_Original_Death_1.ogg"
+]
+},
+"154": {
+"nombre": "Zac",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zac_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zac_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zac_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zac_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zac_Original_Death_1.ogg"
+]
+},
+"157": {
+"nombre": "Yasuo",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Yasuo_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yasuo_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yasuo_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Yasuo_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yasuo_Original_Death_1.ogg"
+]
+},
+"161": {
+"nombre": "Vel'Koz",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Vel%27Koz_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vel%27Koz_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vel%27Koz_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Vel%27Koz_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vel%27Koz_Original_Death_1.ogg"
+]
+},
+"163": {
+"nombre": "Taliyah",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Taliyah_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taliyah_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taliyah_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Taliyah_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Taliyah_Original_Death_1.ogg"
+]
+},
+"164": {
+"nombre": "Camille",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Camille_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Camille_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Camille_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Camille_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Camille_Original_Death_1.ogg"
+]
+},
+"166": {
+"nombre": "Akshan",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Akshan_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akshan_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akshan_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Akshan_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Akshan_Original_Death_1.ogg"
+]
+},
+"200": {
+"nombre": "Bel'Veth",
+"a": [],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Bel%27Veth_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Bel%27Veth_Original_Death_1.ogg"
+]
+},
+"201": {
+"nombre": "Braum",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Braum_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Braum_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Braum_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Braum_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Braum_Original_Death_1.ogg"
+]
+},
+"202": {
+"nombre": "Jhin",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Jhin_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jhin_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jhin_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Jhin_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jhin_Original_Death_1.ogg"
+]
+},
+"203": {
+"nombre": "Kindred",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kindred_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kindred_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kindred_Original_Attack_10.ogg"
+],
+"d": []
+},
+"221": {
+"nombre": "Zeri",
+"a": [],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zeri_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zeri_Original_Death_1.ogg"
+]
+},
+"222": {
+"nombre": "Jinx",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Jinx_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jinx_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jinx_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Jinx_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Jinx_Original_Death_1.ogg"
+]
+},
+"223": {
+"nombre": "Tahm Kench",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Tahm_Kench_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tahm_Kench_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tahm_Kench_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Tahm_Kench_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Tahm_Kench_Original_Death_1.ogg"
+]
+},
+"233": {
+"nombre": "Briar",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Briar_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Briar_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Briar_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Briar_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Briar_Original_Death_1.ogg"
+]
+},
+"234": {
+"nombre": "Viego",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Viego_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viego_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viego_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Viego_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Viego_Original_Death_1.ogg"
+]
+},
+"235": {
+"nombre": "Senna",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Senna_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Senna_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Senna_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Senna_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Senna_Original_Death_1.ogg"
+]
+},
+"236": {
+"nombre": "Lucian",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lucian_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lucian_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lucian_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lucian_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lucian_Original_Death_1.ogg"
+]
+},
+"238": {
+"nombre": "Zed",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zed_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zed_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zed_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zed_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zed_Original_Death_1.ogg"
+]
+},
+"240": {
+"nombre": "Kled",
+"a": [],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kled_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kled_Original_Death_1.ogg"
+]
+},
+"245": {
+"nombre": "Ekko",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ekko_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ekko_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ekko_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ekko_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ekko_Original_Death_1.ogg"
+]
+},
+"246": {
+"nombre": "Qiyana",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Qiyana_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Qiyana_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Qiyana_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Qiyana_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Qiyana_Original_Death_1.ogg"
+]
+},
+"254": {
+"nombre": "Vi",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Vi_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vi_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vi_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Vi_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vi_Original_Death_1.ogg"
+]
+},
+"266": {
+"nombre": "Aatrox",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Aatrox_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aatrox_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aatrox_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Aatrox_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aatrox_Original_Death_1.ogg"
+]
+},
+"267": {
+"nombre": "Nami",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nami_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nami_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nami_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nami_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nami_Original_Death_1.ogg"
+]
+},
+"268": {
+"nombre": "Azir",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Azir_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Azir_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Azir_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Azir_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Azir_Original_Death_1.ogg"
+]
+},
+"350": {
+"nombre": "Yuumi",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Yuumi_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yuumi_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yuumi_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Yuumi_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yuumi_Original_Death_1.ogg"
+]
+},
+"360": {
+"nombre": "Samira",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Samira_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Samira_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Samira_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Samira_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Samira_Original_Death_1.ogg"
+]
+},
+"412": {
+"nombre": "Thresh",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Thresh_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Thresh_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Thresh_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Thresh_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Thresh_Original_Death_1.ogg"
+]
+},
+"420": {
+"nombre": "Illaoi",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Illaoi_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Illaoi_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Illaoi_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Illaoi_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Illaoi_Original_Death_1.ogg"
+]
+},
+"421": {
+"nombre": "Rek'Sai",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rek%27Sai_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rek%27Sai_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rek%27Sai_Original_Attack_2.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Rek%27Sai_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rek%27Sai_Original_Death_1.ogg"
+]
+},
+"427": {
+"nombre": "Ivern",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ivern_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ivern_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ivern_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ivern_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ivern_Original_Death_1.ogg"
+]
+},
+"429": {
+"nombre": "Kalista",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Kalista_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kalista_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kalista_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Kalista_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Kalista_Original_Death_1.ogg"
+]
+},
+"432": {
+"nombre": "Bard",
+"a": [],
+"d": []
+},
+"497": {
+"nombre": "Rakan",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rakan_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rakan_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rakan_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Rakan_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rakan_Original_Death_1.ogg"
+]
+},
+"498": {
+"nombre": "Xayah",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Xayah_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xayah_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xayah_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Xayah_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Xayah_Original_Death_1.ogg"
+]
+},
+"516": {
+"nombre": "Ornn",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ornn_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ornn_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ornn_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ornn_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ornn_Original_Death_1.ogg"
+]
+},
+"517": {
+"nombre": "Sylas",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sylas_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sylas_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sylas_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Sylas_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sylas_Original_Death_1.ogg"
+]
+},
+"518": {
+"nombre": "Neeko",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Neeko_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Neeko_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Neeko_Original_Attack_10.ogg"
+],
+"d": []
+},
+"523": {
+"nombre": "Aphelios",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Aphelios_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aphelios_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aphelios_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Aphelios_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aphelios_Original_Death_1.ogg"
+]
+},
+"526": {
+"nombre": "Rell",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Rell_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rell_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rell_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Rell_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Rell_Original_Death_1.ogg"
+]
+},
+"555": {
+"nombre": "Pyke",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Pyke_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pyke_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pyke_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Pyke_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Pyke_Original_Death_1.ogg"
+]
+},
+"711": {
+"nombre": "Vex",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Vex_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vex_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vex_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Vex_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Vex_Original_Death_1.ogg"
+]
+},
+"777": {
+"nombre": "Yone",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Yone_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yone_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yone_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Yone_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yone_Original_Death_1.ogg"
+]
+},
+"799": {
+"nombre": "Ambessa",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Ambessa_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ambessa_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ambessa_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Ambessa_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Ambessa_Original_Death_1.ogg"
+]
+},
+"800": {
+"nombre": "Mel",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Mel_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mel_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mel_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Mel_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Mel_Original_Death_1.ogg"
+]
+},
+"804": {
+"nombre": "Yunara",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Yunara_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yunara_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yunara_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Yunara_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Yunara_Original_Death_1.ogg"
+]
+},
+"805": {
+"nombre": "Locke",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Locke_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Locke_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Locke_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Locke_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Locke_Original_Death_1.ogg"
+]
+},
+"875": {
+"nombre": "Sett",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Sett_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sett_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sett_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Sett_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Sett_Original_Death_1.ogg"
+]
+},
+"876": {
+"nombre": "Lillia",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Lillia_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lillia_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lillia_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Lillia_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Lillia_Original_Death_1.ogg"
+]
+},
+"887": {
+"nombre": "Gwen",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Gwen_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gwen_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gwen_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Gwen_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Gwen_Original_Death_1.ogg"
+]
+},
+"888": {
+"nombre": "Renata Glasc",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Renata_Glasc_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renata_Glasc_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renata_Glasc_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Renata_Glasc_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Renata_Glasc_Original_Death_1.ogg"
+]
+},
+"893": {
+"nombre": "Aurora",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Aurora_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurora_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurora_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Aurora_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Aurora_Original_Death_1.ogg"
+]
+},
+"895": {
+"nombre": "Nilah",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Nilah_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nilah_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nilah_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Nilah_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Nilah_Original_Death_1.ogg"
+]
+},
+"897": {
+"nombre": "K'Sante",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/K%27Sante_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/K%27Sante_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/K%27Sante_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/K%27Sante_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/K%27Sante_Original_Death_1.ogg"
+]
+},
+"901": {
+"nombre": "Smolder",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Smolder_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Smolder_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Smolder_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Smolder_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Smolder_Original_Death_1.ogg"
+]
+},
+"902": {
+"nombre": "Milio",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Milio_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Milio_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Milio_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Milio_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Milio_Original_Death_1.ogg"
+]
+},
+"904": {
+"nombre": "Zaahen",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Zaahen_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zaahen_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zaahen_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Zaahen_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Zaahen_Original_Death_1.ogg"
+]
+},
+"910": {
+"nombre": "Hwei",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Hwei_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hwei_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hwei_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Hwei_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Hwei_Original_Death_1.ogg"
+]
+},
+"950": {
+"nombre": "Naafiri",
+"a": [
+"https://wiki.leagueoflegends.com/en-us/images/Naafiri_Original_Attack_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Naafiri_Original_Attack_1.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Naafiri_Original_Attack_10.ogg"
+],
+"d": [
+"https://wiki.leagueoflegends.com/en-us/images/Naafiri_Original_Death_0.ogg",
+"https://wiki.leagueoflegends.com/en-us/images/Naafiri_Original_Death_1.ogg"
+]
+}
+}
